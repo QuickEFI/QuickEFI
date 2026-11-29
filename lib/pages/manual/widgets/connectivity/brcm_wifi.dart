@@ -24,6 +24,8 @@ class BrcmWifi extends StatelessWidget {
       selectedKexts: selectedKexts,
       isMultipleSelection: false,
       allowToggle: true,
+      labelBuilder: (group) => group.title,
+      tooltips: choices.map((group) => group.description).toList(),
       onChanged: (value) {
         onChanged?.call(value);
       },

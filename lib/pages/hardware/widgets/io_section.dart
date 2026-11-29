@@ -12,7 +12,7 @@ class IOSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Column(children: [
-      _sdSection(),
+      _sdSection(context),
       if (detailed) ...[
         const SizedBox(height: 6),
         _inputSection(),
@@ -51,11 +51,11 @@ class IOSection extends StatelessWidget {
     return HardwareSection('输入', lines);
   }
 
-  Widget _sdSection() {
+  Widget _sdSection(BuildContext context) {
     final lines = sdCardEntries(rawInfo).map((entry) {
       final color = entry.compatibility.level == CompatibilityLevel.supported
           ? null
-          : entry.compatibility.color;
+          : entry.compatibility.colorFor(context);
       return HardwareDeviceBlock([
         HardwareLine([
           entry.name,

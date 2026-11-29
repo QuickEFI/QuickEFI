@@ -1,6 +1,6 @@
-import 'package:rapidefi/pages/shared/widgets/title_card.dart';
-import 'package:rapidefi/widgets/inkwell_widget.dart';
 import 'package:flutter/material.dart';
+import 'package:rapidefi/pages/shared/widgets/title_card.dart';
+import 'package:rapidefi/utils/app_design.dart';
 
 class OutputWidget extends StatefulWidget {
   final ValueChanged onChanged;
@@ -19,48 +19,50 @@ class OutputWidget extends StatefulWidget {
 
 class _OutputWidgetState extends State<OutputWidget> {
   late String outputDirectory = widget.directoryPath;
+
+  @override
+  void didUpdateWidget(covariant OutputWidget oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.directoryPath != widget.directoryPath) {
+      outputDirectory = widget.directoryPath;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
     return TitleCard(
-      title: "输出目录:",
-      content: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 4.0),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Flexible(
-                  child: SelectableText(outputDirectory),
-                ),
-                const SizedBox(
-                  width: 15,
-                )
-              ],
-            ),
-            InkWellWidget(
-              height: 34,
-              width: 80,
-              radius: 17,
-              child: const Text(
-                "选择",
-                style: TextStyle(color: Colors.white),
+      title: "输出目录",
+      content: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Flexible(
+            child: SelectableText(
+              outputDirectory,
+              maxLines: 1,
+              style: monoStyle(context, fontSize: 11).copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
               ),
-              onTap: () async {
-                final picker = widget.onPickDirectory;
-                if (picker == null) return;
-                String selectDirectory = await picker(outputDirectory);
-                if (selectDirectory.isNotEmpty) {
-                  outputDirectory = selectDirectory;
-                  widget.onChanged.call(outputDirectory);
-                }
-                setState(() {});
-              },
             ),
-          ],
-        ),
+          ),
+          const SizedBox(width: AppSpacing.md),
+          OutlinedButton.icon(
+            onPressed: _pickDirectory,
+            icon: const Icon(Icons.folder_open_outlined, size: 16),
+            label: const Text('选择文件夹'),
+          ),
+        ],
       ),
     );
+  }
+
+  Future<void> _pickDirectory() async {
+    final picker = widget.onPickDirectory;
+    if (picker == null) return;
+    final selected = await picker(outputDirectory);
+    if (!mounted || selected.isEmpty) return;
+    setState(() => outputDirectory = selected);
+    widget.onChanged.call(selected);
   }
 }

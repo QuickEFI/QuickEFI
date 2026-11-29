@@ -42,7 +42,14 @@ class ConfigService {
           : await FileUtils.getOCVerion(addOpenCoreHeader: true);
     }
     if (outputDirectory.isEmpty) {
-      outputDirectory = await FileUtils.getDefaultOutputDirectory();
+      final savedOutputDirectory =
+          SpUtil.getString(Constant.outputDirectoryKey)?.trim() ?? '';
+      if (savedOutputDirectory.isNotEmpty &&
+          Directory(savedOutputDirectory).existsSync()) {
+        outputDirectory = savedOutputDirectory;
+      } else {
+        outputDirectory = await FileUtils.getDefaultOutputDirectory();
+      }
     }
     await ensureEfiDriverCatalog();
     await ensureBluetoothNvramCatalog();
@@ -198,6 +205,11 @@ class ConfigService {
     return this;
   }
 
+  /// 高级编辑器写回：保留基线，不重置 Kext 顺序与其它手工修改。
+  void applyConfigModel(ConfigModel configModel) {
+    _activeConfigSession.apply(configModel);
+  }
+
   void updateConfigModel(bool auto) {
     setConfigModelMode(auto ? ConfigModelMode.auto : ConfigModelMode.manual);
   }
@@ -231,6 +243,9 @@ class ConfigService {
   String ocVersion = '';
   //输出目录
   String outputDirectory = '';
+
+  /// SSDT 页面生成的 .aml 目录；手动生成 EFI 时作为 ACPI 源目录。
+  String ssdtSourceDirectory = '';
   String? utbMapPath;
 
   ConfigModel get configModel => _configModel;

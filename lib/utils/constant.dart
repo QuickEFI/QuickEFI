@@ -14,7 +14,22 @@ class Constant {
 
   static const String appFontFamily = 'appFontFamily';
 
+  /// 侧边栏是否折叠
+  static const String paneCollapsed = 'paneCollapsed';
+
   static const String historyConfigModel = 'historyConfigModel';
+
+  /// 上次使用的 EFI 输出目录
+  static const String outputDirectoryKey = 'outputDirectoryKey';
+
+  /// GitHub API Token（提高 OCLP/KDK 发布列表获取成功率）
+  static const String githubApiToken = 'githubApiToken';
+
+  /// 非 macOS 系统是否隐藏 OCLP 页面
+  static const String hideOclpNonMac = 'hideOclpNonMac';
+
+  /// OC / KEXT 更新使用的下载镜像
+  static const String updateMirrorKey = 'updateMirrorKey';
 
   ///偏好设置
 
@@ -24,4 +39,13 @@ class Constant {
 
   /// 是否带主题
   static const String configOpenCoreTheme = 'configOpenCoreTheme';
+
+  /// 资源源（设置页可改）
+  static const String themeIndexUrl = 'themeIndexUrl';
+  static const String imageIndexUrl = 'imageIndexUrl';
+  static const String oclpIndexUrl = 'oclpIndexUrl';
+  static const String githubProxyPrefix = 'githubProxyPrefix';
+
+  /// 生成引导中当前应用的主题 id（重启后恢复）
+  static const String guideThemeId = 'guideThemeId';
 }

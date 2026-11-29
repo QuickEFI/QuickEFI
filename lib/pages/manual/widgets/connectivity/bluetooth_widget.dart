@@ -2,6 +2,7 @@ import 'package:rapidefi/utils/config/catalogs/bluetooth_nvram/bluetooth_nvram_o
 import 'package:flutter/material.dart';
 import 'package:rapidefi/utils/config/models/nvram/nvram_add.dart';
 import 'package:rapidefi/pages/shared/widgets/choice_list.dart';
+import 'package:rapidefi/pages/shared/widgets/app_ui.dart';
 import 'package:rapidefi/pages/shared/widgets/scrollable_choice_list_panel.dart';
 
 class BluetoothWidget extends StatefulWidget {
@@ -38,7 +39,13 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
     final selectedNvramOption = widget.selectedNvramOption;
     return ScrollableChoiceListPanel(
       children: [
-        Text(tip, style: TextStyle(fontSize: 13)),
+        Row(
+          children: [
+            Text('蓝牙驱动说明', style: TextStyle(fontSize: 12)),
+            const SizedBox(width: 3),
+            InfoDot(message: tip, size: 13),
+          ],
+        ),
         ChoiceList(
           subTitle: '蓝牙NVRAM参数:',
           choices: nvramOptions.map((option) => option.title).toList(),

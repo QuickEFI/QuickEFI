@@ -5,7 +5,6 @@ import 'package:rapidefi/utils/config/presets/sections/config_kernel.dart';
 import 'package:rapidefi/utils/config/services/config_option_provider.dart';
 import 'package:flutter/material.dart';
 
-import 'package:rapidefi/pages/shared/formatters/kext_label.dart';
 import 'package:rapidefi/pages/shared/widgets/categorized_choice_list_card.dart';
 
 class OptionalKextWidget extends StatefulWidget {
@@ -130,10 +129,11 @@ class _OptionalKextWidgetState extends State<OptionalKextWidget>
       tips: category.options
           .map((group) => group.bundleNames.join(', '))
           .toList(),
+      tooltips: category.options.map(_groupTooltip).toList(),
       choices: category.options,
       selectedChoices:
           KextGroup.selectedByAny(category.options, provider.selectedKexts),
-      labelBuilder: _groupDescriptionLabel,
+      labelBuilder: _groupShortLabel,
       onChanged: (List<KextGroup> value) {
         provider.updateKexts(
           KextGroup.expand(category.options),
@@ -149,6 +149,7 @@ class _OptionalKextWidgetState extends State<OptionalKextWidget>
       return CategorizedChoiceListCard<KextGroup>(
         title: "可选Kexts驱动:",
         subTitle: "(可选驱动,非必要不添加)",
+        showHeader: false,
         controller: _tabController,
         categories: _categories
             .map((category) => _buildChoiceListCategory(category, provider))
@@ -168,14 +169,21 @@ class _KextCategory {
   final List<KextGroup> options;
 }
 
-String _groupDescriptionLabel(KextGroup group) {
+String _groupShortLabel(KextGroup group) {
   if (group.kexts.length == 1) {
-    return kextDescriptionLabel(group.kexts.first);
+    final bundle = group.kexts.first.bundlePath;
+    return bundle.endsWith('.kext')
+        ? bundle.substring(0, bundle.length - 5)
+        : bundle;
   }
-
-  if (group.description.trim().isNotEmpty) {
-    return kextGroupTitleDescriptionLabel(group);
-  }
-
   return group.title;
+}
+
+String _groupTooltip(KextGroup group) {
+  if (group.kexts.length == 1) {
+    final kext = group.kexts.first;
+    final note = kext.note.join('\n');
+    return note.isNotEmpty ? note : kext.function;
+  }
+  return group.description.trim();
 }

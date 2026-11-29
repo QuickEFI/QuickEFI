@@ -3,6 +3,7 @@ import 'package:rapidefi/utils/config/presets/sections/config_kernel.dart';
 import 'package:flutter/material.dart';
 
 import 'package:rapidefi/pages/shared/formatters/kext_label.dart';
+import 'package:rapidefi/pages/shared/widgets/app_ui.dart';
 import 'package:rapidefi/pages/shared/widgets/kext_choice_list.dart';
 
 class NicWidget extends StatefulWidget {
@@ -37,20 +38,41 @@ class _NicWidgetState extends State<NicWidget> {
     final selected = ethernetOptions
         .where((kext) => widget.selectedKexts?.contains(kext) ?? false)
         .toList();
-    final tips = ethernetOptions.map((kext) => kext.note.join('\n')).toList();
-    return KextChoiceListCard(
-      title: "网卡驱动:",
-      cardSubTitle: '(默认不添加网卡驱动)',
-      choices: ethernetOptions,
-      selectedChoices: selected,
-      isMultipleSelection: true,
-      allowToggle: true,
-      showTip: true,
-      tiplist: tips,
-      labelBuilder: kextTitleLabel,
-      onChanged: (List<KernelKext> value) {
-        widget.onChanged?.call(value);
-      },
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            const Text(
+              '有线网卡驱动（可多选）',
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(width: 3),
+            InfoDot(
+              message: selected.isEmpty
+                  ? '默认不添加；请按网卡芯片选择对应驱动，多网卡可同时选择。'
+                  : selected.map((kext) => kext.note.join('\n')).join('\n\n'),
+              size: 13,
+            ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        KextChoiceList(
+          choices: ethernetOptions,
+          selectedChoices: selected,
+          isMultipleSelection: true,
+          allowToggle: true,
+          showTip: true,
+          tiplist: ethernetOptions
+              .map((kext) => kext.note.join('\n'))
+              .toList(),
+          labelBuilder: kextTitleLabel,
+          onChanged: (List<KernelKext> value) {
+            widget.onChanged?.call(value);
+          },
+        ),
+      ],
     );
   }
 }

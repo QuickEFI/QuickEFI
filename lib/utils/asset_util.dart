@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:path/path.dart' as path;
+import 'package:rapidefi/utils/update/runtime_asset_store.dart';
 
 import 'log/log.dart';
 
@@ -21,11 +22,27 @@ class AssetCopyOptions {
 class AssetUtils {
   const AssetUtils._();
 
-  static Future<String> loadAssetAsString(String assetPath) {
+  static Future<String> loadAssetAsString(String assetPath) async {
+    final override = RuntimeAssetStore.instance.resolve(assetPath);
+    if (override != null) {
+      try {
+        return await File(override).readAsString();
+      } catch (error) {
+        Log('读取运行时资源失败，回退内置资源：$assetPath, $error');
+      }
+    }
     return rootBundle.loadString(assetPath);
   }
 
   static Future<Uint8List> loadAssetAsBytes(String assetPath) async {
+    final override = RuntimeAssetStore.instance.resolve(assetPath);
+    if (override != null) {
+      try {
+        return await File(override).readAsBytes();
+      } catch (error) {
+        Log('读取运行时资源失败，回退内置资源：$assetPath, $error');
+      }
+    }
     final data = await rootBundle.load(assetPath);
     return data.buffer.asUint8List();
   }

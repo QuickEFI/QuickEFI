@@ -2,11 +2,28 @@ import 'package:flutter/material.dart' as material;
 import 'package:flutter_acrylic/flutter_acrylic.dart';
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:rapidefi/extension/color_extension.dart';
+import 'package:rapidefi/utils/device_util.dart';
 import 'package:sp_util/sp_util.dart';
 
 import 'constant.dart';
 
 enum NavigationIndicators { sticky, end }
+
+/// 当前系统是否提供 OCLP 页面入口：非 macOS 默认隐藏，可在偏好设置关闭隐藏。
+///
+/// 侧栏注册表与页面共用此判断，避免两处逻辑漂移。
+bool oclpPageAvailable() {
+  if (Device.isWeb) return false;
+  if (Device.isMacOS) return true;
+  try {
+    final hidden =
+        SpUtil.getBool(Constant.hideOclpNonMac, defValue: true) ?? true;
+    return !hidden;
+  } catch (_) {
+    // SpUtil 尚未初始化（如单元测试）时按默认隐藏处理。
+    return false;
+  }
+}
 
 Map<String, ThemeMode> get themeModeMap => {
       'system': ThemeMode.system,
@@ -15,11 +32,12 @@ Map<String, ThemeMode> get themeModeMap => {
     };
 Map<String, String> get themeModeCHMap => {
       'system': '跟随系统',
-      'light': '关闭',
-      'dark': '开启',
+      'light': '浅色',
+      'dark': '深色',
     };
 
 Map<String, String> get appFontFamilyMap => {
+      'MapleMono-SC-NF': 'Maple Mono SC NF',
       'msyh': '微软雅黑',
       'Sarasa-Gothic-Mono-Nerd-SC-Regular': '更纱黑体',
       'NotoSerifSC-Regular': '思源宋体',
@@ -44,7 +62,7 @@ class AppTheme extends ChangeNotifier {
   }
 
   String? _appFontFamily;
-  final String _appDefaultFontFamily = 'msyh';
+  final String _appDefaultFontFamily = 'MapleMono-SC-NF';
   String? get appFontFamily => _appFontFamily ??=
       SpUtil.getString(Constant.appFontFamily, defValue: _appDefaultFontFamily);
 
@@ -74,17 +92,76 @@ class AppTheme extends ChangeNotifier {
   }
 
   set mode(ThemeMode newThemeMode) {
-    if (newThemeMode == _themeMode) return;
-    _themeMode = themeMode;
+    _themeMode = newThemeMode;
     notifyListeners();
 
     SpUtil.putString(Constant.themeMode, newThemeMode.name);
+  }
+
+  bool? _paneCollapsed;
+  bool get paneCollapsed =>
+      _paneCollapsed ??= SpUtil.getBool(Constant.paneCollapsed) ?? false;
+  set paneCollapsed(bool collapsed) {
+    if (collapsed == _paneCollapsed) return;
+    _paneCollapsed = collapsed;
+    SpUtil.putBool(Constant.paneCollapsed, collapsed);
+    notifyListeners();
   }
 
   PaneDisplayMode _displayMode = PaneDisplayMode.auto;
   PaneDisplayMode get displayMode => _displayMode;
   set displayMode(PaneDisplayMode displayMode) {
     _displayMode = displayMode;
+    notifyListeners();
+  }
+
+  String get githubApiToken =>
+      SpUtil.getString(Constant.githubApiToken, defValue: '') ?? '';
+
+  set githubApiToken(String token) {
+    SpUtil.putString(Constant.githubApiToken, token.trim());
+    notifyListeners();
+  }
+
+  bool get hideOclpNonMac =>
+      SpUtil.getBool(Constant.hideOclpNonMac, defValue: true) ?? true;
+
+  set hideOclpNonMac(bool value) {
+    SpUtil.putBool(Constant.hideOclpNonMac, value);
+    notifyListeners();
+  }
+
+  bool get showOclpPage => oclpPageAvailable();
+
+  String get themeIndexUrl =>
+      SpUtil.getString(Constant.themeIndexUrl, defValue: '') ?? '';
+
+  set themeIndexUrl(String value) {
+    SpUtil.putString(Constant.themeIndexUrl, value.trim());
+    notifyListeners();
+  }
+
+  String get imageIndexUrl =>
+      SpUtil.getString(Constant.imageIndexUrl, defValue: '') ?? '';
+
+  set imageIndexUrl(String value) {
+    SpUtil.putString(Constant.imageIndexUrl, value.trim());
+    notifyListeners();
+  }
+
+  String get oclpIndexUrl =>
+      SpUtil.getString(Constant.oclpIndexUrl, defValue: '') ?? '';
+
+  set oclpIndexUrl(String value) {
+    SpUtil.putString(Constant.oclpIndexUrl, value.trim());
+    notifyListeners();
+  }
+
+  String get githubProxyPrefix =>
+      SpUtil.getString(Constant.githubProxyPrefix, defValue: '') ?? '';
+
+  set githubProxyPrefix(String value) {
+    SpUtil.putString(Constant.githubProxyPrefix, value.trim());
     notifyListeners();
   }
 

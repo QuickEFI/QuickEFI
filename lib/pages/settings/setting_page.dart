@@ -1,49 +1,24 @@
 import 'package:flutter/material.dart';
+import 'package:oktoast/oktoast.dart';
 import 'package:provider/provider.dart';
 import 'package:rapidefi/extension/bool_extension.dart';
 import 'package:rapidefi/extension/color_extension.dart';
-import 'package:rapidefi/pages/update_check.dart';
 import 'package:rapidefi/pages/settings/out_efi_options.dart';
+import 'package:rapidefi/pages/shared/widgets/app_ui.dart';
 import 'package:rapidefi/pages/shared/widgets/choice_list.dart';
 import 'package:rapidefi/pages/shared/widgets/settings_choice_card.dart';
 import 'package:rapidefi/pages/shared/widgets/title_card.dart';
-import 'package:rapidefi/utils/app_info.dart';
+import 'package:rapidefi/utils/app_design.dart';
 import 'package:rapidefi/utils/constant.dart';
+import 'package:rapidefi/utils/remote/remote_index_service.dart';
 import 'package:rapidefi/utils/theme.dart';
 import 'package:rapidefi/pages/settings/theme_widget.dart';
 import 'package:rapidefi/widgets/inkwell_widget.dart';
 import 'package:sp_util/sp_util.dart';
 
-const String snippet = '''
-1.工具默认勾选【配置EFI时添加OpenCore引导主题】.RapidEFI工具配置输出EFI的时候,会添加一个OpenCore的引导主题.如果不需要主题,可以去掉勾选.
 
-2.工具默认勾选【生成configModel文件到EFI文件夹】.RapidEFI工具配置输出EFI的时候,会在EFI输出文件夹生成一个名为configModel的文件.该文件可用于再次编辑调整当前EFI.具体可参考工具【加工EFI】部分.
 
-3.如果勾选【EFI压缩成Zip文件】,工具输出EFI的同时会将当前EFI压缩成一个Zip文件。注意压缩Zip文件,会影响输出EFI整体进度。尤其性能比较差的硬件,影响更为明显.谨慎勾选此项.
-''';
 
-const String copyRights = '''
-版权所有（C）2024 JeoJay
-
-使用许可
-
-允许个人或组织在以下条件下使用：
-
-1.非商业用途：
-本软件完全免费且开源,仅限于非商业用途,禁止售卖此软件。
-
-2.注明出处：
-任何形式的转载、引用或在第三方网站使用本软件的内容，必须明确注明出处，并包含以下信息：
-
-本软件由JeoJay开发。版权所有（C）2024 JeoJay.   (Copyright © 2024 com.jeojay. All rights reserved.)
-
-3.不得修改版权声明：
-转载或使用本软件的任何内容时，不得修改或删除原始的版权声明和注明出处的信息。
-
-免责声明：
-本软件按“原样”提供，不提供任何明示或暗示的担保。版权所有人不对使用本软件产生的任何直接或间接损害承担责任。
-
- ''';
 
 class SettingPage extends StatefulWidget {
   const SettingPage({super.key});
@@ -54,7 +29,8 @@ class SettingPage extends StatefulWidget {
 
 class _SettingPageState extends State<SettingPage> {
   late final appTheme = context.watch<AppTheme>();
-  bool _checkingUpdate = false;
+  late final TextEditingController _githubTokenController =
+      TextEditingController(text: appTheme.githubApiToken);
   List<OutEfiOptions> EFIOptionsList = [
     OutEfiOptions(
         key: Constant.configOpenCoreTheme,
@@ -72,14 +48,10 @@ class _SettingPageState extends State<SettingPage> {
         name: 'EFI压缩成Zip文件'),
   ];
 
-  List<Widget> get children {
+  List<Widget> get appearanceChildren {
     return [
-      const TitleCard(
-        title: '版权申明',
-        snippet: copyRights,
-      ),
       SettingsChoiceCard<String>(
-          title: '深色模式 :',
+          title: '深色模式',
           choices: themeModeCHMap.values.toList(),
           selectedChoices: [themeModeCHMap[appTheme.themeMode.name] ?? ''],
           onChanged: (List<String> value) {
@@ -91,7 +63,7 @@ class _SettingPageState extends State<SettingPage> {
             appTheme.mode = themeModeMap[key]!;
           }),
       TitleCard(
-          title: '主题颜色 :',
+          title: '主题颜色',
           content: Row(
             children: [
               const SizedBox(
@@ -115,7 +87,7 @@ class _SettingPageState extends State<SettingPage> {
               defaultCustomPrimary:
                   Theme.of(context).colorScheme.primary.toMaterialColor())),
       TitleCard(
-        title: '应用字体 :',
+        title: '应用字体',
         content: Row(
           children: [
             const SizedBox(
@@ -142,13 +114,19 @@ class _SettingPageState extends State<SettingPage> {
           selectedChoices: [appFontFamilyMap[appTheme.appFontFamily]!],
         ),
       ),
+    ];
+  }
+
+  List<Widget> get outputChildren {
+    return [
       SettingsChoiceCard<String>(
-        title: 'EFI相关设置 :',
+        title: 'EFI 相关设置',
         choices: EFIOptionsList.map((e) => e.name).toList(),
         selectedChoices:
             EFIOptionsList.where((e) => e.enabled).map((e) => e.name).toList(),
         isMultipleSelection: true,
         allowToggle: false,
+        stacked: true,
         onChanged: (List<String> value) {
           final valueSet = value.toSet();
 
@@ -157,72 +135,239 @@ class _SettingPageState extends State<SettingPage> {
             SpUtil.putBool(op.key, op.enabled);
           }
         },
-        snippet: snippet,
-      ),
-      TitleCard(
-        title: '版本更新 :',
-        content: _buildUpdateContent(),
+        snippet: '输出选项均可选；Zip 压缩会明显增加导出时间。',
       ),
     ];
   }
 
-  Widget _buildUpdateContent() {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        FutureBuilder<String>(
-          future: AppInfo.version,
-          builder: (context, snapshot) {
-            final version = snapshot.data ?? '--';
-            return Text(
-              '当前版本: $version',
-              style: const TextStyle(fontSize: 13),
-            );
-          },
-        ),
-        const SizedBox(width: 12),
-        SizedBox(
-          width: 92,
-          height: 30,
-          child: ElevatedButton(
-            onPressed: _checkingUpdate ? null : _checkUpdate,
-            style: ElevatedButton.styleFrom(
-              padding: EdgeInsets.zero,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(4),
-              ),
-              textStyle: const TextStyle(fontSize: 13),
-            ),
-            child: Text(_checkingUpdate ? '检测中...' : '检测更新'),
-          ),
-        ),
-      ],
-    );
+  @override
+  void dispose() {
+    _githubTokenController.dispose();
+    super.dispose();
   }
 
-  Future<void> _checkUpdate() async {
-    setState(() => _checkingUpdate = true);
-    try {
-      await UpdateDialog.checkLatestRelease(context, silent: false);
-    } finally {
-      if (mounted) setState(() => _checkingUpdate = false);
-    }
+  List<Widget> get sourceChildren {
+    return [
+      _UrlSourceCard(
+        title: '主题列表 URL',
+        hint: 'https://example.com/themes.json',
+        value: appTheme.themeIndexUrl,
+        snippet: '主题市场从这里读取列表；schema=1，themes[] 结构。',
+        onSave: (url) => appTheme.themeIndexUrl = url,
+        onTest: (url) async {
+          final index = await RemoteIndexService.fetchThemeIndex(url);
+          return '读取成功：${index.themes.length} 个主题';
+        },
+      ),
+      _UrlSourceCard(
+        title: '镜像列表 URL',
+        hint: 'https://example.com/images.json',
+        value: appTheme.imageIndexUrl,
+        snippet: '镜像下载页从这里读取列表；schema=1，images[] 内用 type 区分 dmg/iso/rdr/cdr。',
+        onSave: (url) => appTheme.imageIndexUrl = url,
+        onTest: (url) async {
+          final index = await RemoteIndexService.fetchImageIndex(url);
+          return '读取成功：${index.images.length} 个镜像';
+        },
+      ),
+      _UrlSourceCard(
+        title: 'OCLP 自定义索引 URL',
+        hint: 'https://example.com/oclp.json',
+        value: appTheme.oclpIndexUrl,
+        snippet: '可选。与 GitHub 发布列表合并显示，适合自建镜像或离线包。',
+        onSave: (url) => appTheme.oclpIndexUrl = url,
+        onTest: (url) async {
+          final body = await RemoteIndexService.fetchText(url);
+          if (!body.trim().startsWith('{') && !body.trim().startsWith('[')) {
+            return '内容不是 JSON';
+          }
+          return '读取成功';
+        },
+      ),
+      _UrlSourceCard(
+        title: 'GitHub 加速前缀',
+        hint: 'https://ghproxy.net/',
+        value: appTheme.githubProxyPrefix,
+        snippet: '可选。填写后 OCLP / KDK 下载会优先拼接此前缀。',
+        onSave: (url) => appTheme.githubProxyPrefix = url,
+        onTest: (url) async => url.trim().isEmpty ? '留空表示直连' : '已记录前缀',
+      ),
+    ];
+  }
+
+  List<Widget> get systemChildren {
+    return [
+      TitleCard(
+        title: 'GitHub API Token',
+        content: SizedBox(
+          width: 360,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _githubTokenController,
+                  obscureText: true,
+                  decoration: const InputDecoration(
+                    isDense: true,
+                    hintText: '可选，提高 OCLP/KDK 发布列表成功率',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              FilledButton(
+                onPressed: () {
+                  appTheme.githubApiToken = _githubTokenController.text;
+                  showToast('GitHub Token 已保存');
+                },
+                child: const Text('保存'),
+              ),
+            ],
+          ),
+        ),
+        snippet: 'GitHub API 未登录时可能触发限流。填写个人 Token 可提高 OCLP、KDK 发布列表获取成功率。',
+      ),
+      TitleCard(
+        title: '非 macOS 隐藏 OCLP 页面',
+        content: Switch(
+          value: appTheme.hideOclpNonMac,
+          onChanged: (value) {
+            setState(() => appTheme.hideOclpNonMac = value);
+          },
+        ),
+        snippet: '默认开启。关闭后可在 Windows 调试 OCLP 页面（启动按钮仍仅 macOS 可用）。',
+      ),
+    ];
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.transparent,
-      body: ListView.separated(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
-        itemCount: children.length,
-        separatorBuilder: (BuildContext context, int index) {
-          return const SizedBox(height: 10);
-        },
-        itemBuilder: (BuildContext context, int index) {
-          return children[index];
-        },
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.pageGutter,
+          0,
+          AppSpacing.pageGutter,
+          AppSpacing.xl,
+        ),
+        children: [
+          AppPageHeader(
+            padding: const EdgeInsets.fromLTRB(0, AppSpacing.xl, 0, 0),
+            title: '偏好设置',
+            subtitle: '外观与输出设置会立即生效，并保存在本机。',
+            leading: const AppIconBadge(icon: Icons.settings_rounded),
+          ),
+          const AppSectionLabel('外观'),
+          ..._withGaps(appearanceChildren),
+          const AppSectionLabel('输出'),
+          ..._withGaps(outputChildren),
+          const AppSectionLabel('资源源'),
+          ..._withGaps(sourceChildren),
+          const AppSectionLabel('系统'),
+          ..._withGaps(systemChildren),
+        ],
       ),
+    );
+  }
+
+  List<Widget> _withGaps(List<Widget> children) {
+    final result = <Widget>[];
+    for (var i = 0; i < children.length; i++) {
+      result.add(children[i]);
+      if (i != children.length - 1) {
+        result.add(const SizedBox(height: AppSpacing.sm + 2));
+      }
+    }
+    return result;
+  }
+}
+
+
+/// 可保存、可测试的 URL 资源源卡片。
+class _UrlSourceCard extends StatefulWidget {
+  const _UrlSourceCard({
+    required this.title,
+    required this.hint,
+    required this.value,
+    required this.snippet,
+    required this.onSave,
+    required this.onTest,
+  });
+
+  final String title;
+  final String hint;
+  final String value;
+  final String snippet;
+  final ValueChanged<String> onSave;
+  final Future<String> Function(String url) onTest;
+
+  @override
+  State<_UrlSourceCard> createState() => _UrlSourceCardState();
+}
+
+class _UrlSourceCardState extends State<_UrlSourceCard> {
+  late final TextEditingController _controller =
+      TextEditingController(text: widget.value);
+  bool _testing = false;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Future<void> _test() async {
+    final url = _controller.text.trim();
+    if (_testing) return;
+    setState(() => _testing = true);
+    try {
+      final message = await widget.onTest(url);
+      showToast(message);
+    } catch (error) {
+      showToast('$error');
+    } finally {
+      if (mounted) setState(() => _testing = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return TitleCard(
+      title: widget.title,
+      content: SizedBox(
+        width: 460,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Expanded(
+              child: TextField(
+                controller: _controller,
+                decoration: InputDecoration(
+                  isDense: true,
+                  hintText: widget.hint,
+                  border: const OutlineInputBorder(),
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            OutlinedButton(
+              onPressed: _testing ? null : _test,
+              child: Text(_testing ? '测试中…' : '测试'),
+            ),
+            const SizedBox(width: 8),
+            FilledButton(
+              onPressed: () {
+                widget.onSave(_controller.text.trim());
+                showToast('已保存');
+              },
+              child: const Text('保存'),
+            ),
+          ],
+        ),
+      ),
+      snippet: widget.snippet,
     );
   }
 }

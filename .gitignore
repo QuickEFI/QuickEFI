@@ -9,6 +9,7 @@
 .buildlog/
 .history
 .svn/
+.codebuddy/
 
 # IntelliJ related
 *.iml

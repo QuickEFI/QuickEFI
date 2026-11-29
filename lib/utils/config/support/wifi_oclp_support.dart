@@ -57,10 +57,12 @@ class WifiOclpSupport {
     int darwinMajorVersion,
   ) {
     final blocks = <KernelBlockItem>{};
+    final hasSimpleBcm =
+        selectedBundlePaths.contains(ConfigKernel.SimpleBCM.bundlePath);
+    final hasBrcmWifi = _hasBrcmWifi(selectedBundlePaths) && !hasSimpleBcm;
 
     if (darwinMajorVersion >= 24 &&
-        (_hasSequoiaIntelWifi(selectedBundlePaths) ||
-            _hasBrcmWifi(selectedBundlePaths))) {
+        (_hasSequoiaIntelWifi(selectedBundlePaths) || hasBrcmWifi)) {
       final hasTahoeIntelWifi = selectedBundlePaths
           .contains(ConfigKernel.AirportItlwm_Tahoe.bundlePath);
       blocks.add(hasTahoeIntelWifi
@@ -69,7 +71,7 @@ class WifiOclpSupport {
       return blocks;
     }
 
-    if (darwinMajorVersion >= 23 && _hasBrcmWifi(selectedBundlePaths)) {
+    if (darwinMajorVersion >= 23 && hasBrcmWifi) {
       blocks.add(KernelPatch.fixBrcmWiFiForSonoma);
     }
 

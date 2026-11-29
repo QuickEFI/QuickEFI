@@ -6,9 +6,9 @@ import 'package:rapidefi/utils/config/services/apple_alc_resolver.dart';
 import 'package:rapidefi/widgets/flutter_picker/flutter_picker.dart';
 import 'package:rapidefi/widgets/number_input.dart';
 
-import 'package:rapidefi/pages/shared/formatters/kext_label.dart';
+import 'package:rapidefi/pages/shared/widgets/app_ui.dart';
 import 'package:rapidefi/pages/shared/widgets/custom_textfield.dart';
-import 'package:rapidefi/pages/shared/widgets/kext_choice_list.dart';
+import 'package:rapidefi/pages/shared/widgets/kext_select_dropdown.dart';
 import 'package:rapidefi/pages/shared/widgets/tip_switch.dart';
 
 class SoundWidget extends StatefulWidget {
@@ -17,6 +17,11 @@ class SoundWidget extends StatefulWidget {
   final KernelKext? soundDriverType;
   final String? hpet;
   final bool isTahoeOrNewer;
+  final bool simpleHdaEnabled;
+  final bool tglDmicSelected;
+  final bool showTglDmic;
+  final ValueChanged<bool>? onSimpleHdaChanged;
+  final ValueChanged<bool>? onTglDmicChanged;
 
   const SoundWidget({
     super.key,
@@ -25,6 +30,11 @@ class SoundWidget extends StatefulWidget {
     this.hpet,
     this.soundDriverType,
     this.isTahoeOrNewer = false,
+    this.simpleHdaEnabled = true,
+    this.tglDmicSelected = false,
+    this.showTglDmic = false,
+    this.onSimpleHdaChanged,
+    this.onTglDmicChanged,
   });
 
   @override
@@ -123,11 +133,9 @@ class _SoundWidgetState extends State<SoundWidget> {
     final isDarkMode = Theme.of(context).brightness == Brightness.dark;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
             Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -158,33 +166,44 @@ class _SoundWidgetState extends State<SoundWidget> {
                 ),
               ],
             ),
+            const SizedBox(height: 6),
             Row(
               mainAxisSize: MainAxisSize.min,
-              spacing: 15,
               children: [
                 const Text(
-                  '高精度计时器ACPI路径(用于修复声卡IRQ问题):',
-                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+                  'HPET 路径:',
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
                 ),
-                CustomTextField(
-                  controller: _controller,
-                  focusNode: _focusNode,
-                  minWidth: 120,
-                  maxWidth: 200,
-                  expandWidth: true,
-                  adaptiveWidth: true,
-                  style: const TextStyle(fontSize: 13),
-                  inputFormatters: [
-                    FilteringTextInputFormatter.allow(
-                      RegExp(r'[a-zA-Z0-9_\\.]'),
-                    ),
-                  ],
-                  keyboardType: TextInputType.text,
-                  enabled: _enableHpetPatch,
-                  onChanged: (value, _) {
-                    hpet = value;
-                  },
+                const SizedBox(width: 2),
+                InfoDot(message: tip, size: 13),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Row(
+              children: [
+                SizedBox(
+                  width: 290,
+                  child: CustomTextField(
+                    controller: _controller,
+                    focusNode: _focusNode,
+                    minWidth: 260,
+                    maxWidth: 360,
+                    expandWidth: true,
+                    adaptiveWidth: false,
+                    style: const TextStyle(fontSize: 12),
+                    inputFormatters: [
+                      FilteringTextInputFormatter.allow(
+                        RegExp(r'[a-zA-Z0-9_\\.]'),
+                      ),
+                    ],
+                    keyboardType: TextInputType.text,
+                    enabled: _enableHpetPatch,
+                    onChanged: (value, _) {
+                      hpet = value;
+                    },
+                  ),
                 ),
+                const SizedBox(width: 10),
                 TipSwitch(
                   tip: tip,
                   title: '修复IRQ',
@@ -208,8 +227,7 @@ class _SoundWidgetState extends State<SoundWidget> {
             ),
           ],
         ),
-      ),
-    );
+      );
   }
 
   void showPickerModal(BuildContext context) {
@@ -269,32 +287,131 @@ class _SoundWidgetState extends State<SoundWidget> {
     final soundChoices = [ConfigKernel.AppleALC, ConfigKernel.VoodooHDA];
     final isAppleALC =
         soundDriverType?.bundlePath == ConfigKernel.AppleALC.bundlePath;
-    return KextChoiceListCard(
-      title: "声卡驱动:",
-      cardSubTitle: '(默认使用AppleALC驱动)',
-      choices: soundChoices,
-      selectedChoices:
-          soundDriverType != null && soundDriverType!.bundlePath.isNotEmpty
-              ? [soundDriverType!]
-              : [],
-      isMultipleSelection: false,
-      allowToggle: true,
-      labelBuilder: kextDescriptionLabel,
-      header: isAppleALC ? configalcid() : const SizedBox.shrink(),
-      footer: isAppleALC && widget.isTahoeOrNewer
-          ? Padding(
-              padding: const EdgeInsets.fromLTRB(10, 6, 10, 10),
-              child: Text(
-                'macOS Tahoe 26 已移除 AppleHDA：使用 AppleALC 时将自动附加 SimpleHDA.kext 恢复原版音频栈（需开启 Kernel → Quirks → DisableLinkeditJettison，并先移除 OCLP 音频根补丁）',
-                style: TextStyle(fontSize: 12, color: Colors.grey[600]),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 10,
+      children: [
+        KextSelectDropdown(
+          label: '声卡驱动',
+          options: soundChoices,
+          selected: soundDriverType,
+          allowNone: true,
+          info: 'AppleALC：仿冒内置声卡，优先选择，需要匹配的 ALC 布局 ID。\n'
+              'VoodooHDA：万能声卡，仅引导加载；Big Sur 11.2.3 以下可直接使用，'
+              '更高版本需注入系统内核扩展。',
+          labelBuilder: (kext) =>
+              kext.bundlePath == ConfigKernel.AppleALC.bundlePath
+                  ? 'AppleALC（仿冒内置声卡）'
+                  : kext.bundlePath == ConfigKernel.VoodooHDA.bundlePath
+                      ? 'VoodooHDA（万能声卡）'
+                      : kext.bundlePath,
+          onChanged: (kext) {
+            setState(() => soundDriverType = kext);
+            _emitChanged();
+          },
+        ),
+        if (isAppleALC) configalcid(),
+        if (isAppleALC && widget.isTahoeOrNewer)
+          _buildSupplementCard(
+            context,
+            children: [
+              _buildToggleRow(
+                context,
+                title: '使用 SimpleHDA 恢复原版 AppleHDA',
+                subtitle: 'Tahoe 已移除 AppleHDA，开启后自动加载 SimpleHDA.kext；'
+                    '需要开启 DisableLinkeditJettison 并移除 OCLP 音频根补丁。',
+                value: widget.simpleHdaEnabled,
+                onChanged: widget.onSimpleHdaChanged,
               ),
-            )
-          : const SizedBox.shrink(),
-      onChanged: (List<KernelKext> value) {
-        soundDriverType = value.firstOrNull;
-        _emitChanged();
-        setState(() {});
-      },
+            ],
+          ),
+        if (widget.showTglDmic)
+          _buildSupplementCard(
+            context,
+            children: [
+              _buildToggleRow(
+                context,
+                title: '内建麦克风 (TGLDmic)',
+                subtitle: '适用于 Intel 10/11 代笔记本的内置数字麦克风；'
+                    '自动添加 -tgldmiclilu，需要 Lilu 与 AppleALC（Tahoe 还需 SimpleHDA）。',
+                value: widget.tglDmicSelected,
+                onChanged: widget.onTglDmicChanged,
+              ),
+            ],
+          ),
+      ],
+    );
+  }
+
+  Widget _buildSupplementCard(
+    BuildContext context, {
+    required List<Widget> children,
+  }) {
+    final theme = Theme.of(context);
+    return Container(
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerLowest,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: theme.dividerColor.withValues(alpha: 0.5)),
+      ),
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            '附加驱动',
+            style: theme.textTheme.labelMedium?.copyWith(
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 6),
+          ...children,
+        ],
+      ),
+    );
+  }
+
+  Widget _buildToggleRow(
+    BuildContext context, {
+    required String title,
+    required String subtitle,
+    required bool value,
+    required ValueChanged<bool>? onChanged,
+  }) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Switch(
+            value: value,
+            onChanged: onChanged,
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        title,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 3),
+                    InfoDot(message: subtitle, size: 13),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

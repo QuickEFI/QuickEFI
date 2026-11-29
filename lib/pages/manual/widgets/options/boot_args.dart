@@ -133,8 +133,15 @@ class _BootArgsState extends State<BootArgs> with TickerProviderStateMixin {
   ) {
     return ChoiceListCategory<String>(
       name: category.name,
-      tips: BootArgChoiceMapper.tips(category.options),
+      tooltips: category.options.map((option) => option.comment).toList(),
       choices: BootArgChoiceMapper.choices(category.options),
+      labelBuilder: (comment) {
+        final option = category.options.firstWhere(
+          (item) => item.comment == comment,
+          orElse: () => category.options.first,
+        );
+        return option.arg;
+      },
       selectedChoices: BootArgChoiceMapper.selectedChoices(
         options: category.options,
         selectedBootArgs: provider.selectedBootArgs,
@@ -157,6 +164,7 @@ class _BootArgsState extends State<BootArgs> with TickerProviderStateMixin {
       return CategorizedChoiceListCard<String>(
         title: "引导参数:",
         subTitle: "(默认开启-v代码模式,不需要可以去掉-v勾选)",
+        showHeader: false,
         controller: _tabController,
         categories: _categories
             .map((category) => _buildChoiceListCategory(category, provider))

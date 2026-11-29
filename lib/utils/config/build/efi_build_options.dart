@@ -10,6 +10,7 @@ class EfiBuildOptions {
     this.zipEfi,
     this.afterConfigWritten,
     this.excludedAcpiPaths = const <String>{},
+    this.themeOverlayResources,
   });
 
   final String? outDirectory;
@@ -20,4 +21,8 @@ class EfiBuildOptions {
   final bool? zipEfi;
   final EfiBuildHook? afterConfigWritten;
   final Set<String> excludedAcpiPaths;
+
+  /// 选中主题的 `Resources/` 目录（含 Image/Font/Audio/Label），
+  /// 导出时叠加在 `assets/theme/Resources.zip` 之上。
+  final String? themeOverlayResources;
 }

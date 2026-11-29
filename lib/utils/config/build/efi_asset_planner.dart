@@ -30,7 +30,8 @@ class EfiAssetPlanner {
         acpiAssets.add('assets/acpi/${item.path}');
       }
     }
-    final copyResourcesTheme =
+    final themeOverlay = draft.themeOverlayResources?.trim() ?? '';
+    final copyResourcesTheme = themeOverlay.isNotEmpty ||
         SpUtil.getBool(Constant.configOpenCoreTheme, defValue: true).nullSafe;
     final kextZipAssets =
         draft.kexts.where((e) => !e.bundlePath.contains('/')).map((e) {
@@ -62,6 +63,8 @@ class EfiAssetPlanner {
           configService.utbMapPath != null &&
           configService.utbMapPath!.isNotEmpty,
       utbMapPath: configService.utbMapPath,
+      themeOverlayResources:
+          themeOverlay.isEmpty ? null : themeOverlay,
     );
   }
 }

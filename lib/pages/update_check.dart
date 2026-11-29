@@ -3,14 +3,15 @@
 //
 import 'package:flutter/material.dart';
 import 'package:oktoast/oktoast.dart';
+import 'package:rapidefi/pages/shared/widgets/app_ui.dart';
 import 'package:rapidefi/pages/shared/widgets/link_button_row.dart';
 import 'package:rapidefi/pages/shared/widgets/markdown_viewer.dart';
+import 'package:rapidefi/utils/app_design.dart';
 import 'package:rapidefi/utils/app_info.dart';
 import 'package:rapidefi/utils/log/log.dart';
 import 'package:rapidefi/utils/update/repo_config.dart';
 import 'package:rapidefi/utils/update/repo_context.dart';
 import 'package:rapidefi/utils/update/repo_sevice.dart';
-import 'package:rapidefi/widgets/inkwell_widget.dart';
 
 class UpdateDialog extends StatelessWidget {
   const UpdateDialog._(this._ctx);
@@ -55,62 +56,88 @@ class UpdateDialog extends StatelessWidget {
   Widget build(BuildContext context) {
     final release = _ctx.release;
     final asset = release.assetForCurrentPlatform();
-    final colorScheme = Theme.of(context).colorScheme;
-    final bool darkMode = colorScheme.brightness == Brightness.dark;
-    final backgroundColor = darkMode
-        ? const Color.fromARGB(255, 63, 60, 60)
-        : colorScheme.surfaceContainerHighest;
+    final theme = Theme.of(context);
+    final palette = AppPalette.of(context);
+
     return Dialog(
       insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
-      backgroundColor: backgroundColor,
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 400, maxHeight: 400),
+        constraints: const BoxConstraints(maxWidth: 520, maxHeight: 520),
         child: Padding(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.all(AppSpacing.xl),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Center(
-                child: Text(
-                  '${_ctx.repoConfig.repo}发现新版本',
-                  style: Theme.of(context).textTheme.titleMedium,
+              Row(
+                children: [
+                  const AppIconBadge(
+                    icon: Icons.system_update_alt_rounded,
+                    size: 38,
+                  ),
+                  const SizedBox(width: AppSpacing.md),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('发现新版本', style: theme.textTheme.titleMedium),
+                        const SizedBox(height: 2),
+                        Text(
+                          '${_ctx.repoConfig.repo} · ${release.tag}',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              Text(
+                '发布时间：${release.publishedAt}',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
                 ),
               ),
-              const SizedBox(height: 6),
-              Text('版本号：${release.tag}'),
-              Text('发布时间：${release.publishedAt}'),
-              const Divider(height: 18, thickness: 0.2),
+              const SizedBox(height: AppSpacing.md),
               Expanded(
+                child: Container(
+                  padding: const EdgeInsets.all(AppSpacing.md),
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.surfaceContainerLow,
+                    borderRadius: BorderRadius.circular(AppRadius.sm),
+                    border: Border.all(color: palette.hairline),
+                  ),
                   child: MarkdownViewer(
-                data: release.body,
-                fontSize: 12,
-                codeFontSize: 11,
-              )),
-              const SizedBox(height: 12),
+                    data: release.body,
+                    fontSize: 12,
+                    codeFontSize: 11,
+                  ),
+                ),
+              ),
+              const SizedBox(height: AppSpacing.md),
               Row(
                 mainAxisAlignment: MainAxisAlignment.end,
-                spacing: 8,
+                spacing: AppSpacing.sm,
                 children: [
-                  LinkButtonRow(
-                    spacing: 8,
-                    items: [
-                      LinkButtonItem(
-                        url: _ctx.repoConfig.releasesUrl,
-                        buttonText: '访问 GitHub',
-                      ),
-                      if (asset != null)
+                  Flexible(
+                    child: LinkButtonRow(
+                      spacing: 8,
+                      items: [
                         LinkButtonItem(
-                          url: asset.downloadUrl,
-                          buttonText: '立即下载',
+                          url: _ctx.repoConfig.releasesUrl,
+                          buttonText: '访问 GitHub',
                         ),
-                    ],
+                        if (asset != null)
+                          LinkButtonItem(
+                            url: asset.downloadUrl,
+                            buttonText: '立即下载',
+                          ),
+                      ],
+                    ),
                   ),
-                  InkWellWidget(
-                    width: 60,
-                    height: 32,
-                    radius: 6,
-                    backgroundColor: Colors.grey.withValues(alpha: 0.1),
-                    onTap: () => Navigator.of(context).pop(),
+                  OutlinedButton(
+                    onPressed: () => Navigator.of(context).pop(),
                     child: const Text('关闭'),
                   ),
                 ],

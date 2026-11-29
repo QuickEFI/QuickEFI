@@ -10,6 +10,7 @@ class ChoiceListCategory<T> {
     required this.selectedChoices,
     required this.onChanged,
     this.tips,
+    this.tooltips,
     this.labelBuilder,
   });
 
@@ -18,6 +19,7 @@ class ChoiceListCategory<T> {
   final List<T> selectedChoices;
   final ValueChanged<List<T>> onChanged;
   final List<String>? tips;
+  final List<String>? tooltips;
   final String Function(T choice)? labelBuilder;
 }
 
@@ -31,6 +33,7 @@ class CategorizedChoiceListCard<T> extends StatelessWidget {
     this.height = 400,
     this.isMultipleSelection = true,
     this.allowToggle = true,
+    this.showHeader = true,
   });
 
   final String title;
@@ -40,10 +43,12 @@ class CategorizedChoiceListCard<T> extends StatelessWidget {
   final double height;
   final bool isMultipleSelection;
   final bool allowToggle;
+  final bool showHeader;
 
   @override
   Widget build(BuildContext context) {
     return TabbedTitleCard(
+      showHeader: showHeader,
       title: title,
       subTitle: subTitle,
       controller: controller,
@@ -59,6 +64,7 @@ class CategorizedChoiceListCard<T> extends StatelessWidget {
         padding: const EdgeInsets.only(top: 8, bottom: 16),
         child: ChoiceList<T>(
           tips: category.tips,
+          tooltips: category.tooltips,
           choices: category.choices,
           selectedChoices: category.selectedChoices,
           isMultipleSelection: isMultipleSelection,

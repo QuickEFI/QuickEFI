@@ -76,7 +76,7 @@ class _PlantFormInfoWidgetState extends State<PlantFormInfoWidget> {
     final currentValue = hasInfos ? widget.infos[selectedIndex] : null;
 
     return TitleCard(
-      title: "平台信息:",
+      title: "平台信息",
       subTitle: "",
       content: SingleChildScrollView(
         scrollDirection: Axis.horizontal,

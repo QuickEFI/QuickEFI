@@ -65,7 +65,7 @@ class _SMBiosWidgetState extends State<SMBiosWidget> {
   @override
   Widget build(BuildContext context) {
     return TitleCard(
-      title: "SMBIOS机型设置:",
+      title: "SMBIOS 机型设置",
       subTitle: "",
       content: SingleChildScrollView(
         scrollDirection: Axis.horizontal,

@@ -52,6 +52,9 @@ class ConfigModel {
 
   bool legacy;
 
+  /// macOS Tahoe 及以上是否在 AppleALC 之外附加 SimpleHDA 恢复 AppleHDA。
+  bool useSimpleHda;
+
   List<Object>? alcidPickerSelection;
 
   /// 主板品牌
@@ -85,6 +88,7 @@ class ConfigModel {
     this.pentiumOrCeleron = false,
     this.isCometLakeU62 = false,
     this.legacy = false,
+    this.useSimpleHda = true,
     this.alcidPickerSelection,
     this.brand = Brand.none,
     this.specialMotherboard = SpecialMotherboard.none,
@@ -127,6 +131,7 @@ class ConfigModel {
       'pentiumOrCeleron': pentiumOrCeleron,
       'isCometLakeU62': isCometLakeU62,
       'legacy': legacy,
+      'useSimpleHda': useSimpleHda,
       'alcidPickerSelection': alcidPickerSelection,
       'brand': brand.toString(),
       'specialMotherboard': specialMotherboard.toString(),
@@ -152,6 +157,7 @@ class ConfigModel {
     bool? pentiumOrCeleron,
     bool? isCometLakeU62,
     bool? legacy,
+    bool? useSimpleHda,
     List<Object>? alcidPickerSelection,
     ProcessorType? processorType,
     Brand? brand,
@@ -180,6 +186,7 @@ class ConfigModel {
       pentiumOrCeleron: pentiumOrCeleron ?? this.pentiumOrCeleron,
       isCometLakeU62: isCometLakeU62 ?? this.isCometLakeU62,
       legacy: legacy ?? this.legacy,
+      useSimpleHda: useSimpleHda ?? this.useSimpleHda,
       alcidPickerSelection: alcidPickerSelection ?? this.alcidPickerSelection,
       brand: brand ?? this.brand,
       specialMotherboard: specialMotherboard ?? this.specialMotherboard,
@@ -218,6 +225,7 @@ class ConfigModel {
       pentiumOrCeleron: json['pentiumOrCeleron'] ?? false,
       isCometLakeU62: json['isCometLakeU62'] ?? false,
       legacy: json['legacy'] ?? json['uefiSupport'] ?? false,
+      useSimpleHda: json['useSimpleHda'] ?? true,
       alcidPickerSelection:
           _parseAlcidPickerSelection(json['alcidPickerSelection']),
       brand: Brand.fromJson(json['brand']),

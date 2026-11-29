@@ -396,32 +396,35 @@ class _PersonalizedEfiDialogState extends State<PersonalizedEfiDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final darkMode = colorScheme.brightness == Brightness.dark;
-    final dialogBackground =
-        darkMode ? const Color(0xFF202020) : colorScheme.surface;
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
     return AlertDialog(
-      backgroundColor: dialogBackground,
-      surfaceTintColor: Colors.transparent,
-      shadowColor: Colors.black.withValues(alpha: darkMode ? 0.75 : 0.22),
-      elevation: darkMode ? 18 : 8,
-      title: const Text('EFI设置', textAlign: TextAlign.center),
-      titlePadding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-      contentPadding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+      titlePadding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
+      contentPadding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+      actionsPadding: const EdgeInsets.fromLTRB(20, 6, 20, 16),
+      title: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('EFI 设置'),
+          const SizedBox(height: 4),
+          Text(
+            '此处的调整只影响本次输出，不会修改历史记录。',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: colorScheme.onSurfaceVariant,
+              fontWeight: FontWeight.w400,
+            ),
+          ),
+        ],
+      ),
       content: SizedBox(
         width: 900,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           spacing: 8,
           children: [
-            const Text(
-              '当前内容为可选项，输出 EFI 时会根据当前设置生成对应文件',
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 12),
-            ),
             ConstrainedBox(
               constraints: BoxConstraints(
-                maxHeight: MediaQuery.of(context).size.height * 0.64,
+                maxHeight: MediaQuery.of(context).size.height * 0.66,
               ),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -435,13 +438,12 @@ class _PersonalizedEfiDialogState extends State<PersonalizedEfiDialog> {
           ],
         ),
       ),
-      actionsPadding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
           child: const Text('取消'),
         ),
-        ElevatedButton(
+        FilledButton(
           onPressed: _isLoadingPlatformRecommendation
               ? null
               : () => Navigator.pop(
@@ -459,7 +461,7 @@ class _PersonalizedEfiDialogState extends State<PersonalizedEfiDialog> {
                     ),
                   ),
           child: Text(
-            _isLoadingPlatformRecommendation ? '正在匹配平台...' : '确认',
+            _isLoadingPlatformRecommendation ? '正在匹配平台…' : '应用设置',
           ),
         ),
       ],
@@ -542,13 +544,9 @@ class _PersonalizedEfiDialogState extends State<PersonalizedEfiDialog> {
 
   Widget _buildSsdtPanel() {
     final colorScheme = Theme.of(context).colorScheme;
-    final darkMode = colorScheme.brightness == Brightness.dark;
-    final panelColor = darkMode
-        ? const Color(0xFF2A2A2A)
-        : colorScheme.surfaceContainerHighest;
+    final panelColor = colorScheme.surfaceContainerLow;
     final onPanelColor = colorScheme.onSurface;
-    final panelBorderColor =
-        darkMode ? const Color(0xFF6A6A6A) : Colors.grey.shade300;
+    final panelBorderColor = colorScheme.outlineVariant.withValues(alpha: 0.7);
     final customSsdt = _selectedSsdtBuildMode == SsdtBuildMode.custom;
     final customEnabled = customSsdt && widget.customSsdtAvailable;
     final platformCodes = SsdtPlatformCatalog.platformCodes(
@@ -559,7 +557,7 @@ class _PersonalizedEfiDialogState extends State<PersonalizedEfiDialog> {
     return Container(
       decoration: BoxDecoration(
         color: panelColor,
-        borderRadius: BorderRadius.circular(6),
+        borderRadius: BorderRadius.circular(10),
         border: Border.all(color: panelBorderColor),
       ),
       padding: const EdgeInsets.fromLTRB(14, 10, 14, 8),

@@ -1,0 +1,266 @@
+import 'package:fluent_ui/fluent_ui.dart';
+import 'package:rapidefi/utils/theme.dart';
+
+/// 侧栏分区：主区、生成引导、实用工具、底部。
+enum NavSection { main, guide, tools, footer }
+
+/// 侧栏可点击叶子项（一个路径对应一个 go_router branch）。
+class NavEntry {
+  const NavEntry({
+    required this.path,
+    required this.title,
+    required this.icon,
+    required this.section,
+    this.shortTitle,
+    this.visible,
+  });
+
+  final String path;
+  final String title;
+  final IconData icon;
+  final NavSection section;
+
+  /// 侧边栏折叠成窄栏时显示的 2 个字，仅一级项需要。
+  final String? shortTitle;
+
+  /// 运行期可见性；为空表示始终可见。
+  final bool Function()? visible;
+
+  bool get isVisible => visible?.call() ?? true;
+}
+
+/// 一级分组（用 `PaneItemExpander` 呈现，本身不可导航）。
+class NavGroup {
+  const NavGroup({
+    required this.title,
+    required this.icon,
+    required this.section,
+    required this.entries,
+    this.shortTitle,
+  });
+
+  final String title;
+  final IconData icon;
+  final NavSection section;
+  final List<NavEntry> entries;
+  final String? shortTitle;
+
+  List<NavEntry> get visibleEntries =>
+      entries.where((entry) => entry.isVisible).toList();
+
+  bool get hasVisibleEntries => visibleEntries.isNotEmpty;
+}
+
+/// 侧栏标题最大显示宽度：中文 2、其它 1（要求 ≤ 8）。
+const int navTitleMaxWidth = 8;
+
+/// 计算侧栏标题的显示宽度。
+int navTitleWidth(String title) {
+  var width = 0;
+  for (final rune in title.runes) {
+    width += rune <= 0x7f ? 1 : 2;
+  }
+  return width;
+}
+
+bool isNavTitleValid(String title) => navTitleWidth(title) <= navTitleMaxWidth;
+
+// ---------------------------------------------------------------------------
+// 导航定义（路径 / 标题 / 图标的唯一来源）
+// ---------------------------------------------------------------------------
+
+const NavEntry hardwareNav = NavEntry(
+  path: '/hardware',
+  title: '硬件信息',
+  icon: FluentIcons.devices2,
+  section: NavSection.main,
+  shortTitle: '硬件',
+);
+
+const NavGroup guideNavGroup = NavGroup(
+  title: '生成引导',
+  icon: FluentIcons.system,
+  shortTitle: '引导',
+  section: NavSection.guide,
+  entries: [
+    NavEntry(
+      path: '/guide/wizard',
+      title: '设置向导',
+      icon: FluentIcons.edit,
+      section: NavSection.guide,
+    ),
+    NavEntry(
+      path: '/guide/ssdt',
+      title: '定制SSDT',
+      icon: FluentIcons.developer_tools,
+      section: NavSection.guide,
+    ),
+    NavEntry(
+      path: '/guide/usb',
+      title: '定制USB',
+      icon: FluentIcons.usb,
+      section: NavSection.guide,
+    ),
+    NavEntry(
+      path: '/guide/edid',
+      title: '定制EDID',
+      icon: FluentIcons.photo,
+      section: NavSection.guide,
+    ),
+    NavEntry(
+      path: '/guide/generate',
+      title: '生成引导',
+      icon: FluentIcons.install_to_drive,
+      section: NavSection.guide,
+    ),
+    NavEntry(
+      path: '/guide/theme',
+      title: '主题管理',
+      icon: FluentIcons.color,
+      section: NavSection.guide,
+    ),
+    NavEntry(
+      path: '/guide/history',
+      title: '历史记录',
+      icon: FluentIcons.history,
+      section: NavSection.guide,
+    ),
+  ],
+);
+
+const NavGroup toolsNavGroup = NavGroup(
+  title: '实用工具',
+  icon: FluentIcons.repair,
+  shortTitle: '工具',
+  section: NavSection.tools,
+  entries: [
+    NavEntry(
+      path: '/tools/images',
+      title: '镜像管理',
+      icon: FluentIcons.hard_drive,
+      section: NavSection.tools,
+    ),
+    NavEntry(
+      path: '/tools/oclp',
+      title: 'OCLP补丁',
+      icon: FluentIcons.publish_course,
+      section: NavSection.tools,
+      visible: oclpPageAvailable,
+    ),
+    NavEntry(
+      path: '/tools/updates',
+      title: '资源更新',
+      icon: FluentIcons.cloud_download,
+      section: NavSection.tools,
+    ),
+    NavEntry(
+      path: '/tools/partitions',
+      title: '分区挂载',
+      icon: FluentIcons.hard_drive_group,
+      section: NavSection.tools,
+    ),
+    NavEntry(
+      path: '/tools/boot',
+      title: '引导管理',
+      icon: FluentIcons.power_button,
+      section: NavSection.tools,
+    ),
+    NavEntry(
+      path: '/tools/faq',
+      title: '常见问题',
+      icon: FluentIcons.help,
+      section: NavSection.tools,
+    ),
+  ],
+);
+
+const List<NavEntry> footerNavEntries = [
+  NavEntry(
+    path: '/settings',
+    title: '偏好设置',
+    icon: FluentIcons.settings,
+    section: NavSection.footer,
+    shortTitle: '设置',
+  ),
+  NavEntry(
+    path: '/about',
+    title: '关于项目',
+    icon: FluentIcons.info,
+    section: NavSection.footer,
+    shortTitle: '关于',
+  ),
+];
+
+/// 所有分组（主区以外的两个栏目）。
+const List<NavGroup> navGroups = [guideNavGroup, toolsNavGroup];
+
+/// 用于单测：所有标题。
+List<String> get allNavTitles => [
+      hardwareNav.title,
+      for (final group in navGroups) ...[
+        group.title,
+        for (final entry in group.entries) entry.title,
+      ],
+      for (final entry in footerNavEntries) entry.title,
+    ];
+
+/// 当前可见的叶子项，按侧栏显示顺序（主区 → 分组子项 → 底部）。
+List<NavEntry> visibleNavEntries() => [
+      if (hardwareNav.isVisible) hardwareNav,
+      for (final group in navGroups)
+        if (group.hasVisibleEntries) ...group.visibleEntries,
+      for (final entry in footerNavEntries)
+        if (entry.isVisible) entry,
+    ];
+
+/// 所有叶子项（不区分可见性），按 branch 固定顺序。
+List<NavEntry> allNavEntries() => [
+      hardwareNav,
+      for (final group in navGroups) ...group.entries,
+      ...footerNavEntries,
+    ];
+
+/// branch 下标（`StatefulShellBranch` 的顺序）。
+int navBranchIndex(String path) {
+  final index = allNavEntries().indexWhere((entry) => entry.path == path);
+  return index < 0 ? 0 : index;
+}
+
+/// 路径对应的叶子项（不存在或隐藏时返回 null）。
+NavEntry? navEntryForPath(String path) {
+  for (final entry in allNavEntries()) {
+    if (entry.path == path) {
+      return entry.isVisible ? entry : null;
+    }
+  }
+  return null;
+}
+
+/// 路径在“可见叶子列表”中的下标，用于 `NavigationPane.selected`。
+///
+/// fluent 的 `selected` 只统计带 `body` 的叶子项，分组项不计入；
+/// 隐藏项（如非 macOS 的 OCLP）会让 branch 下标与侧栏下标错位，
+/// 因此必须按可见列表计算。
+int navSelectedIndex(String path) {
+  final entries = visibleNavEntries();
+  final index = entries.indexWhere((entry) => entry.path == path);
+  return index < 0 ? -1 : index;
+}
+
+/// 路径所属分组（一级项返回 null）。
+NavGroup? navGroupOf(String path) {
+  for (final group in navGroups) {
+    if (group.entries.any((entry) => entry.path == path)) return group;
+  }
+  return null;
+}
+
+/// 标题栏文案：分组子项显示“分组 · 页面”。
+String navTitleBarLabel(String path) {
+  final entry = allNavEntries().firstWhere(
+    (item) => item.path == path,
+    orElse: () => hardwareNav,
+  );
+  final group = navGroupOf(path);
+  return group == null ? entry.title : '${group.title} · ${entry.title}';
+}

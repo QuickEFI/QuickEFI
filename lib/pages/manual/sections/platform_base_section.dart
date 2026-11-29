@@ -9,6 +9,8 @@ import 'package:rapidefi/pages/manual/widgets/platform/os_version.dart';
 import 'package:rapidefi/pages/manual/widgets/platform/plantform.dart';
 import 'package:rapidefi/pages/manual/widgets/platform/plantform_info.dart';
 import 'package:rapidefi/pages/manual/widgets/platform/smbios.dart';
+import 'package:rapidefi/pages/shared/widgets/config_deck.dart';
+import 'package:rapidefi/utils/app_design.dart';
 import 'package:rapidefi/utils/config/accessors/amd_settings_accessor.dart';
 import 'package:rapidefi/utils/config/config_model.dart';
 import 'package:rapidefi/utils/config/support/smbios_compatibility.dart';
@@ -48,117 +50,130 @@ class PlatformBaseSectionView extends StatelessWidget {
             : platformEntities[safePlatformEntityIndex];
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: 10,
           children: [
-            CPUWidget(
-              cpuType: model.cpuType,
-              pentiumOrCeleron: model.pentiumOrCeleron,
-              onPentiumChanged: (isPentiumOrCeleron) {
-                controller.update((editor) {
-                  editor.setPentiumOrCeleron(isPentiumOrCeleron);
-                });
-              },
-              onChanged: (cpuType) {
-                controller.selectCpuType(cpuType);
-              },
+            ConfigDeck(
+              index: '01',
+              title: '设备身份',
+              children: [
+                CPUWidget(
+                  cpuType: model.cpuType,
+                  pentiumOrCeleron: model.pentiumOrCeleron,
+                  onPentiumChanged: (isPentiumOrCeleron) {
+                    controller.update((editor) {
+                      editor.setPentiumOrCeleron(isPentiumOrCeleron);
+                    });
+                  },
+                  onChanged: (cpuType) {
+                    controller.selectCpuType(cpuType);
+                  },
+                ),
+                PlantformWidget(
+                  platformType: model.platformType,
+                  onChanged: (platformType) {
+                    controller.selectPlatformType(platformType);
+                  },
+                ),
+                if (selectedPlatformEntity != null)
+                  PlantFormInfoWidget(
+                    platformEntity: selectedPlatformEntity,
+                    infos: platformModel.platforms.values
+                        .map((e) => e.label)
+                        .toList(),
+                    selectedIndex: selectedPlatformIndex,
+                    showMobileComet: configService.showMobileComet,
+                    isMobileCometLake: model.isCometLakeU62,
+                    onCometLakeChange: (value) {
+                      controller.update((editor) {
+                        editor.setCometLakeU62(value);
+                      });
+                    },
+                    onChanged: (info, index) {
+                      controller.selectPlatformInfo(index);
+                    },
+                  ),
+                if (configService.isAMD)
+                  AMDWidget(
+                    labels: configService.amdCores,
+                    showAMDSpecialMainboards: configService.isRyzen,
+                    usePrecastMMIO: model.usePrecastMMIO,
+                    useRyzenGPU: AmdSettingsAccessor.usesRyzenGpu(model),
+                    showRyzenGPU: configService.isRyzen,
+                    amdCore: AmdSettingsAccessor.getAmdCore(model),
+                    specialMotherboard: model.specialMotherboard,
+                    onAPUChanged: (useRyzenGPU) {
+                      controller.update((editor) {
+                        editor.setUsesRyzenGpu(useRyzenGPU);
+                      });
+                    },
+                    onPrecastMMIOChanged: (usePrecastMMIO) {
+                      controller.update((editor) {
+                        editor.updateRyzenMMIO(usePrecastMMIO);
+                      });
+                    },
+                    onChanged: (amdmlb, amdCore) {
+                      controller.update((editor) {
+                        editor.updateAMDOptions(amdmlb, amdCore);
+                      });
+                    },
+                  ),
+                OSVersionWidget(
+                  verions: configService.macOSVeriosnName,
+                  macOSVersion: model.macOSVersion,
+                  onChanged: (info) {
+                    controller.updatePlatformBase((editor) {
+                      editor.setMacOSVersion(info);
+                      final recommended =
+                          SMBIOSCompatibility.recommendForDarwinMajor(
+                        smbiosCandidates,
+                        editor.configModel.darwinMajorVersion,
+                        current: editor.configModel.platformInfo.generic,
+                      );
+                      if (recommended != null) {
+                        editor.setPlatformInfoGeneric(recommended);
+                      }
+                    });
+                  },
+                ),
+                SMBiosWidget(
+                    platformInfoGenerics: supportedSmbios,
+                    selectedChoice: model.platformInfo.generic,
+                    onChanged: (platformInfoGeneric) {
+                      controller.updatePlatformBase((editor) {
+                        final darwinMajor =
+                            SMBIOSCompatibility.recommendDarwinMajorForSMBIOS(
+                          platformInfoGeneric,
+                          editor.configModel.darwinMajorVersion,
+                        );
+                        editor.setDarwinMajorVersion(darwinMajor);
+                        editor.setPlatformInfoGeneric(
+                          platformInfoGeneric,
+                          syncCpuFriendRecommendation: true,
+                        );
+                      });
+                    }),
+                if (configService.showLaptopKext)
+                  LaptopWidget(
+                    selectedKexts: configService.selectedKexts(model),
+                    onChanged: (selectedKexts) {
+                      controller.updatePlatformBase((editor) {
+                        editor.replaceKexts(
+                          LaptopWidget.removableKexts,
+                          selectedKexts,
+                        );
+                      });
+                    },
+                  ),
+              ],
             ),
-            PlantformWidget(
-              platformType: model.platformType,
-              onChanged: (platformType) {
-                controller.selectPlatformType(platformType);
-              },
+            const SizedBox(height: AppSpacing.xxl),
+            // ── 主板型号配置（独立分组，最后应用，不被平台预设覆盖）─
+            const ConfigDeck(
+              index: '02',
+              title: '主板预设',
+              children: [
+                MotherboardSectionView(),
+              ],
             ),
-            if (selectedPlatformEntity != null)
-              PlantFormInfoWidget(
-                platformEntity: selectedPlatformEntity,
-                infos:
-                    platformModel.platforms.values.map((e) => e.label).toList(),
-                selectedIndex: selectedPlatformIndex,
-                showMobileComet: configService.showMobileComet,
-                isMobileCometLake: model.isCometLakeU62,
-                onCometLakeChange: (value) {
-                  controller.update((editor) {
-                    editor.setCometLakeU62(value);
-                  });
-                },
-                onChanged: (info, index) {
-                  controller.selectPlatformInfo(index);
-                },
-              ),
-            if (configService.isAMD)
-              AMDWidget(
-                labels: configService.amdCores,
-                showAMDSpecialMainboards: configService.isRyzen,
-                usePrecastMMIO: model.usePrecastMMIO,
-                useRyzenGPU: AmdSettingsAccessor.usesRyzenGpu(model),
-                showRyzenGPU: configService.isRyzen,
-                amdCore: AmdSettingsAccessor.getAmdCore(model),
-                specialMotherboard: model.specialMotherboard,
-                onAPUChanged: (useRyzenGPU) {
-                  controller.update((editor) {
-                    editor.setUsesRyzenGpu(useRyzenGPU);
-                  });
-                },
-                onPrecastMMIOChanged: (usePrecastMMIO) {
-                  controller.update((editor) {
-                    editor.updateRyzenMMIO(usePrecastMMIO);
-                  });
-                },
-                onChanged: (amdmlb, amdCore) {
-                  controller.update((editor) {
-                    editor.updateAMDOptions(amdmlb, amdCore);
-                  });
-                },
-              ),
-            OSVersionWidget(
-              verions: configService.macOSVeriosnName,
-              macOSVersion: model.macOSVersion,
-              onChanged: (info) {
-                controller.updatePlatformBase((editor) {
-                  editor.setMacOSVersion(info);
-                  final recommended =
-                      SMBIOSCompatibility.recommendForDarwinMajor(
-                    smbiosCandidates,
-                    editor.configModel.darwinMajorVersion,
-                    current: editor.configModel.platformInfo.generic,
-                  );
-                  if (recommended != null) {
-                    editor.setPlatformInfoGeneric(recommended);
-                  }
-                });
-              },
-            ),
-            SMBiosWidget(
-                platformInfoGenerics: supportedSmbios,
-                selectedChoice: model.platformInfo.generic,
-                onChanged: (platformInfoGeneric) {
-                  controller.updatePlatformBase((editor) {
-                    final darwinMajor =
-                        SMBIOSCompatibility.recommendDarwinMajorForSMBIOS(
-                      platformInfoGeneric,
-                      editor.configModel.darwinMajorVersion,
-                    );
-                    editor.setDarwinMajorVersion(darwinMajor);
-                    editor.setPlatformInfoGeneric(
-                      platformInfoGeneric,
-                      syncCpuFriendRecommendation: true,
-                    );
-                  });
-                }),
-            if (configService.showLaptopKext)
-              LaptopWidget(
-                selectedKexts: configService.selectedKexts(model),
-                onChanged: (selectedKexts) {
-                  controller.updatePlatformBase((editor) {
-                    editor.replaceKexts(
-                      LaptopWidget.removableKexts,
-                      selectedKexts,
-                    );
-                  });
-                },
-              ),
-            // ── 主板型号配置（独立区域，最后应用，不被平台预设覆盖）─
-            const MotherboardSectionView(),
           ],
         );
       },

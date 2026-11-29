@@ -42,7 +42,7 @@ class _CPUWidgetState extends State<CPUWidget> {
   @override
   Widget build(BuildContext context) {
     return TitleCard(
-      title: "CPU选择:",
+      title: "CPU 选择",
       content: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         child: Row(

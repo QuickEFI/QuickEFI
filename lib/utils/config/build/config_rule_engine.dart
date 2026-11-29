@@ -89,6 +89,7 @@ class ConfigRuleEngine {
       saveConfigModel: options.saveConfigModel,
       zipEfi: options.zipEfi,
       afterConfigWritten: options.afterConfigWritten,
+      themeOverlayResources: options.themeOverlayResources,
     );
   }
 
@@ -178,8 +179,13 @@ class ConfigRuleEngine {
 
     if (configService.hasKext(ConfigKernel.SimpleHDA) ||
         (configService.checkMacOSVersion() >= 26 &&
+            model.useSimpleHda &&
             configService.hasKext(ConfigKernel.AppleALC))) {
       model.kernel.kernelQuirks.disableLinkeditJettison = true;
+    }
+
+    if (configService.hasKext(ConfigKernel.TGLDmic)) {
+      BootArgsAccessor.add(model, ConfigNvram.tgldmiclilu.arg);
     }
 
     if (configService.useNootRXKext) {
@@ -196,6 +202,12 @@ class ConfigRuleEngine {
         model,
         CsrSetting.partialDisabled,
       );
+    }
+
+    if (configService.hasKext(ConfigKernel.WTLWireless)) {
+      BootArgsAccessor.add(model, ConfigNvram.mtkfe_native.arg);
+    } else if (BootArgsAccessor.contains(model, ConfigNvram.mtkfe_native.arg)) {
+      BootArgsAccessor.remove(model, ConfigNvram.mtkfe_native.arg);
     }
 
     model.booter.booterQuirks.resizeAppleGpuBars =
@@ -328,7 +340,9 @@ class ConfigRuleEngine {
     bool hasSelected(KernelKext kext) =>
         selectedKexts.any((e) => e.bundlePath == kext.bundlePath);
 
-    if (macOSVersion >= 26 && hasSelected(ConfigKernel.AppleALC)) {
+    if (macOSVersion >= 26 &&
+        model.useSimpleHda &&
+        hasSelected(ConfigKernel.AppleALC)) {
       otherKexts.add(ConfigKernel.SimpleHDA);
     }
 
@@ -337,6 +351,15 @@ class ConfigRuleEngine {
         ConfigKernel.AMFIAnchor,
         ConfigKernel.AMFIAnchorInjector,
       ]);
+    }
+
+    if (hasSelected(ConfigKernel.WTLWireless)) {
+      if (macOSVersion >= 12) {
+        otherKexts.add(ConfigKernel.BlueToolFixup);
+      }
+      if (macOSVersion >= 26) {
+        otherKexts.add(ConfigKernel.LegionBtFix);
+      }
     }
 
     final intelWifiKexts = [
@@ -371,9 +394,12 @@ class ConfigRuleEngine {
       }
     }
 
-    final hasBcm943xx = hasSelected(ConfigKernel.AirportBrcmFixup);
-    final hasBcm4331 = hasSelected(ConfigKernel.IO80211ElCap_AirPortBrcm4331);
-    final hasBcm43224 =
+    final hasSimpleBcm = hasSelected(ConfigKernel.SimpleBCM);
+    final hasBcm943xx =
+        !hasSimpleBcm && hasSelected(ConfigKernel.AirportBrcmFixup);
+    final hasBcm4331 =
+        !hasSimpleBcm && hasSelected(ConfigKernel.IO80211ElCap_AirPortBrcm4331);
+    final hasBcm43224 = !hasSimpleBcm &&
         hasSelected(ConfigKernel.IO80211ElCap_AppleAirPortBrcm43224);
     if (hasBcm943xx || hasBcm4331 || hasBcm43224) {
       if (macOSVersion >= 12) {

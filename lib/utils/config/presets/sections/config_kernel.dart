@@ -124,6 +124,23 @@ class ConfigKernel {
         "可选安装 SimpleHDA-HAL 包获得原版 HAL 控制面板,无需重建系统内核集合"
       ]);
 
+  static KernelKext TGLDmic = KernelKext(
+      bundlePath: 'TGLDmic.kext',
+      executablePath: 'Contents/MacOS/TGLDmic',
+      plistPath: 'Contents/Info.plist',
+      minKernel: '22.0.0',
+      maxKernel: '',
+      name: "TGLDmic",
+      url: "https://github.com/qqaoshi888/TGLDmicEx",
+      function:
+          '为 Intel Comet Lake / Ice Lake / Tiger Lake 笔记本的内置数字麦克风(DMIC)加载 Intel SOF 固件,让“内建麦克风”在 macOS 下可用',
+      note: [
+        "需要 Lilu 以及 AppleALC/AppleHDA(Tahoe 还需 SimpleHDA),并添加启动参数 -tgldmiclilu",
+        "仅适用于内置数字麦克风接在 Intel Smart Sound DSP 的机型;外接耳机麦克风仍由 AppleHDA 处理",
+        "安装后在 系统设置 → 声音 → 输入 选择“内建麦克风”,并在 Audio MIDI Setup 将采样率设为 48kHz",
+        "部分机型需要将声卡设备 ID 仿冒为 34C8 或 9DC8 后驱动才会匹配"
+      ]);
+
   static KernelKext VoodooHDA = KernelKext(
       bundlePath: 'VoodooHDA.kext',
       executablePath: 'Contents/MacOS/VoodooHDA',
@@ -1188,6 +1205,24 @@ class ConfigKernel {
     maxKernel: '',
   );
 
+  static KernelKext SimpleBCM = KernelKext(
+    bundlePath: 'SimpleBCM.kext',
+    executablePath: 'Contents/MacOS/SimpleBCM',
+    plistPath: 'Contents/Info.plist',
+    minKernel: '23.0.0',
+    maxKernel: '',
+    name: 'SimpleBCM',
+    url: 'https://github.com/laobamac/SimpleBCM',
+    function:
+        '通过 OpenCore 为 macOS Sonoma 14 及以上恢复博通 Wi-Fi,无需 OCLP 根补丁,也无需重建系统内核集合',
+    note: [
+      '仅适用于 Sonoma 14 及以上系统;选中后会清理旧的博通 OCLP 补丁、IOSkywalkFamily 阻止项及相关 kext',
+      '不需要 IOSkywalkFamily/IO80211FamilyLegacy/AirPortBrcmNIC 的独立 Add,也不能保留 IOSkywalkFamily 的 Kernel→Block',
+      '需要 AirportBrcmFixup 的机型可另行勾选 Lilu + AirportBrcmFixup + AirPortBrcmNIC_Injector',
+      '测试版驱动,建议保留一份可启动的备份 EFI 后再切换'
+    ],
+  );
+
   static KernelKext itlwm = KernelKext(
     bundlePath: 'itlwm.kext',
     executablePath: 'Contents/MacOS/itlwm',
@@ -1290,6 +1325,57 @@ class ConfigKernel {
     minKernel: '17.0.0',
     maxKernel: '17.99.99',
     note: ["macOS High Sierra 10.13.x"],
+  );
+
+  static KernelKext WTLWireless = KernelKext(
+    bundlePath: 'WTLWireless.kext',
+    executablePath: 'Contents/MacOS/WTLWireless',
+    plistPath: 'Contents/Info.plist',
+    minKernel: '24.0.0',
+    maxKernel: '',
+    name: 'WTLWireless',
+    url: 'https://github.com/watchthelight-labs/WTLWireless',
+    function:
+        'MediaTek MT7925 (Filogic 360, 14C3:7925) 与 AMD RZ717 (14C3:0717) 的 Wi-Fi + 蓝牙驱动,支持 Sequoia 15 与 Tahoe 26',
+    note: [
+      '需要同时添加 WTLWirelessNative.kext 与 WTLWirelessBt.kext 两个内置插件条目,顺序为 WTLWireless → Native → Bt',
+      '启动参数需要 mtkfe=native mtknativeif=1;原生 Wi-Fi 菜单只在 Tahoe 26.7.x 上生效,Sequoia 下会显示为以太网口',
+      '蓝牙需要 BlueToolFixup 与 NVRAM 两个键;Tahoe 还需 LegionBtFix.kext 修复 LE 连接崩溃',
+      'MT7927 / RZ738 (14C3:7927 / 6639 / 0738) 默认不启用,需要 mtk7927=1 测试'
+    ],
+  );
+
+  static KernelKext WTLWirelessNative = KernelKext(
+    bundlePath: 'WTLWireless.kext/Contents/PlugIns/WTLWirelessNative.kext',
+    executablePath: 'Contents/MacOS/WTLWirelessNative',
+    plistPath: 'Contents/Info.plist',
+    minKernel: '25.0.0',
+    maxKernel: '25.99.99',
+    name: 'WTLWirelessNative',
+    function: 'WTLWireless 的 macOS 原生 Wi-Fi 菜单/界面插件(Tahoe)',
+  );
+
+  static KernelKext WTLWirelessBt = KernelKext(
+    bundlePath: 'WTLWireless.kext/Contents/PlugIns/WTLWirelessBt.kext',
+    executablePath: 'Contents/MacOS/WTLWirelessBt',
+    plistPath: 'Contents/Info.plist',
+    minKernel: '21.0.0',
+    maxKernel: '',
+    name: 'WTLWirelessBt',
+    function: 'WTLWireless 的 MT7925 蓝牙固件加载插件',
+  );
+
+  static KernelKext LegionBtFix = KernelKext(
+    bundlePath: 'LegionBtFix.kext',
+    executablePath: 'Contents/MacOS/LegionBtFix',
+    plistPath: 'Contents/Info.plist',
+    minKernel: '25.0.0',
+    maxKernel: '25.99.99',
+    name: 'LegionBtFix',
+    url: 'https://github.com/watchthelight-labs/WTLLegionBtFix',
+    function:
+        'Tahoe 上修复 MT7925 蓝牙 LE 连接崩溃与 A2DP 时钟问题的 Lilu 插件,需要与 WTLWirelessBt、BlueToolFixup 一起使用',
+    note: ['选择 WTLWireless 时自动添加;非 MT7925 蓝牙不要单独启用'],
   );
 
   static KernelKext IntelBTPatcher = KernelKext(
@@ -1521,6 +1607,7 @@ class ConfigKernel {
     NootRX,
     AppleALC,
     SimpleHDA,
+    TGLDmic,
     VoodooHDA,
     AppleMCEReporterDisabler,
     RestrictEvents,
@@ -1595,6 +1682,7 @@ class ConfigKernel {
     AirportBrcmFixup,
     AirportBrcmFixupAirPortBrcm4360_Injector,
     AirportBrcmFixupAirPortBrcmNIC_Injector,
+    SimpleBCM,
     itlwm,
     AirportItlwm_Tahoe,
     AirportItlwm_Sequoia,
@@ -1606,6 +1694,10 @@ class ConfigKernel {
     AirportItlwm_Catalina,
     AirportItlwm_Mojave,
     AirportItlwm_HighSierra,
+    WTLWireless,
+    WTLWirelessNative,
+    WTLWirelessBt,
+    LegionBtFix,
     BlueToolFixup,
     IntelBluetoothInjector,
     IntelBluetoothFirmware,

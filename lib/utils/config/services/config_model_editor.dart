@@ -46,6 +46,9 @@ class ConfigModelEditor {
   void setConfigModel(ConfigModel model) =>
       _configService.setConfigModel(model);
 
+  void applyAdvancedModel(ConfigModel model) =>
+      _configService.applyConfigModel(model);
+
   void setPentiumOrCeleron(bool value) {
     configModel.pentiumOrCeleron = value;
 
@@ -490,12 +493,36 @@ class ConfigModelEditor {
       } else {
         AcpiPatchAccessor.removeHpetPatch(configModel);
       }
-      if (configModel.darwinMajorVersion >= 25) {
+      if (configModel.darwinMajorVersion >= 25 && configModel.useSimpleHda) {
         KextAccessor.addKext(configModel, ConfigKernel.SimpleHDA);
+        configModel.kernel.kernelQuirks.disableLinkeditJettison = true;
+      } else {
+        KextAccessor.removeKexts(configModel, [ConfigKernel.SimpleHDA]);
       }
     } else {
       configModel.alcidPickerSelection = null;
       AcpiPatchAccessor.removeHpetPatch(configModel);
+      KextAccessor.removeKexts(configModel, [ConfigKernel.SimpleHDA]);
+    }
+  }
+
+  void setUseSimpleHda(bool enabled) {
+    configModel.useSimpleHda = enabled;
+    if (enabled && configModel.darwinMajorVersion >= 25) {
+      KextAccessor.addKext(configModel, ConfigKernel.SimpleHDA);
+      configModel.kernel.kernelQuirks.disableLinkeditJettison = true;
+    } else {
+      KextAccessor.removeKexts(configModel, [ConfigKernel.SimpleHDA]);
+    }
+  }
+
+  void setTGLDmicEnabled(bool enabled) {
+    if (enabled) {
+      KextAccessor.addKext(configModel, ConfigKernel.TGLDmic);
+      BootArgsAccessor.add(configModel, ConfigNvram.tgldmiclilu.arg);
+    } else {
+      KextAccessor.removeKexts(configModel, [ConfigKernel.TGLDmic]);
+      BootArgsAccessor.remove(configModel, ConfigNvram.tgldmiclilu.arg);
     }
   }
 
@@ -518,8 +545,21 @@ class ConfigModelEditor {
       wifiTypes,
       clearWhenNotRequired: true,
     );
+    _syncMediaTekSupport(wifiTypes);
 
     checkBluetoothNvramBootArgs(wifiTypes);
+  }
+
+  void _syncMediaTekSupport(List<KernelKext> wifiTypes) {
+    final hasWtlWireless = wifiTypes.any(
+      (kext) => kext.bundlePath == ConfigKernel.WTLWireless.bundlePath,
+    );
+    if (hasWtlWireless) {
+      BootArgsAccessor.add(configModel, ConfigNvram.mtkfe_native.arg);
+      KextAccessor.addKext(configModel, ConfigKernel.BlueToolFixup);
+    } else {
+      BootArgsAccessor.remove(configModel, ConfigNvram.mtkfe_native.arg);
+    }
   }
 
   void updateBluetoothNvramOption(String? optionId) {
@@ -591,6 +631,8 @@ class ConfigModelEditor {
         ConfigKernel.AirportItlwm_Mojave,
         ConfigKernel.AirportItlwm_HighSierra,
         ConfigKernel.itlwm,
+        ConfigKernel.SimpleBCM,
+        ConfigKernel.WTLWireless,
         ...ConfigKextGroups.brcm943xx.kexts,
         ...ConfigKextGroups.brcm4331.kexts,
         ...ConfigKextGroups.brcm43224.kexts,

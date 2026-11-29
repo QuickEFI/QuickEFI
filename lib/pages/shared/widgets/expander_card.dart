@@ -1,5 +1,13 @@
-import 'package:fluent_ui/fluent_ui.dart';
+import 'package:flutter/material.dart' as material;
+import 'package:flutter/widgets.dart';
+import 'package:rapidefi/utils/app_design.dart';
 
+import 'config_deck.dart';
+
+/// 卡片容器。
+///
+/// 手动配置页要求“所有内容默认展开”，因此这里不再提供折叠交互：
+/// [expander] / [snippet] 存在时始终渲染。
 class ExpanderCard extends StatefulWidget {
   const ExpanderCard(
       {super.key,
@@ -15,6 +23,8 @@ class ExpanderCard extends StatefulWidget {
   final String? snippet;
   final Widget child;
   final Color? backgroundColor;
+
+  /// 保留参数以兼容旧调用；当前始终展开。
   final bool initiallyExpanded;
 
   @override
@@ -22,58 +32,89 @@ class ExpanderCard extends StatefulWidget {
 }
 
 class _ExpanderCardState extends State<ExpanderCard> {
-  final GlobalKey expanderKey = GlobalKey<ExpanderState>(
-    debugLabel: 'Card Expander Key',
-  );
-
   @override
   Widget build(BuildContext context) {
-    final theme = FluentTheme.of(context);
-    return Container(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(8.0),
-        border: Border.all(
-          color: theme.resources.controlStrokeColorSecondary,
+    final materialTheme = material.Theme.of(context);
+    final colors = materialTheme.colorScheme;
+    final palette = AppPalette.of(context);
+    final radius = BorderRadius.circular(AppRadius.md);
+    final hasExpander = widget.expander != null ||
+        (widget.snippet != null && widget.snippet!.isNotEmpty);
+
+    if (ConfigDeckScope.of(context)) {
+      return material.Material(
+        color: material.Colors.transparent,
+        child: material.Column(
+          crossAxisAlignment: material.CrossAxisAlignment.stretch,
+          children: [
+            material.Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.lg + 2,
+                vertical: AppSpacing.md + 1,
+              ),
+              child: widget.child,
+            ),
+            if (hasExpander)
+              material.Container(
+                width: double.infinity,
+                color: colors.surfaceContainerHighest.withValues(
+                  alpha: palette.isDark ? 0.16 : 0.24,
+                ),
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.lg + 2,
+                  AppSpacing.sm + 2,
+                  AppSpacing.lg + 2,
+                  AppSpacing.md + 2,
+                ),
+                child: widget.expander ?? material.Text(widget.snippet!),
+              ),
+          ],
         ),
+      );
+    }
+
+    return material.Container(
+      decoration: material.BoxDecoration(
+        color: widget.backgroundColor ?? colors.surfaceContainerLow,
+        borderRadius: radius,
+        border: material.Border.all(color: palette.hairline),
       ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(8.0),
-        child: Column(children: [
-          Mica(
-            backgroundColor: widget.backgroundColor,
-            child: Padding(
-              padding: const EdgeInsets.all(12.0),
-              child: Align(
-                alignment: AlignmentDirectional.topStart,
-                child: SizedBox(
-                  width: double.infinity,
-                  child: widget.child,
-                ),
+      child: material.ClipRRect(
+        borderRadius: radius,
+        child: material.Column(
+          mainAxisSize: material.MainAxisSize.min,
+          children: [
+            material.Container(
+              width: double.infinity,
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.lg,
+                AppSpacing.md + 2,
+                AppSpacing.lg,
+                AppSpacing.md + 2,
               ),
+              child: widget.child,
             ),
-          ),
-          if (widget.expander != null ||
-              (widget.snippet != null && widget.snippet!.isNotEmpty))
-            Expander(
-              key: expanderKey,
-              initiallyExpanded: widget.initiallyExpanded,
-              onStateChanged: (_) {},
-              header: widget.header ?? const Text('详细信息'),
-              headerShape: (open) {
-                return const RoundedRectangleBorder(
-                  borderRadius: BorderRadius.vertical(
-                    top: Radius.zero,
-                  ),
-                );
-              },
-              content: ClipRRect(
-                borderRadius: const BorderRadius.vertical(
-                  bottom: Radius.circular(6.0),
-                ),
-                child: widget.expander ?? Text(widget.snippet!),
+            if (hasExpander) ...[
+              material.Container(
+                height: 1,
+                color: palette.hairline,
               ),
-            ),
-        ]),
+              material.Container(
+                width: double.infinity,
+                color: colors.surfaceContainerHighest.withValues(
+                  alpha: palette.isDark ? 0.24 : 0.36,
+                ),
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.lg,
+                  AppSpacing.md,
+                  AppSpacing.lg,
+                  AppSpacing.lg,
+                ),
+                child: widget.expander ?? material.Text(widget.snippet!),
+              ),
+            ],
+          ],
+        ),
       ),
     );
   }

@@ -6,17 +6,29 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:go_router/go_router.dart';
 import 'package:oktoast/oktoast.dart';
 import 'package:provider/provider.dart';
+import 'package:rapidefi/application/guide/guide_session.dart';
+import 'package:rapidefi/application/nav_registry.dart';
 import 'package:rapidefi/pages/about/about_page.dart';
+import 'package:rapidefi/pages/faq/faq_page.dart';
+import 'package:rapidefi/pages/guide/edid_page.dart';
+import 'package:rapidefi/pages/guide/generate_page.dart';
+import 'package:rapidefi/pages/guide/ssdt_page.dart';
+import 'package:rapidefi/pages/guide/theme_page.dart';
+import 'package:rapidefi/pages/guide/usb_page.dart';
+import 'package:rapidefi/pages/guide/wizard_page.dart';
+import 'package:rapidefi/pages/hardware/hardware_page.dart';
 import 'package:rapidefi/pages/history/history_page.dart';
-import 'package:rapidefi/pages/home_tab_page.dart';
 import 'package:rapidefi/pages/oclp/oclp_tab_page.dart';
-import 'package:rapidefi/pages/process_page.dart';
 import 'package:rapidefi/pages/settings/setting_page.dart';
-import 'package:rapidefi/pages/ssdt_tab_page.dart';
-import 'package:rapidefi/pages/tahoe/tahoe_guide.dart';
+import 'package:rapidefi/pages/tools/boot_page.dart';
+import 'package:rapidefi/pages/tools/images_page.dart';
+import 'package:rapidefi/pages/tools/partitions_page.dart';
+import 'package:rapidefi/pages/updates/update_center_page.dart';
+import 'package:rapidefi/utils/app_design.dart';
 import 'package:rapidefi/utils/constant.dart';
 import 'package:rapidefi/utils/device_util.dart';
 import 'package:rapidefi/utils/image_util.dart';
+import 'package:rapidefi/utils/update/oc_version_notifier.dart';
 import 'package:rapidefi/widgets/double_click_exit_app.dart';
 import 'package:rapidefi/widgets/flutter_picker/picker_localizations_delegate.dart';
 import 'package:sp_util/sp_util.dart';
@@ -26,13 +38,22 @@ import '../utils/theme.dart';
 
 final _appTheme = AppTheme();
 
+/// “生成引导”各步骤共享的计划（SSDT / USB / EDID / 主题 / 部署目标）。
+final GuideSession _guideSession = GuideSession();
+
+/// 启动阶段（main）需要恢复主题选择时使用。
+GuideSession get appGuideSession => _guideSession;
+
 class RapidEFIApp extends StatelessWidget {
   const RapidEFIApp({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return ChangeNotifierProvider.value(
-      value: _appTheme,
+    return MultiProvider(
+      providers: [
+        ChangeNotifierProvider<AppTheme>.value(value: _appTheme),
+        ChangeNotifierProvider<GuideSession>.value(value: _guideSession),
+      ],
       child: const _AppHost(),
     );
   }
@@ -45,11 +66,17 @@ class _AppHost extends StatelessWidget {
   Widget build(BuildContext context) {
     final appTheme = context.watch<AppTheme>();
     final isDarkMode = _isDarkMode(context, appTheme);
+    final materialTheme = _materialTheme(appTheme, isDarkMode);
 
     return material.Theme(
-      data: _materialTheme(appTheme, isDarkMode),
+      data: materialTheme,
       child: OKToast(
-        backgroundColor: appTheme.theme,
+        backgroundColor: materialTheme.colorScheme.primary,
+        textStyle: material.TextStyle(
+          color: materialTheme.colorScheme.onPrimary,
+          fontSize: 13,
+          height: 1.4,
+        ),
         textPadding: const EdgeInsets.symmetric(
           horizontal: 15.0,
           vertical: 10.0,
@@ -103,14 +130,10 @@ class _AppHost extends StatelessWidget {
   }
 
   static material.ThemeData _materialTheme(AppTheme appTheme, bool isDarkMode) {
-    return material.ThemeData(
+    return buildAppMaterialTheme(
+      accent: appTheme.theme,
       brightness: isDarkMode ? Brightness.dark : Brightness.light,
-      visualDensity: VisualDensity.standard,
       fontFamily: appTheme.appFontFamily,
-      useMaterial3: true,
-      colorScheme: isDarkMode
-          ? material.ColorScheme.dark(primary: appTheme.theme)
-          : material.ColorScheme.light(primary: appTheme.theme),
     );
   }
 
@@ -194,74 +217,147 @@ class App extends StatefulWidget {
   const App({
     super.key,
     required this.navigationShell,
+    required this.currentPath,
   });
 
   final StatefulNavigationShell navigationShell;
+
+  /// 当前路由路径，用于侧栏高亮与标题栏文案（不能再用 branch 下标）。
+  final String currentPath;
 
   @override
   State<App> createState() => _AppState();
 }
 
 class _AppState extends State<App> {
-  final searchFocusNode = FocusNode();
-  final searchController = TextEditingController();
-
-  late final List<NavigationPaneItem> originalItems = [
-    PaneItemWidgetAdapter(child: const _PaneHeaderText('最近')),
-    PaneItemSeparator(),
-    _paneItem(_mainNavDestinations[0]),
-    PaneItemWidgetAdapter(child: const _PaneHeaderText('EFI相关')),
-    PaneItemSeparator(),
-    _paneItem(_mainNavDestinations[1]),
-    _paneItem(_mainNavDestinations[2]),
-    PaneItemWidgetAdapter(child: const _PaneHeaderText('工具及指南')),
-    PaneItemSeparator(),
-    _paneItem(_mainNavDestinations[3]),
-    _paneItem(_mainNavDestinations[4]),
-    _paneItem(_mainNavDestinations[5]),
+  static const List<LogicalKeyboardKey> _digitKeys = [
+    LogicalKeyboardKey.digit1,
+    LogicalKeyboardKey.digit2,
+    LogicalKeyboardKey.digit3,
+    LogicalKeyboardKey.digit4,
+    LogicalKeyboardKey.digit5,
+    LogicalKeyboardKey.digit6,
+    LogicalKeyboardKey.digit7,
+    LogicalKeyboardKey.digit8,
+    LogicalKeyboardKey.digit9,
   ];
-
-  late final List<NavigationPaneItem> footerItems = [
-    PaneItemSeparator(),
-    _paneItem(_footerNavDestinations[0]),
-    _paneItem(_footerNavDestinations[1]),
-  ];
-
-  @override
-  void dispose() {
-    searchController.dispose();
-    searchFocusNode.dispose();
-    super.dispose();
-  }
 
   @override
   Widget build(BuildContext context) {
     final appTheme = context.watch<AppTheme>();
+    final visibleEntries = visibleNavEntries();
 
-    return NavigationView(
-      titleBar: _buildTitleBar(context, appTheme),
-      paneBodyBuilder: _buildPaneBody,
-      pane: _buildNavigationPane(context, appTheme),
-      onOpenSearch: searchFocusNode.requestFocus,
-    );
-  }
-
-  PaneItem _paneItem(_NavDestination destination) {
-    return PaneItem(
-      key: ValueKey(destination.path),
-      icon: Icon(destination.icon),
-      title: Text(destination.title),
-      body: const SizedBox.shrink(),
-      onTap: () {
-        _goToDestination(destination);
+    return CallbackShortcuts(
+      bindings: {
+        for (var i = 0; i < visibleEntries.length && i < _digitKeys.length; i++)
+          SingleActivator(_digitKeys[i], control: true): () =>
+              _openPath(visibleEntries[i].path),
+        const SingleActivator(LogicalKeyboardKey.comma, control: true): () =>
+            _openPath('/settings'),
       },
+      child: Focus(
+        autofocus: true,
+        child: NavigationView(
+          titleBar: _buildTitleBar(context, appTheme),
+          paneBodyBuilder: _buildPaneBody,
+          pane: _buildNavigationPane(context, appTheme),
+        ),
+      ),
     );
   }
 
-  void _goToDestination(_NavDestination destination) {
-    widget.navigationShell.goBranch(
-      destination.index,
-      initialLocation: false,
+  void _openPath(String path) {
+    if (!mounted) return;
+    if (GoRouterState.of(context).uri.path == path) return;
+    context.go(path);
+  }
+
+  int get _selectedPaneIndex {
+    final index = navSelectedIndex(widget.currentPath);
+    return index < 0 ? 0 : index;
+  }
+
+  List<NavigationPaneItem> _buildPaneItems({required bool compact}) {
+    return [
+      _paneItem(hardwareNav, compact: compact),
+      if (guideNavGroup.hasVisibleEntries)
+        _paneExpander(guideNavGroup, compact: compact),
+      if (toolsNavGroup.hasVisibleEntries)
+        _paneExpander(toolsNavGroup, compact: compact),
+    ];
+  }
+
+  List<NavigationPaneItem> _buildFooterItems({required bool compact}) => [
+        PaneItemSeparator(),
+        for (final entry in footerNavEntries)
+          if (entry.isVisible) _paneItem(entry, compact: compact),
+      ];
+
+  PaneItem _paneItem(NavEntry entry, {required bool compact}) {
+    return PaneItem(
+      key: ValueKey(entry.path),
+      icon: _buildPaneIcon(entry, compact: compact),
+      title: Text(entry.title),
+      body: const SizedBox.shrink(),
+      onTap: () => _openPath(entry.path),
+    );
+  }
+
+  PaneItemExpander _paneExpander(NavGroup group, {required bool compact}) {
+    return PaneItemExpander(
+      key: ValueKey('nav-group-${group.section.name}'),
+      icon: compact
+          ? _buildCompactLabelIcon(
+              icon: Icon(group.icon),
+              label: group.shortTitle ?? '',
+            )
+          : Icon(group.icon),
+      title: Text(group.title),
+      initiallyExpanded: true,
+      items: [
+        for (final entry in group.visibleEntries)
+          _paneItem(entry, compact: compact),
+      ],
+    );
+  }
+
+  Widget _buildPaneIcon(NavEntry entry, {required bool compact}) {
+    final icon = Icon(entry.icon);
+    if (!compact) return icon;
+    return _buildCompactLabelIcon(
+      icon: icon,
+      label: entry.shortTitle ?? entry.title,
+    );
+  }
+
+  Widget _buildCompactLabelIcon({
+    required Widget icon,
+    required String label,
+  }) {
+    return Builder(
+      builder: (context) {
+        final color = IconTheme.of(context).color;
+        return SizedBox(
+          width: double.infinity,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              icon,
+              const SizedBox(height: 2),
+              Text(
+                label,
+                maxLines: 1,
+                softWrap: false,
+                style: TextStyle(
+                  fontSize: 10,
+                  height: 1.1,
+                  color: color,
+                ),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 
@@ -270,7 +366,7 @@ class _AppState extends State<App> {
 
     return DragToMoveArea(
       child: Container(
-        height: 50 + topPadding,
+        height: 48 + topPadding,
         padding: EdgeInsetsDirectional.only(top: topPadding),
         child: Stack(
           children: [
@@ -295,43 +391,56 @@ class _AppState extends State<App> {
   }
 
   Widget _buildWindowTitle(BuildContext context) {
-    final appVersion = SpUtil.getString(Constant.appVersionKey);
-    final ocVersion = SpUtil.getString(Constant.openCoreVersionKey);
+    final theme = FluentTheme.of(context);
+    final appVersion = SpUtil.getString(Constant.appVersionKey) ?? '';
+    final captionStyle = theme.typography.caption?.copyWith(fontSize: 11);
+    final titleStyle = theme.typography.body?.copyWith(
+      fontSize: 13,
+      fontWeight: FontWeight.w600,
+    );
 
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 10.0),
-          child: NavigationPaneTheme(
-            data: NavigationPaneTheme.of(context).merge(
-              NavigationPaneThemeData(
-                unselectedIconColor: WidgetStateProperty.resolveWith((states) {
-                  if (states.isDisabled) {
-                    return ButtonThemeData.buttonColor(context, states);
-                  }
-
-                  return ButtonThemeData.uncheckedInputColor(
-                    FluentTheme.of(context),
-                    states,
-                  ).basedOnLuminance();
-                }),
-              ),
-            ),
-            child: const LoadAssetsImage(
-              'Icon-App-60x60',
-              format: ImageFormat.png,
-              width: 20,
-              height: 20,
-            ),
-          ),
+        const SizedBox(width: 12),
+        const LoadAssetsImage(
+          'Icon-App-60x60',
+          format: ImageFormat.png,
+          width: 18,
+          height: 18,
         ),
-        Flexible(
-          child: Text(
-            '${Constant.appName}-$appVersion(当前OpenCore版本: $ocVersion)',
-            softWrap: false,
-            overflow: TextOverflow.ellipsis,
-          ),
+        const SizedBox(width: 8),
+        Tooltip(
+          message: appVersion.isEmpty
+              ? Constant.appName
+              : '${Constant.appName} v$appVersion',
+          child: Text(Constant.appName, style: titleStyle),
+        ),
+        const SizedBox(width: 10),
+        Container(
+          width: 1,
+          height: 12,
+          color: theme.resources.controlStrokeColorSecondary,
+        ),
+        const SizedBox(width: 10),
+        Text(navTitleBarLabel(widget.currentPath), style: captionStyle),
+        ValueListenableBuilder<String>(
+          valueListenable: openCoreVersionNotifier,
+          builder: (context, version, _) {
+            if (version.isEmpty) return const SizedBox.shrink();
+            return Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const SizedBox(width: 10),
+                Text(
+                  'OpenCore $version',
+                  style: captionStyle?.copyWith(
+                    color: captionStyle.color?.withValues(alpha: 0.72),
+                  ),
+                ),
+              ],
+            );
+          },
         ),
       ],
     );
@@ -342,9 +451,9 @@ class _AppState extends State<App> {
       mainAxisSize: MainAxisSize.min,
       children: [
         Padding(
-          padding: const EdgeInsetsDirectional.only(end: 8.0),
+          padding: const EdgeInsetsDirectional.only(end: 6.0),
           child: ToggleSwitch(
-            content: const Text('深色模式'),
+            content: const Text('深色', style: TextStyle(fontSize: 12)),
             checked: FluentTheme.of(context).brightness == Brightness.dark,
             onChanged: (value) {
               appTheme.mode = value ? ThemeMode.dark : ThemeMode.light;
@@ -363,30 +472,55 @@ class _AppState extends State<App> {
   }
 
   NavigationPane _buildNavigationPane(BuildContext context, AppTheme appTheme) {
+    final collapsed = appTheme.paneCollapsed;
+
     return NavigationPane(
-      selected: widget.navigationShell.currentIndex,
-      size: const NavigationPaneSize(openMaxWidth: 220),
+      selected: _selectedPaneIndex,
+      size: const NavigationPaneSize(
+        openMaxWidth: 200,
+        compactWidth: _compactPaneWidth,
+      ),
       header: _buildPaneHeader(context, appTheme),
-      displayMode: appTheme.displayMode,
+      displayMode:
+          collapsed ? PaneDisplayMode.compact : PaneDisplayMode.expanded,
+      toggleButton: collapsed ? _buildPaneExpandButton(appTheme) : null,
+      toggleButtonPosition: PaneToggleButtonPreferredPosition.pane,
       indicator: _buildNavigationIndicator(appTheme),
-      items: originalItems,
-      autoSuggestBox: Builder(builder: _buildSearchBox),
-      autoSuggestBoxReplacement: const Icon(FluentIcons.search),
-      footerItems: footerItems,
+      items: _buildPaneItems(
+        compact: collapsed,
+      ),
+      footerItems: _buildFooterItems(compact: collapsed),
+    );
+  }
+
+  Widget _buildPaneExpandButton(AppTheme appTheme) {
+    return SizedBox(
+      width: _compactPaneWidth,
+      height: 40,
+      child: Center(
+        child: Tooltip(
+          message: '展开侧边栏',
+          child: IconButton(
+            onPressed: () => appTheme.paneCollapsed = false,
+            icon: const Icon(FluentIcons.double_chevron_right, size: 12),
+          ),
+        ),
+      ),
     );
   }
 
   Widget _buildPaneHeader(BuildContext context, AppTheme appTheme) {
-    final theme = FluentTheme.of(context);
-
-    return SizedBox(
-      height: kOneLineTileHeight,
-      child: ShaderMask(
-        shaderCallback: (rect) {
-          final color = appTheme.accentColor.defaultBrushFor(theme.brightness);
-          return LinearGradient(colors: [color, color]).createShader(rect);
-        },
-      ),
+    return Row(
+      children: [
+        const Spacer(),
+        Tooltip(
+          message: '折叠侧边栏',
+          child: IconButton(
+            onPressed: () => appTheme.paneCollapsed = true,
+            icon: const Icon(FluentIcons.double_chevron_left, size: 12),
+          ),
+        ),
+      ],
     );
   }
 
@@ -396,261 +530,65 @@ class _AppState extends State<App> {
       NavigationIndicators.sticky => const StickyNavigationIndicator(),
     };
   }
-
-  AutoSuggestBox _buildSearchBox(BuildContext context) {
-    return AutoSuggestBox(
-      focusNode: searchFocusNode,
-      controller: searchController,
-      unfocusedColor: Colors.transparent,
-      items: _searchDestinations()
-          .map((destination) => _suggestionItem(context, destination))
-          .toList(),
-      trailingIcon: IgnorePointer(
-        child: IconButton(
-          onPressed: () {},
-          icon: const Icon(FluentIcons.search),
-        ),
-      ),
-      placeholder: '搜索',
-    );
-  }
-
-  Iterable<_NavDestination> _searchDestinations() {
-    return [
-      ..._mainNavDestinations,
-      ..._footerNavDestinations,
-    ];
-  }
-
-  AutoSuggestBoxItem<String> _suggestionItem(
-    BuildContext context,
-    _NavDestination destination,
-  ) {
-    return AutoSuggestBoxItem(
-      label: destination.title,
-      value: destination.title,
-      onSelected: () {
-        searchController.clear();
-        searchFocusNode.unfocus();
-
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (!mounted) return;
-
-          _closeNavigationOverlay(context);
-          _goToDestination(destination);
-        });
-      },
-    );
-  }
-
-  void _closeNavigationOverlay(BuildContext context) {
-    final view = NavigationView.maybeOf(context);
-    if (view == null) return;
-
-    if (view.compactOverlayOpen) {
-      view.compactOverlayOpen = false;
-    }
-
-    if (view.isMinimalPaneOpen) {
-      view.isMinimalPaneOpen = false;
-    }
-  }
 }
 
-class _PaneHeaderText extends StatelessWidget {
-  const _PaneHeaderText(this.text);
+const double _compactPaneWidth = 60;
 
-  final String text;
+final Map<String, GlobalKey<NavigatorState>> _branchNavigatorKeys = {
+  for (final entry in allNavEntries())
+    entry.path: GlobalKey<NavigatorState>(debugLabel: '${entry.path}Branch'),
+};
 
-  @override
-  Widget build(BuildContext context) {
-    final theme = NavigationPaneTheme.of(context);
-
-    return DefaultTextStyle.merge(
-      style: theme.itemHeaderTextStyle,
-      softWrap: false,
-      maxLines: 1,
-      overflow: TextOverflow.fade,
-      child: Text(text),
-    );
-  }
+Widget _pageFor(String path) {
+  return switch (path) {
+    '/hardware' => const HardwarePage(),
+    '/guide/wizard' => const WizardPage(),
+    '/guide/ssdt' => const SsdtPage(),
+    '/guide/usb' => const UsbPage(),
+    '/guide/edid' => const EdidPage(),
+    '/guide/generate' => const GeneratePage(),
+    '/guide/theme' => const ThemePage(),
+    '/guide/history' => const HistoryPage(),
+    '/tools/images' => const ImagesPage(),
+    '/tools/oclp' => const OCLPTabPage(),
+    '/tools/updates' => const UpdateCenterPage(),
+    '/tools/partitions' => const PartitionsPage(),
+    '/tools/boot' => const BootPage(),
+    '/tools/faq' => const FaqPage(),
+    '/settings' => const SettingPage(),
+    '/about' => const AboutPage(),
+    _ => const HardwarePage(),
+  };
 }
-
-class _NavDestination {
-  const _NavDestination({
-    required this.index,
-    required this.path,
-    required this.icon,
-    required this.title,
-  });
-
-  final int index;
-  final String path;
-  final IconData icon;
-  final String title;
-}
-
-const List<_NavDestination> _mainNavDestinations = [
-  _NavDestination(
-    index: 0,
-    path: '/history',
-    icon: FluentIcons.history,
-    title: '历史记录',
-  ),
-  _NavDestination(
-    index: 1,
-    path: '/',
-    icon: FluentIcons.repair,
-    title: '配置EFI',
-  ),
-  _NavDestination(
-    index: 2,
-    path: '/efi/process',
-    icon: FluentIcons.c_r_m_services,
-    title: '加工EFI',
-  ),
-  _NavDestination(
-    index: 3,
-    path: '/ssdt',
-    icon: FluentIcons.developer_tools,
-    title: '定制SSDT',
-  ),
-  _NavDestination(
-    index: 4,
-    path: '/oclp',
-    icon: FluentIcons.publish_course,
-    title: 'OCLP-X补丁',
-  ),
-  _NavDestination(
-    index: 5,
-    path: '/tahoe',
-    icon: FluentIcons.system,
-    title: 'macOS Tahoe 26',
-  ),
-];
-
-const List<_NavDestination> _footerNavDestinations = [
-  _NavDestination(
-    index: 6,
-    path: '/settings',
-    icon: FluentIcons.settings,
-    title: '偏好设置',
-  ),
-  _NavDestination(
-    index: 7,
-    path: '/about',
-    icon: FluentIcons.coffee_script,
-    title: '赞助开发者',
-  ),
-];
 
 final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>();
 
-final GlobalKey<NavigatorState> _historyNavigatorKey =
-    GlobalKey<NavigatorState>(debugLabel: 'historyBranchNavigator');
-
-final GlobalKey<NavigatorState> _homeNavigatorKey =
-    GlobalKey<NavigatorState>(debugLabel: 'homeBranchNavigator');
-
-final GlobalKey<NavigatorState> _processNavigatorKey =
-    GlobalKey<NavigatorState>(debugLabel: 'processBranchNavigator');
-
-final GlobalKey<NavigatorState> _ssdtNavigatorKey =
-    GlobalKey<NavigatorState>(debugLabel: 'ssdtBranchNavigator');
-
-final GlobalKey<NavigatorState> _oclpNavigatorKey =
-    GlobalKey<NavigatorState>(debugLabel: 'oclpBranchNavigator');
-
-final GlobalKey<NavigatorState> _tahoeNavigatorKey =
-    GlobalKey<NavigatorState>(debugLabel: 'tahoeBranchNavigator');
-
-final GlobalKey<NavigatorState> _settingsNavigatorKey =
-    GlobalKey<NavigatorState>(debugLabel: 'settingsBranchNavigator');
-
-final GlobalKey<NavigatorState> _aboutNavigatorKey =
-    GlobalKey<NavigatorState>(debugLabel: 'aboutBranchNavigator');
-
 final GoRouter router = GoRouter(
   navigatorKey: rootNavigatorKey,
-  initialLocation: '/',
+  initialLocation: '/hardware',
   routes: [
     StatefulShellRoute.indexedStack(
       builder: (context, state, navigationShell) {
-        return App(navigationShell: navigationShell);
+        return App(
+          navigationShell: navigationShell,
+          currentPath: state.uri.path,
+        );
       },
       branches: [
-        StatefulShellBranch(
-          navigatorKey: _historyNavigatorKey,
-          routes: [
-            GoRoute(
-              path: '/history',
-              builder: (context, state) => const HistoryPage(),
-            ),
-          ],
-        ),
-        StatefulShellBranch(
-          navigatorKey: _homeNavigatorKey,
-          routes: [
-            GoRoute(
-              path: '/',
-              builder: (context, state) => const HomeTabPage(),
-            ),
-          ],
-        ),
-        StatefulShellBranch(
-          navigatorKey: _processNavigatorKey,
-          routes: [
-            GoRoute(
-              path: '/efi/process',
-              builder: (context, state) => const ProcessPage(),
-            ),
-          ],
-        ),
-        StatefulShellBranch(
-          navigatorKey: _ssdtNavigatorKey,
-          routes: [
-            GoRoute(
-              path: '/ssdt',
-              builder: (context, state) => const SSDTTabPage(),
-            ),
-          ],
-        ),
-        StatefulShellBranch(
-          navigatorKey: _oclpNavigatorKey,
-          routes: [
-            GoRoute(
-              path: '/oclp',
-              builder: (context, state) => const OCLPTabPage(),
-            ),
-          ],
-        ),
-        StatefulShellBranch(
-          navigatorKey: _tahoeNavigatorKey,
-          routes: [
-            GoRoute(
-              path: '/tahoe',
-              builder: (context, state) => const TahoeGuide(),
-            ),
-          ],
-        ),
-        StatefulShellBranch(
-          navigatorKey: _settingsNavigatorKey,
-          routes: [
-            GoRoute(
-              path: '/settings',
-              builder: (context, state) => const SettingPage(),
-            ),
-          ],
-        ),
-        StatefulShellBranch(
-          navigatorKey: _aboutNavigatorKey,
-          routes: [
-            GoRoute(
-              path: '/about',
-              builder: (context, state) => const AboutPage(),
-            ),
-          ],
-        ),
+        for (final entry in allNavEntries())
+          StatefulShellBranch(
+            navigatorKey: _branchNavigatorKeys[entry.path]!,
+            routes: [
+              GoRoute(
+                path: entry.path,
+                redirect: (context, state) =>
+                    entry.path == '/tools/oclp' && !oclpPageAvailable()
+                        ? '/tools/updates'
+                        : null,
+                builder: (context, state) => _pageFor(entry.path),
+              ),
+            ],
+          ),
       ],
     ),
   ],
@@ -665,7 +603,7 @@ class WindowButtons extends StatelessWidget {
 
     return SizedBox(
       width: 138,
-      height: 50,
+      height: 48,
       child: WindowCaption(
         brightness: theme.brightness,
         backgroundColor: Colors.transparent,

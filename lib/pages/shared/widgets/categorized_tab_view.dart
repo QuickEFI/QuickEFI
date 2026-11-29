@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:rapidefi/utils/app_design.dart';
 
 class CategorizedTabView extends StatelessWidget {
   const CategorizedTabView({
@@ -20,6 +21,12 @@ class CategorizedTabView extends StatelessWidget {
     this.labelColor,
     this.unselectedLabelColor,
     this.tabBarTheme,
+    this.padding = const EdgeInsets.fromLTRB(
+      AppSpacing.pageGutter,
+      AppSpacing.sm,
+      AppSpacing.pageGutter,
+      0,
+    ),
   });
 
   final TabController controller;
@@ -39,32 +46,61 @@ class CategorizedTabView extends StatelessWidget {
   final Color? labelColor;
   final Color? unselectedLabelColor;
   final TabBarThemeData? tabBarTheme;
+  final EdgeInsetsGeometry padding;
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final palette = AppPalette.of(context);
+    final resolvedTheme =
+        (tabBarTheme ?? theme.tabBarTheme).copyWith(
+      labelColor: labelColor ?? palette.accentStrong,
+      unselectedLabelColor: unselectedLabelColor ?? scheme.onSurfaceVariant,
+      indicatorColor: scheme.primary,
+      dividerColor: Colors.transparent,
+      labelStyle: labelStyle ?? theme.textTheme.labelLarge,
+      unselectedLabelStyle: unselectedLabelStyle ?? theme.textTheme.bodyMedium,
+    );
+
     return Column(
       crossAxisAlignment: crossAxisAlignment,
       children: [
-        Theme(
-          data: tabBarTheme == null
-              ? Theme.of(context)
-              : Theme.of(context).copyWith(tabBarTheme: tabBarTheme),
-          child: SizedBox(
+        Padding(
+          padding: padding,
+          child: Container(
             height: height,
-            child: TabBar(
-              controller: controller,
-              indicatorSize: indicatorSize,
-              indicatorWeight: indicatorWeight,
-              dividerHeight: dividerHeight,
-              isScrollable: isScrollable,
-              tabAlignment: isScrollable ? tabAlignment : null,
-              labelPadding: labelPadding,
-              labelStyle: labelStyle,
-              unselectedLabelStyle: unselectedLabelStyle,
-              labelColor: labelColor,
-              unselectedLabelColor: unselectedLabelColor,
-              tabs: tabs,
-              onTap: onTap,
+            padding: const EdgeInsets.all(4),
+            decoration: BoxDecoration(
+              color: scheme.surfaceContainerHighest.withValues(
+                alpha: palette.isDark ? 0.28 : 0.5,
+              ),
+              borderRadius: BorderRadius.circular(AppRadius.md - 2),
+              border: Border.all(color: palette.hairline),
+            ),
+            child: Theme(
+              data: theme.copyWith(tabBarTheme: resolvedTheme),
+              child: TabBar(
+                controller: controller,
+                indicatorSize: indicatorSize,
+                indicatorWeight: indicatorWeight,
+                indicator: BoxDecoration(
+                  color: scheme.primary.withValues(
+                    alpha: palette.isDark ? 0.22 : 0.13,
+                  ),
+                  borderRadius: BorderRadius.circular(AppRadius.sm),
+                ),
+                dividerHeight: 0,
+                isScrollable: isScrollable,
+                tabAlignment: isScrollable ? tabAlignment : null,
+                labelPadding: labelPadding,
+                labelStyle: labelStyle,
+                unselectedLabelStyle: unselectedLabelStyle,
+                labelColor: labelColor,
+                unselectedLabelColor: unselectedLabelColor,
+                tabs: tabs,
+                onTap: onTap,
+              ),
             ),
           ),
         ),

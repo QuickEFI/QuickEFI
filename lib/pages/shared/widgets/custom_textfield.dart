@@ -166,7 +166,7 @@ class _CustomTextFieldState<T> extends State<CustomTextField<T>> {
 
   @override
   Widget build(BuildContext context) {
-    final isDarkMode = Theme.of(context).brightness == Brightness.dark;
+    final scheme = Theme.of(context).colorScheme;
     UnderlineInputBorder buildBorder({
       required Color? color,
       required double? width,
@@ -192,14 +192,14 @@ class _CustomTextFieldState<T> extends State<CustomTextField<T>> {
       style: widget.style ?? TextStyle(fontSize: 11),
       decoration: InputDecoration(
         isDense: true,
+        filled: false,
         contentPadding:
-            widget.contentPadding ?? EdgeInsets.symmetric(vertical: 12),
+            widget.contentPadding ?? const EdgeInsets.symmetric(vertical: 12),
         hintText: widget.hintText,
-        hintStyle:
-            widget.hintStyle ??
+        hintStyle: widget.hintStyle ??
             TextStyle(
               fontSize: 11,
-              color: isDarkMode ? Colors.grey.shade500 : Colors.grey.shade400,
+              color: scheme.onSurfaceVariant.withValues(alpha: 0.7),
             ),
         border: widget.border ?? const UnderlineInputBorder(),
         enabledBorder:
@@ -207,9 +207,7 @@ class _CustomTextFieldState<T> extends State<CustomTextField<T>> {
             buildBorder(
               color: widget.enabledBorderColor,
               width: widget.enabledBorderWidth,
-              fallbackColor: isDarkMode
-                  ? Colors.grey.shade700
-                  : Colors.grey.shade400,
+              fallbackColor: scheme.outlineVariant,
               fallbackWidth: 1.0,
             ),
         focusedBorder:
@@ -217,7 +215,7 @@ class _CustomTextFieldState<T> extends State<CustomTextField<T>> {
             buildBorder(
               color: widget.focusedBorderColor,
               width: widget.focusedBorderWidth,
-              fallbackColor: isDarkMode ? Colors.blue.shade300 : Colors.blue,
+              fallbackColor: scheme.primary,
               fallbackWidth: 2.0,
             ),
         errorBorder:
@@ -225,7 +223,7 @@ class _CustomTextFieldState<T> extends State<CustomTextField<T>> {
             buildBorder(
               color: widget.errorBorderColor,
               width: widget.errorBorderWidth,
-              fallbackColor: Colors.red.shade600,
+              fallbackColor: scheme.error,
               fallbackWidth: 1.0,
             ),
         focusedErrorBorder:
@@ -233,11 +231,11 @@ class _CustomTextFieldState<T> extends State<CustomTextField<T>> {
             buildBorder(
               color: widget.focusedErrorBorderColor,
               width: widget.focusedErrorBorderWidth,
-              fallbackColor: Colors.red.shade600,
+              fallbackColor: scheme.error,
               fallbackWidth: 2.0,
             ),
         errorText: widget.forceErrorText ?? _effectiveErrorText,
-        errorStyle: widget.errorStyle ?? TextStyle(color: Colors.red.shade600),
+        errorStyle: widget.errorStyle ?? TextStyle(color: scheme.error),
       ),
       onChanged: (value) {
         bool isValid = _validate(value);

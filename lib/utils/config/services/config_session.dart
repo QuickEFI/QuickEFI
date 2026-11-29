@@ -53,6 +53,11 @@ class ConfigSession {
     _patchRecords.clear();
   }
 
+  /// 直接替换当前配置，但保留基线，供高级编辑器连续写回使用。
+  void apply(ConfigModel model) {
+    _current = model;
+  }
+
   void checkpoint(String label, Set<ConfigScope> scopes) {
     _patchRecords.add(ConfigPatchRecord(
       label: label,

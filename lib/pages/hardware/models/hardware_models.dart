@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:rapidefi/utils/app_design.dart';
 import 'package:rapidefi/utils/hardware/analysis/hardware_analysis_models.dart';
 
 export 'package:rapidefi/utils/hardware/analysis/hardware_analysis_models.dart';
@@ -25,15 +26,16 @@ class HardwareThemeColors {
 
 HardwareThemeColors hardwareThemeColors(BuildContext context) {
   final theme = Theme.of(context);
+  final scheme = theme.colorScheme;
   final dark = theme.brightness == Brightness.dark;
   return HardwareThemeColors(
-    cardColor: dark ? const Color(0xFF23262B) : Colors.white,
-    borderColor: dark ? const Color(0xFF4A4F58) : const Color(0xFFD8D8D8),
-    textColor: theme.colorScheme.onSurface,
-    noteColor: dark ? const Color(0xFFB8BEC8) : const Color(0xFF7D7D7D),
-    buttonColor: theme.colorScheme.surface,
-    highlightColor: theme.colorScheme.primary,
-    progressTrack: dark ? const Color(0xFF3A3E46) : const Color(0xFFE6EDF5),
+    cardColor: scheme.surfaceContainerLow,
+    borderColor: scheme.outlineVariant.withValues(alpha: dark ? 0.55 : 0.8),
+    textColor: scheme.onSurface,
+    noteColor: scheme.onSurfaceVariant,
+    buttonColor: scheme.surfaceContainerHighest.withValues(alpha: 0.6),
+    highlightColor: scheme.primary,
+    progressTrack: scheme.surfaceContainerHighest,
   );
 }
 
@@ -43,6 +45,16 @@ extension CompatibilityNoteColor on CompatibilityNote {
       CompatibilityLevel.supported => const Color(0xFF4CAF50),
       CompatibilityLevel.limited => const Color(0xFFFFB627),
       CompatibilityLevel.unsupported => const Color(0xFFD94B4B),
+    };
+  }
+
+  /// 按当前主题返回对比度更合适的语义色。
+  Color colorFor(BuildContext context) {
+    final palette = AppPalette.of(context);
+    return switch (level) {
+      CompatibilityLevel.supported => palette.success,
+      CompatibilityLevel.limited => palette.warning,
+      CompatibilityLevel.unsupported => palette.danger,
     };
   }
 }

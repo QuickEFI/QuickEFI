@@ -50,7 +50,7 @@ class _OSVersionWidgetState extends State<OSVersionWidget> {
   @override
   Widget build(BuildContext context) {
     return TitleCard(
-      title: "安装macOS版本:",
+      title: "安装 macOS 版本",
       subTitle: "",
       content: ComboBox<String>(
         isExpanded: false,

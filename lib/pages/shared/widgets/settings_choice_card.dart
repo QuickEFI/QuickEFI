@@ -12,6 +12,7 @@ class SettingsChoiceCard<T> extends StatelessWidget {
     this.isMultipleSelection = false,
     this.allowToggle = false,
     this.snippet,
+    this.stacked = false,
   });
 
   final String title;
@@ -21,12 +22,14 @@ class SettingsChoiceCard<T> extends StatelessWidget {
   final bool isMultipleSelection;
   final bool allowToggle;
   final String? snippet;
+  final bool stacked;
 
   @override
   Widget build(BuildContext context) {
     return TitleCard(
       title: title,
       snippet: snippet,
+      stacked: stacked,
       content: ChoiceList<T>(
         choices: choices,
         selectedChoices: selectedChoices,

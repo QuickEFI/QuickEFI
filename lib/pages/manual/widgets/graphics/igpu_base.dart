@@ -1,13 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:oktoast/oktoast.dart';
-import 'package:rapidefi/extension/string_extension.dart';
 import 'package:rapidefi/utils/config/models/device_properties/device_property_item.dart';
 import 'package:rapidefi/utils/config/models/device_properties/igpu_model.dart';
 import 'package:rapidefi/utils/config/models/device_properties/iigpufb_model.dart';
 import 'package:rapidefi/utils/config/presets/sections/config_device_properties.dart';
 import 'package:rapidefi/utils/config/support/iigpufb_service.dart';
-import 'package:rapidefi/pages/shared/widgets/choice_list.dart';
-import 'package:rapidefi/pages/shared/widgets/scrollable_choice_list_panel.dart';
+import 'package:rapidefi/pages/shared/widgets/app_ui.dart';
 
 /// 核显基础配置
 class IgpuBase extends StatefulWidget {
@@ -35,11 +33,9 @@ class IgpuBase extends StatefulWidget {
   State<IgpuBase> createState() => _IgpuBaseState();
 }
 
-enum _ConfigMode { preset, cpu }
-
 class _IgpuBaseState extends State<IgpuBase> {
   // ── 模式 ───────────────────────────────────────────────────────
-  _ConfigMode _mode = _ConfigMode.preset;
+  bool _cpuMode = false;
 
   // ── 原有状态 ───────────────────────────────────────────────────
   late List<List<IgpuPropertyModel>> igpuModels = widget.igpuModels;
@@ -79,17 +75,15 @@ class _IgpuBaseState extends State<IgpuBase> {
   }
 
   // ── 切换模式 ───────────────────────────────────────────────────
-  void _switchMode(_ConfigMode mode) {
-    if (mode == _mode) return;
+  void _switchMode(bool cpuMode) {
+    if (cpuMode == _cpuMode) return;
     setState(() {
-      _mode = mode;
-      if (mode == _ConfigMode.preset) {
-        // 切到预设方案：清除 CPU 相关状态
+      _cpuMode = cpuMode;
+      if (!cpuMode) {
         _selectedGeneration = null;
         _selectedCpu = null;
         _checkedIndices = {};
       } else {
-        // 切到 CPU 模式：清除预设选择
         selectedModel = null;
         widget.onChanged.call(null);
       }
@@ -181,75 +175,99 @@ class _IgpuBaseState extends State<IgpuBase> {
 
   @override
   Widget build(BuildContext context) {
-    return ScrollableChoiceListPanel(
-      padding: const EdgeInsets.fromLTRB(12, 12, 12, 16),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _buildModeToggle(context),
-        const SizedBox(height: 8),
-        if (_mode == _ConfigMode.cpu)
-          _buildCpuSelectorSection(context)
-        else
-          _buildPresetSection(context),
+        _buildSchemeSelector(context),
+        if (_cpuMode) ...[
+          const SizedBox(height: 10),
+          _buildCpuSelectorSection(context),
+        ],
       ],
     );
   }
 
-  // ── 模式切换按钮 ──────────────────────────────────────────────
-  Widget _buildModeToggle(BuildContext context) {
-    return SegmentedButton<_ConfigMode>(
-      style: SegmentedButton.styleFrom(
-        visualDensity: VisualDensity.compact,
-      ),
-      segments: const [
-        ButtonSegment(
-          value: _ConfigMode.preset,
-          label: Text('预设方案'),
-          icon: Icon(Icons.list_alt_outlined, size: 16),
-        ),
-        ButtonSegment(
-          value: _ConfigMode.cpu,
-          label: Text('按 CPU 型号'),
-          icon: Icon(Icons.memory_outlined, size: 16),
-        ),
-      ],
-      selected: {_mode},
-      onSelectionChanged: (selected) => _switchMode(selected.first),
-    );
-  }
-
-  // ── 预设方案分支 ──────────────────────────────────────────────
-  Widget _buildPresetSection(BuildContext context) {
+  // ── 核显方案下拉 ──────────────────────────────────────────────
+  Widget _buildSchemeSelector(BuildContext context) {
     final choices = igpuModels
         .map((e) => e.first.propertyItems.first.comment ?? '')
         .toList();
-    // 按实际属性识别方案，避免旧文案或高级属性影响当前勾选状态。
     final selectedChoice = _selectedPresetChoice();
-    final tips = igpuModels.map((e) {
-      return '${e.first.propertyItems.first.key} : ${e.first.propertyItems.first.value}';
-    }).toList();
+    final items = <String, String>{};
+    for (var i = 0; i < choices.length; i++) {
+      items[choices[i]] = _presetLabel(igpuModels[i]);
+    }
 
-    return ChoiceList(
-      initiallyExpanded: true,
-      tips: tips,
-      choices: choices,
-      selectedChoices: [selectedChoice.nullSafe],
-      subTitle: '对应则勾选，否则不勾选',
-      allowToggle: true,
-      onChanged: (List<String> value) {
-        if (value.isNotEmpty) {
-          setState(() {
-            selectedModel = widget.igpuModels.firstWhere(
-              (e) => e.first.propertyItems.first.comment == value.first,
-            );
-          });
-        } else {
-          setState(() {
-            selectedModel = null;
-          });
-        }
-        widget.onChanged.call(selectedModel);
-      },
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        Expanded(
+          child: DropdownButtonFormField<String>(
+            key: ValueKey('${_cpuMode}_$selectedChoice'),
+            initialValue: _cpuMode
+                ? '__cpu__'
+                : (items.containsKey(selectedChoice) ? selectedChoice : null),
+            isExpanded: true,
+            decoration: const InputDecoration(
+              labelText: '核显方案',
+              isDense: true,
+              border: OutlineInputBorder(),
+              contentPadding:
+                  EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+            ),
+            hint: const Text('选择与平台对应的核显方案'),
+            items: [
+              for (final entry in items.entries)
+                DropdownMenuItem<String>(
+                  value: entry.key,
+                  child: Text(
+                    entry.value,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              const DropdownMenuItem<String>(
+                value: '__cpu__',
+                child: Text('按 CPU 型号加载…'),
+              ),
+            ],
+            onChanged: (value) {
+              if (value == null) return;
+              if (value == '__cpu__') {
+                _switchMode(true);
+                return;
+              }
+              _switchMode(false);
+              final selected = igpuModels.firstWhere(
+                (e) => e.first.propertyItems.first.comment == value,
+                orElse: () => const [],
+              );
+              setState(() => selectedModel = selected.isEmpty ? null : selected);
+              widget.onChanged.call(selectedModel);
+            },
+          ),
+        ),
+        const SizedBox(width: 6),
+        const InfoDot(
+          message: '选择与你的核显平台 ID 对应的方案；选择后会自动写入 DeviceProperties。'
+              '需要更细的属性、接口或 EDID 时，使用下方的按钮。',
+          size: 14,
+        ),
+      ],
     );
+  }
+
+  String _presetLabel(List<IgpuPropertyModel> model) {
+    final comment = model.first.propertyItems.first.comment ?? '';
+    final lines = comment
+        .split('\n')
+        .map((line) => line.trim())
+        .where((line) => line.isNotEmpty)
+        .toList();
+    if (lines.isEmpty) return '未命名方案';
+    final first = lines.first;
+    final second = lines.length > 1 ? lines[1] : '';
+    return second.isEmpty ? first : '$first · $second';
   }
 
   String _selectedPresetChoice() {
@@ -277,47 +295,58 @@ class _IgpuBaseState extends State<IgpuBase> {
   Widget _buildCpuSelectorSection(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
 
-    return Card(
-      margin: const EdgeInsets.only(bottom: 4),
-      shape: RoundedRectangleBorder(
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
+      decoration: BoxDecoration(
+        color: colorScheme.surfaceContainerLowest,
         borderRadius: BorderRadius.circular(8),
-        side: BorderSide(color: colorScheme.outline.withValues(alpha: 0.3)),
+        border: Border.all(color: colorScheme.outlineVariant),
       ),
-      child: ExpansionTile(
-        initiallyExpanded: false,
-        tilePadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
-        title: const Text(
-          '从 CPU 型号加载核显配置',
-          style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
-        ),
-        subtitle: _selectedCpu != null
-            ? Text(
-                '已选：${_selectedCpu!.cpuModel}  ${_selectedCpu!.igpuName}',
-                style: TextStyle(fontSize: 12, color: colorScheme.primary),
-              )
-            : const Text(
-                '选择 CPU 代数和型号，勾选要应用的属性',
-                style: TextStyle(fontSize: 12, color: Colors.grey),
-              ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            child: _fbLoading
-                ? const Center(child: CircularProgressIndicator())
-                : Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      _buildDropdownRow(context),
-                      if (_selectedCpu != null) ...[
-                        const SizedBox(height: 8),
-                        _buildPreviewRow(context),
-                        const SizedBox(height: 8),
-                        _buildPropertyChecklist(context),
-                      ],
-                      const SizedBox(height: 4),
-                    ],
-                  ),
+          Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  '按 CPU 型号加载核显配置',
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                ),
+              ),
+              TextButton(
+                onPressed: () => _switchMode(false),
+                child: const Text('返回预设'),
+              ),
+            ],
           ),
+          if (_selectedCpu != null)
+            Text(
+              '已选：${_selectedCpu!.cpuModel}  ${_selectedCpu!.igpuName}',
+              style: TextStyle(fontSize: 12, color: colorScheme.primary),
+            )
+          else
+            Text(
+              '选择 CPU 代数和型号，再勾选要应用的属性',
+              style: TextStyle(
+                fontSize: 12,
+                color: colorScheme.onSurfaceVariant,
+              ),
+            ),
+          const SizedBox(height: 6),
+          if (_fbLoading)
+            const Padding(
+              padding: EdgeInsets.all(16),
+              child: Center(child: CircularProgressIndicator()),
+            )
+          else ...[
+            _buildDropdownRow(context),
+            if (_selectedCpu != null) ...[
+              const SizedBox(height: 8),
+              _buildPreviewRow(context),
+              const SizedBox(height: 8),
+              _buildPropertyChecklist(context),
+            ],
+          ],
         ],
       ),
     );
@@ -411,8 +440,21 @@ class _IgpuBaseState extends State<IgpuBase> {
             ),
           _previewItem('型号', cpu.modelName, colorScheme),
           if (cpu.note != null)
-            _previewItem('⚠️ 备注', cpu.note!, colorScheme,
-                valueColor: Colors.orange.shade700),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  '备注',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: colorScheme.onSurfaceVariant,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+                const SizedBox(width: 2),
+                InfoDot(message: cpu.note!, size: 13),
+              ],
+            ),
         ],
       ),
     );

@@ -1,4 +1,5 @@
 import 'package:fluent_ui/fluent_ui.dart';
+import 'package:rapidefi/pages/shared/widgets/app_ui.dart';
 import 'package:rapidefi/pages/shared/widgets/choice_list.dart';
 import 'package:rapidefi/pages/shared/widgets/link_button_row.dart';
 import 'package:rapidefi/pages/shared/widgets/scrollable_choice_list_panel.dart';
@@ -13,8 +14,10 @@ class USBWiFi extends StatefulWidget {
 
 class _USBWiFiState extends State<USBWiFi> {
   late bool enableUSBWiFi = widget.enableUSBWiFi;
-  final String usbWiFiText =
-      '添加USB WiFi所需Kexts驱动(注意除了勾选此驱动外,还需要在macOS系统安装配套Wireless USB Big Sur Adapter客户端程序,如果不生效,建议重启一次电脑)';
+  final String usbWiFiText = 'USB WiFi 驱动';
+  final String usbWiFiDetails =
+      '添加 USB WiFi 所需 Kexts。除勾选驱动外，还需要在 macOS 中安装配套的 Wireless USB Big Sur Adapter 客户端；'
+      '若不生效，建议重启一次电脑。';
   final String tip = r'''
   支持macOS版本:
     •	Wireless USB Big Sur Adapter-V18版本支持macOS Catalina 10.15.x ~ macOS Tahoe 26.x (需要OCLP USB补丁)
@@ -43,9 +46,12 @@ class _USBWiFiState extends State<USBWiFi> {
                   ),
                 ],
               ),
-              Text(
-                tip,
-                style: const TextStyle(fontSize: 12),
+              Row(
+                children: [
+                  Text('支持范围', style: TextStyle(fontSize: 12)),
+                  const SizedBox(width: 3),
+                  InfoDot(message: '$tip\n$usbWiFiDetails', size: 13),
+                ],
               ),
             ],
           ),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:rapidefi/utils/app_design.dart';
 
 class ButtonSegmentWidget extends StatefulWidget {
   const ButtonSegmentWidget({
@@ -32,59 +33,53 @@ class _ButtonSegmentWidgetState extends State<ButtonSegmentWidget> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isDarkMode = theme.brightness == Brightness.dark;
-    final themeColor = theme.colorScheme.primary;
-    final borderColor = Colors.grey.withAlpha(
-      (255.0 * (isDarkMode ? 0.6 : 0.5)).round(),
-    );
-    final radius = BorderRadius.circular(widget.segmentHeight / 2);
+    final scheme = theme.colorScheme;
+    final palette = AppPalette.of(context);
+    final radius = BorderRadius.circular(AppRadius.sm);
 
     return SizedBox(
       height: widget.segmentHeight,
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
-        child: ClipRRect(
-          borderRadius: radius,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              border: Border.all(color: borderColor),
-              borderRadius: radius,
+        child: Container(
+          padding: const EdgeInsets.all(2),
+          decoration: BoxDecoration(
+            color: scheme.surfaceContainerHighest.withValues(
+              alpha: palette.isDark ? 0.3 : 0.5,
             ),
-            child: SizedBox(
-              height: widget.segmentHeight,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  for (var index = 0; index < widget.labels.length; index++)
-                    _buildSegment(
-                      text: widget.labels[index],
-                      isLast: index == widget.labels.length - 1,
-                      themeColor: themeColor,
-                      borderColor: borderColor,
-                      isDarkMode: isDarkMode,
-                    ),
-                ],
-              ),
-            ),
+            border: Border.all(color: palette.hairline),
+            borderRadius: radius,
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final label in widget.labels)
+                _buildSegment(
+                  context,
+                  text: label,
+                ),
+            ],
           ),
         ),
       ),
     );
   }
 
-  Widget _buildSegment({
-    required String text,
-    required bool isLast,
-    required Color themeColor,
-    required Color borderColor,
-    required bool isDarkMode,
-  }) {
+  Widget _buildSegment(BuildContext context, {required String text}) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final palette = AppPalette.of(context);
     final isSelected = selected.contains(text);
+    final radius = BorderRadius.circular(6);
 
     return Material(
-      color: isSelected ? themeColor : Colors.transparent,
+      color: isSelected
+          ? scheme.primary.withValues(alpha: 0.14)
+          : Colors.transparent,
+      borderRadius: radius,
       child: InkWell(
+        borderRadius: radius,
         onTap: () {
           if (selected.length == 1 && selected.contains(text)) {
             return;
@@ -93,26 +88,17 @@ class _ButtonSegmentWidgetState extends State<ButtonSegmentWidget> {
           setState(() => selected = newSelection);
           widget.onSelectionChanged?.call(newSelection);
         },
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            border: isLast
-                ? null
-                : Border(
-                    right: BorderSide(color: borderColor),
-                  ),
+        child: Padding(
+          padding: EdgeInsets.symmetric(
+            horizontal: widget.horizontalPadding,
+            vertical: 2,
           ),
-          child: Padding(
-            padding:
-                EdgeInsets.symmetric(horizontal: widget.horizontalPadding),
-            child: Center(
-              child: Text(
-                text,
-                style: TextStyle(
-                  color: isSelected
-                      ? Colors.white
-                      : (isDarkMode ? Colors.grey[500] : Colors.black),
-                  fontSize: 11,
-                ),
+          child: Center(
+            child: Text(
+              text,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: isSelected ? palette.accentStrong : scheme.onSurfaceVariant,
+                fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
               ),
             ),
           ),

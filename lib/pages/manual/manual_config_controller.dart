@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:rapidefi/application/guide/guide_session.dart';
 import 'package:rapidefi/utils/config/build/efi_build_options.dart';
 import 'package:rapidefi/utils/config/build/efi_build_pipeline.dart';
 import 'package:rapidefi/utils/config/presets/platform_profiles/platform_configs.dart';
@@ -18,11 +19,16 @@ import 'package:rapidefi/utils/config/services/config_session.dart';
 import 'package:rapidefi/utils/config/support/intel_igpu_memory_policy.dart';
 import 'package:rapidefi/utils/config/support/platform_properties.dart';
 import 'package:rapidefi/utils/config/support/smbios_compatibility.dart';
+import 'package:rapidefi/utils/hardware/config/hardware_config_auto_service.dart';
 import 'package:rapidefi/utils/device_util.dart';
 import 'package:rapidefi/utils/file_util.dart';
 
 class ManualConfigController extends ChangeNotifier {
-  ManualConfigController();
+  ManualConfigController({GuideSession? guideSession})
+      : _guideSession = guideSession;
+
+  /// “生成引导”耦合层：平台/系统版本变化后同步 SSDT 基础项等计划。
+  final GuideSession? _guideSession;
 
   final ConfigService _configService = ConfigService();
   late final ConfigModelEditor _editor = ConfigModelEditor(_configService);
@@ -64,6 +70,16 @@ class ManualConfigController extends ChangeNotifier {
     return _configService.configModel;
   }
 
+  /// 高级编辑器的写回入口；文本输入会静默写回，结构变化时再通知界面刷新。
+  void applyAdvancedModel(ConfigModel model, {bool notify = false}) {
+    _editor.applyAdvancedModel(model);
+    _guideSession?.onModelChanged();
+    if (notify && !_isDisposed) {
+      _normalRevision++;
+      notifyListeners();
+    }
+  }
+
   PlatformModel get platformModel {
     activateSession();
     final current = _configService.configModel;
@@ -98,7 +114,13 @@ class ManualConfigController extends ChangeNotifier {
       if (initialModel != null) {
         _editor.setConfigModel(initialModel);
       } else {
-        _editor.setConfigModel(_defaultConfigModel());
+        ConfigModel? recommended;
+        try {
+          recommended = await HardwareConfigAutoService.buildRecommended();
+        } catch (_) {
+          recommended = null;
+        }
+        _editor.setConfigModel(recommended ?? _defaultConfigModel());
       }
       _configService.normalizeRuntimeConfigModel();
       await Future.wait([
@@ -108,6 +130,27 @@ class ManualConfigController extends ChangeNotifier {
         AppleALCResolver.initialize(),
       ]);
       _bumpAllVisible(notify: false);
+      _guideSession?.onModelChanged();
+    } finally {
+      _setLoading(false);
+    }
+  }
+
+  /// 重新读取本机硬件并覆盖当前配置，用于手动修改后的重置。
+  Future<bool> resetFromHardware() async {
+    _setLoading(true);
+    try {
+      final model = await HardwareConfigAutoService.buildRecommended(
+        forceRefresh: true,
+      );
+      if (model == null) return false;
+      _editor.setConfigModel(model);
+      _configService.normalizeRuntimeConfigModel();
+      _bumpAllVisible(notify: false);
+      _guideSession?.onModelChanged();
+      return true;
+    } catch (_) {
+      return false;
     } finally {
       _setLoading(false);
     }
@@ -240,6 +283,7 @@ class ManualConfigController extends ChangeNotifier {
 
     _clearPlatformModelCache();
     _configService.normalizeRuntimeConfigModel();
+    _guideSession?.onModelChanged();
 
     // 只刷新明确联动的板块：
 
@@ -271,6 +315,7 @@ class ManualConfigController extends ChangeNotifier {
     activateSession();
     action(_editor);
     _configService.normalizeRuntimeConfigModel();
+    _guideSession?.onModelChanged();
     _bumpNormal();
   }
 
@@ -417,6 +462,18 @@ class ManualConfigController extends ChangeNotifier {
   }) {
     activateSession();
     return EfiBuildPipeline(_configService).build(
+      configModel: model,
+      mode: _mode,
+      options: options,
+    );
+  }
+
+  /// 与 [exportEfi] 相同，但返回输出路径等信息，便于 UI 展示结果。
+  Future<EfiBuildResult> exportEfiResult({
+    EfiBuildOptions options = const EfiBuildOptions(),
+  }) {
+    activateSession();
+    return EfiBuildPipeline(_configService).buildResult(
       configModel: model,
       mode: _mode,
       options: options,

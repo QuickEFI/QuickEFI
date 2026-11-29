@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:rapidefi/pages/hardware/models/hardware_models.dart';
 import 'package:rapidefi/pages/hardware/widgets/underline_copytext.dart';
+import 'package:rapidefi/utils/app_design.dart';
 
 class HardwareLine extends StatelessWidget {
   final List<String> items;
@@ -13,13 +14,19 @@ class HardwareLine extends StatelessWidget {
   Widget build(BuildContext context) {
     final visible = items.where((i) => i.trim().isNotEmpty).toList();
     if (visible.isEmpty) return const SizedBox.shrink();
+    final colors = hardwareThemeColors(context);
     final sep = spacing <= 10 ? '  ' : '    ';
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 1),
       child: Text(visible.join(sep),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: TextStyle(fontSize: 14, height: 1.25, color: color)),
+          style: TextStyle(
+            fontSize: 13.5,
+            height: 1.45,
+            color: color ?? colors.textColor,
+            fontFeatures: const [FontFeature.tabularFigures()],
+          )),
     );
   }
 }
@@ -36,6 +43,7 @@ class HardwareCopy extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (value.isEmpty) return const SizedBox.shrink();
+    final colors = hardwareThemeColors(context);
     final display =
         value.length > max ? '${value.substring(0, max)}...' : value;
     return Wrap(
@@ -44,14 +52,22 @@ class HardwareCopy extends StatelessWidget {
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
           SelectableText(label,
-              style: TextStyle(fontSize: 14, height: 1.25, color: color)),
+              style: TextStyle(
+                fontSize: 13,
+                height: 1.45,
+                color: color ?? colors.noteColor,
+              )),
           UnderlineCopyText(
             text: display,
             copyText: value,
-            style: TextStyle(fontSize: 14, height: 1.25, color: color),
-            underlineGap: 1, // 文字和横线间距
-            underlineHeight: 1, // 横线粗细
-            underlineExtraWidth: 8, // 横线额外宽度
+            style: TextStyle(
+              fontSize: 13,
+              height: 1.45,
+              color: color ?? colors.textColor,
+            ),
+            underlineGap: 1,
+            underlineHeight: 1,
+            underlineExtraWidth: 8,
           ),
         ]);
   }
@@ -67,18 +83,34 @@ class HardwareHeaderCard extends StatelessWidget {
     final values = items.where((i) => i.trim().isNotEmpty).toList();
     if (values.isEmpty) return const SizedBox.shrink();
     final colors = hardwareThemeColors(context);
+    final scheme = Theme.of(context).colorScheme;
+
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.lg,
+        vertical: AppSpacing.md,
+      ),
       decoration: BoxDecoration(
-          color: colors.cardColor,
-          border: Border.all(color: colors.borderColor),
-          borderRadius: BorderRadius.circular(5)),
+        gradient: LinearGradient(
+          colors: [
+            scheme.primary.withValues(alpha: 0.08),
+            scheme.primary.withValues(alpha: 0.02),
+          ],
+        ),
+        border: Border.all(color: colors.borderColor),
+        borderRadius: BorderRadius.circular(AppRadius.md),
+      ),
       child: Column(
           children: values
               .map((i) => Text(i,
                   textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 14, color: colors.textColor)))
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    height: 1.5,
+                    fontWeight: FontWeight.w500,
+                    color: colors.textColor,
+                  )))
               .toList()),
     );
   }
@@ -93,7 +125,7 @@ class HardwareDeviceBlock extends StatelessWidget {
     final visible = children.where((c) => c is! SizedBox).toList();
     if (visible.isEmpty) return const SizedBox.shrink();
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 1),
+      padding: const EdgeInsets.symmetric(vertical: 2),
       child: Column(
           crossAxisAlignment: CrossAxisAlignment.start, children: visible),
     );
@@ -135,30 +167,51 @@ class HardwareSection extends StatelessWidget {
     final visible = content.where((c) => c is! SizedBox).toList();
     if (visible.isEmpty) return const SizedBox.shrink();
     final colors = hardwareThemeColors(context);
+    final noteColor = note?.colorFor(context);
 
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.md + 2,
+        AppSpacing.md,
+        AppSpacing.md + 2,
+        AppSpacing.md,
+      ),
       decoration: BoxDecoration(
           color: colors.cardColor,
           border: Border.all(color: colors.borderColor),
-          borderRadius: BorderRadius.circular(5)),
+          borderRadius: BorderRadius.circular(AppRadius.md)),
       child: IntrinsicHeight(
         child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
           SizedBox(
-            width: 60,
+            width: 76,
             child: Align(
               alignment: Alignment.centerLeft,
-              child: Text(title,
-                  textAlign: TextAlign.left,
-                  style: const TextStyle(
-                      color: Color(0xFF3B82F6),
-                      fontSize: 16,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(
+                    _sectionIcon(title),
+                    size: 16,
+                    color: colors.highlightColor,
+                  ),
+                  const SizedBox(height: 5),
+                  Text(
+                    title,
+                    textAlign: TextAlign.left,
+                    style: TextStyle(
+                      color: colors.textColor,
+                      fontSize: 13.5,
                       fontWeight: FontWeight.w700,
-                      height: 1.25)),
+                      height: 1.3,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
-          const SizedBox(width: 10),
+          const SizedBox(width: AppSpacing.sm),
           Expanded(
             child: Align(
               alignment: Alignment.centerLeft,
@@ -168,31 +221,76 @@ class HardwareSection extends StatelessWidget {
                   children: visible),
             ),
           ),
-          Container(
-            width: 190,
-            padding: const EdgeInsets.fromLTRB(18, 4, 0, 4),
-            decoration: BoxDecoration(
-                border: Border(left: BorderSide(color: colors.borderColor))),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (note != null)
-                  Text(note!.text,
-                      style: TextStyle(
-                          fontSize: 12,
-                          height: 1.35,
-                          color: note!.color,
-                          fontWeight: FontWeight.w600)),
-                if (trailing != null) ...[
-                  const SizedBox(height: 6),
-                  trailing!,
+          if (note != null || trailing != null)
+            Container(
+              width: 200,
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.md + 2,
+                2,
+                0,
+                2,
+              ),
+              decoration: BoxDecoration(
+                  border:
+                      Border(left: BorderSide(color: colors.borderColor))),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (note != null)
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.only(top: 4),
+                          child: Container(
+                            width: 6,
+                            height: 6,
+                            decoration: BoxDecoration(
+                              color: noteColor,
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            note!.text,
+                            style: TextStyle(
+                                fontSize: 12,
+                                height: 1.4,
+                                color: noteColor,
+                                fontWeight: FontWeight.w600),
+                          ),
+                        ),
+                      ],
+                    ),
+                  if (trailing != null) ...[
+                    const SizedBox(height: 6),
+                    trailing!,
+                  ],
                 ],
-              ],
+              ),
             ),
-          ),
         ]),
       ),
     );
+  }
+
+  IconData _sectionIcon(String title) {
+    if (title.contains('CPU')) return Icons.memory_rounded;
+    if (title.contains('主板')) return Icons.developer_board_rounded;
+    if (title.contains('内存')) return Icons.dns_rounded;
+    if (title.contains('显卡')) return Icons.display_settings_rounded;
+    if (title.contains('显示器')) return Icons.monitor_rounded;
+    if (title.contains('硬盘') || title.contains('存储')) {
+      return Icons.storage_rounded;
+    }
+    if (title.contains('网卡')) return Icons.lan_outlined;
+    if (title.contains('声卡')) return Icons.graphic_eq_rounded;
+    if (title.contains('蓝牙')) return Icons.bluetooth_rounded;
+    if (title.contains('输入')) return Icons.keyboard_rounded;
+    if (title.contains('SD')) return Icons.sd_card_rounded;
+    return Icons.info_outline_rounded;
   }
 }

@@ -191,6 +191,16 @@ class ConfigNvram {
       comment:
           '为支持 802.11ax 的 Intel 网卡启用 Wi-Fi 6(HE),AirportItlwm 的 Tahoe/Sequoia 构建默认关闭该功能');
 
+  static BootArgModel mtkfe_native = BootArgModel(
+      arg: 'mtkfe=native mtknativeif=1',
+      comment:
+          '为 WTLWireless (MediaTek MT7925) 启用原生 Wi-Fi 前端,Tahoe 下才会显示系统 Wi-Fi 菜单');
+
+  static BootArgModel tgldmiclilu = BootArgModel(
+      arg: '-tgldmiclilu',
+      comment:
+          '启用 TGLDmic 通过 Lilu 接管 AppleHDAEngine 输入采样,让 Intel 10/11 代笔记本的内建数字麦克风可用');
+
   static BootArgModel wegnoigpu = BootArgModel(
       arg: '-wegnoigpu', comment: '禁用Intel核显(核显无法驱动，也不支持加速硬解时，建议勾选)');
 
@@ -375,6 +385,8 @@ class ConfigNvram {
     allow3d,
     wexTglEdpKeep,
     itlwmHe,
+    mtkfe_native,
+    tgldmiclilu,
     nv_disable,
     amfi,
     amfi_get_out_of_my_way,

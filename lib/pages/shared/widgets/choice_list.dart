@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:rapidefi/pages/shared/widgets/choice_chip_tile.dart';
+import 'package:rapidefi/utils/app_design.dart';
 
 class ChoiceList<T> extends StatefulWidget {
   final List<String>? tips; // 可选
+  final List<String>? tooltips; // 可选，悬停显示
   final List<T> choices;
   final List<T> selectedChoices;
   final bool isMultipleSelection;
@@ -26,6 +28,7 @@ class ChoiceList<T> extends StatefulWidget {
     required this.choices,
     this.onChanged,
     this.tips,
+    this.tooltips,
     this.selectedChoices = const [],
     this.isMultipleSelection = false,
     this.allowToggle = true,
@@ -167,11 +170,13 @@ class _ChoiceListState<T> extends State<ChoiceList<T>> {
           tip: tip,
           label: label,
           selected: isSelected,
+          radio: !widget.isMultipleSelection,
           showBorder: widget.showBorder,
           onChanged: (value) => _handleChipSelection(choice, value),
-          tooltip: widget.showTip && widget.tiplist.isNotEmpty
-              ? widget.tiplist[index]
-              : "",
+          tooltip: widget.tooltips?[index] ??
+              (widget.showTip && widget.tiplist.isNotEmpty
+                  ? widget.tiplist[index]
+                  : ""),
         ),
       );
     }).toList();
@@ -192,6 +197,7 @@ class _ChoiceListState<T> extends State<ChoiceList<T>> {
   }
 
   Widget _buildTitle() {
+    final theme = Theme.of(context);
     return Padding(
       padding: const EdgeInsets.only(top: 10, bottom: 10),
       child: Row(
@@ -200,7 +206,7 @@ class _ChoiceListState<T> extends State<ChoiceList<T>> {
           Flexible(
             child: Text(
               widget.title,
-              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+              style: theme.textTheme.titleMedium,
             ),
           ),
           if (widget.subTitle.isNotEmpty) const SizedBox(width: 5),
@@ -208,7 +214,9 @@ class _ChoiceListState<T> extends State<ChoiceList<T>> {
             Flexible(
               child: Text(
                 widget.subTitle,
-                style: const TextStyle(fontSize: 12, color: Colors.grey),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
               ),
             ),
         ],
@@ -229,7 +237,10 @@ class _ChoiceListState<T> extends State<ChoiceList<T>> {
           )
         : ExpansionTile(
             childrenPadding: EdgeInsets.zero,
-            collapsedBackgroundColor: Colors.black.withValues(alpha: 0.08),
+            collapsedBackgroundColor: Theme.of(context)
+                .colorScheme
+                .surfaceContainerHighest
+                .withValues(alpha: 0.35),
             initiallyExpanded: widget.initiallyExpanded,
             title: _buildExpandableTitle(),
             onExpansionChanged: (expanded) {
@@ -243,7 +254,7 @@ class _ChoiceListState<T> extends State<ChoiceList<T>> {
 
   Widget _buildExpandableTitle() {
     final colorScheme = Theme.of(context).colorScheme;
-    final selectedColor = colorScheme.primary;
+    final selectedColor = AppPalette.of(context).accentStrong;
     final textColor = _isAllSelected
         ? selectedColor
         : Theme.of(context).textTheme.bodyLarge!.color;
@@ -257,7 +268,7 @@ class _ChoiceListState<T> extends State<ChoiceList<T>> {
           children: [
             Checkbox(
               tristate: true,
-              checkColor: Colors.white,
+              checkColor: colorScheme.onPrimary,
               value: _isAllSelected
                   ? true
                   : _isNoneSelected

@@ -1,0 +1,226 @@
+{
+  "schema": 1,
+  "sections": [
+    {
+      "title": "本软件使用",
+      "items": [
+        {
+          "q": "新流程应该按什么顺序使用？",
+          "a": "硬件信息 → 生成引导下的「设置向导」确认平台 → 定制SSDT → 定制USB → 定制EDID（可选）→ 主题管理（可选）→ 生成引导。前六步的选择都会汇总到最后生成的 EFI。"
+        },
+        {
+          "q": "为什么改了平台后 SSDT 列表变了？",
+          "a": "基础 SSDT 由 CPU 类型、平台类型和平台代号决定。平台变化后会自动重算列表，保留你仍然可用的勾选，并补上该平台的新默认项。"
+        },
+        {
+          "q": "SSDT 三个 TAB 有什么区别？",
+          "a": "「基础 SSDT」是按平台生成/自动附加的补丁；「提取 SSDT」是本机 ACPI 表导出的原始 SSDT；「可用 SSDT」是内置预置表与本地导入的文件。三者加入后都会统一放进同一个输出目录，生成 EFI 时一起复制。"
+        },
+        {
+          "q": "定制 USB 为什么没有弹窗了？",
+          "a": "现在直接在页面里列出控制器与端口，勾选即启用，选择接口类型后点「生成 UTBMap.kext」即可；生成后会写入配置并自动启用 USBToolBox 驱动。"
+        },
+        {
+          "q": "EDID 应该写到哪个接口？",
+          "a": "接口编号对应 WhateverGreen 的 framebuffer 端口，常见约定为 AAPL00=VGA/DVI、AAPL01=HDMI、AAPL02=DP。也可以点「按连接类型自动分配」，按显示器报告里的连接类型分配。"
+        },
+        {
+          "q": "主题市场和镜像列表的 URL 在哪填？",
+          "a": "偏好设置 → 资源源。主题、镜像、OCLP 各有独立 URL，填完可点「测试」立即校验 JSON 结构。"
+        },
+        {
+          "q": "生成到目录和写入 ESP 有什么区别？",
+          "a": "输出到目录只生成 EFI 文件夹，适合先检查；写入 ESP 会挂载分区，只覆盖 EFI/BOOT 与 EFI/OC，保留 Microsoft 等其它厂商目录，并可先备份原 EFI。"
+        }
+      ]
+    },
+    {
+      "title": "安装与硬件",
+      "items": [
+        {
+          "q": "黑苹果的基本流程？",
+          "a": "查硬件兼容性 → 制作或获取 EFI → 写镜像到 U 盘 → U 盘启动安装 → 安装后补驱动与补丁。失败时先核对 BIOS 设置，再精简驱动与启动参数。"
+        },
+        {
+          "q": "哪些硬件不建议？",
+          "a": "需要 AVX2 的新系统搭配老 CPU、AMD 核显（除 NootedRed 支持的部分 Vega APU）、RTX 20/30/40/50 系 N 卡、三星 PM981/PM991 等 OEM 固态。"
+        },
+        {
+          "q": "可以直接用别人的 EFI 吗？",
+          "a": "不建议直接通刷。至少重新生成三码、精简 Kext、清理 boot-args，并按自己的主板重新定制 USB 与 EDID。"
+        },
+        {
+          "q": "安装 U 盘需要多大？",
+          "a": "完整安装镜像通常需要 16 GB 以上；仅 Recovery 镜像一般 1–2 GB，但安装过程中仍会下载系统组件。"
+        },
+        {
+          "q": "安装卡在 AppleLogo 或进度条怎么办？",
+          "a": "先加 -v 查看卡住位置：卡在 PCI 多为 Above 4G / Resizable BAR；卡在 USB 多为 XhciPortLimit 或端口映射；卡在显卡多为 ig-platform-id 或 EDID。"
+        }
+      ]
+    },
+    {
+      "title": "BIOS 与启动",
+      "items": [
+        {
+          "q": "BIOS 必设项？",
+          "a": "Secure Boot 关、CSM 关、UEFI only、SATA=AHCI、Above 4G 开、Fast Boot 关、CFG Lock 关（或使用 AppleCpuPmCfgLock + AppleXcpmCfgLock）。"
+        },
+        {
+          "q": "卡在 CFG 或黑屏？",
+          "a": "优先检查 CFG Lock、Above 4G、CSM 与 SATA AHCI；必要时打开 AppleCpuPmCfgLock / AppleXcpmCfgLock，或在 config 中关闭 IoMapper。"
+        },
+        {
+          "q": "OpenCore 启动项在 BIOS 里看不到？",
+          "a": "确认 ESP 内存在 EFI/BOOT/BOOTx64.efi；必要时用「引导管理」把 OpenCore 启动项设为首选，或在 BIOS 里手动添加 \\EFI\\OC\\OpenCore.efi。"
+        },
+        {
+          "q": "双系统会互相影响吗？",
+          "a": "不会。OpenCore 只覆盖 EFI/BOOT 与 EFI/OC，Windows 的 EFI/Microsoft 会被保留；本软件写入 ESP 时也遵循这一规则。"
+        },
+        {
+          "q": "Reset NVRAM 有什么用？",
+          "a": "清掉 NVRAM 中的启动参数、音量、启动盘选择等缓存；改显卡或 USB 相关设置后建议执行一次。"
+        }
+      ]
+    },
+    {
+      "title": "显卡与显示",
+      "items": [
+        {
+          "q": "AMD 独显怎么选驱动？",
+          "a": "原生支持的 Navi10/21/23 用 WhateverGreen，并加 agdpmod=pikera；RX 6700/6500XT 等用 NootRX，且必须移除 WhateverGreen。"
+        },
+        {
+          "q": "NVIDIA 还能用吗？",
+          "a": "Kepler 原生支持到 Big Sur，Monterey 之后需 OCLP；Maxwell/Pascal/Turing/Ampere 在 Mojave 之后无法驱动，仅 High Sierra 可用 WebDriver。"
+        },
+        {
+          "q": "核显 HDMI 黑屏怎么修？",
+          "a": "500 系主板用核显 HDMI 时必须注入真实显示器 EDID（AAPL0x,override-no-connect），并在「定制EDID」里写到实际接口。"
+        },
+        {
+          "q": "EDID 数据从哪来？",
+          "a": "可在「定制EDID」里读取本机显示器、导入 .bin 或粘贴十六进制。Windows 下也可用 hdinfo、Deltacast E-EDID 等工具导出。"
+        },
+        {
+          "q": "EDID 长度提示不合法？",
+          "a": "只接受 256 或 512 位十六进制（即 128 或 256 字节），空格、换行、逗号会被自动忽略。"
+        },
+        {
+          "q": "注入 EDID 后花屏或紫屏？",
+          "a": "先确认 EDID 与当前接口匹配（接口顺序经常不是 0/1/2 对应 HDMI/DP），再检查 ig-platform-id 与 framebuffer 补丁是否冲突。"
+        }
+      ]
+    },
+    {
+      "title": "网卡、蓝牙与声卡",
+      "items": [
+        {
+          "q": "Intel 网卡二选一？",
+          "a": "AirportItlwm 模拟原生 AirPort，必须匹配 macOS 版本；itlwm + HeliPort 模拟以太网卡，兼容性更好。"
+        },
+        {
+          "q": "AppleALC 没声音？",
+          "a": "确认 layout-id 正确，逐个尝试 ALC 布局 ID；仍无声时检查 HPET/IRQ 冲突，尝试 SSDT-HPET。"
+        },
+        {
+          "q": "蓝牙能连但传不了文件？",
+          "a": "多为 USB 端口映射不正确或蓝牙走的是内置端口；把蓝牙控制器所在端口设为 Internal（255）。"
+        },
+        {
+          "q": "博通网卡在 Sonoma 之后失效？",
+          "a": "需要 OCLP 打补丁并正确 Block IOSkywalkFamily / IO80211FamilyLegacy，顺序和最小内核版本都不能错。"
+        },
+        {
+          "q": "USB 声卡和板载声卡能同时用吗？",
+          "a": "可以，但 layout-id 只影响板载；USB 声卡通常免驱，注意不要同时启用冲突的 VoodooHDA。"
+        }
+      ]
+    },
+    {
+      "title": "USB 定制",
+      "items": [
+        {
+          "q": "为什么只扫描到接了设备的端口？",
+          "a": "Windows 的 PnP 信息只能报告当前有设备的端口。空端口需要插入设备识别，或在页面里手动添加端口并设置类型。"
+        },
+        {
+          "q": "USB3 端口为什么要两个？",
+          "a": "USB3 物理口通常有 HS（USB2）与 SS（USB3）两个伴随端口，需分别启用并设置类型，否则速率或识别会异常。"
+        },
+        {
+          "q": "15 端口限制是什么？",
+          "a": "macOS 默认每个控制器最多 15 个端口。定制完成后应关闭 XhciPortLimit，仅保留实际使用的端口。"
+        },
+        {
+          "q": "Type-C 正反插不一致？",
+          "a": "带切换的 Type-C 选 9，无切换选 10；如果正反插只有一面可用，通常需要把两面都映射为同一类型。"
+        }
+      ]
+    },
+    {
+      "title": "SSDT 与 ACPI",
+      "items": [
+        {
+          "q": "SSDT 修改后不生效？",
+          "a": "检查 ACPI → Add 是否启用、路径与加载顺序；编译必须 0 Error；无法启动时先 Reset NVRAM 并移除最近添加的 SSDT。"
+        },
+        {
+          "q": "能直接加载提取出来的 OEM SSDT 吗？",
+          "a": "风险较高。原厂表与既有表容易冲突，通常只加载你为修复特定问题重写的那几张，或先反编译确认内容。"
+        },
+        {
+          "q": "为什么要 SSDT-PLUG / SSDT-EC？",
+          "a": "PLUG 用于让 XCPM 正确加载电源管理；EC 用于补齐 macOS 需要的 EC 设备，缺少时常见电池、亮度、睡眠异常。"
+        },
+        {
+          "q": "自定义 SSDT 写什么？",
+          "a": "在「基础 SSDT」里点「自定义 SSDT」，使用内置模板编写 DSL，保存时会自动编译为 AML 并加入 EFI。"
+        }
+      ]
+    },
+    {
+      "title": "OCLP 与系统更新",
+      "items": [
+        {
+          "q": "OCLP 补丁失败？",
+          "a": "先关闭 SIP（03080000）、SecureBootModel=Disabled，按需加 amfi=0x80；写入失败时检查完全磁盘访问权限。"
+        },
+        {
+          "q": "OCLP 下载很慢？",
+          "a": "在偏好设置里填写 GitHub 加速前缀，或在 OCLP 页切换下载加速；自建镜像可配置 OCLP 自定义索引 URL。"
+        },
+        {
+          "q": "系统更新后需要重新打补丁吗？",
+          "a": "需要。每次系统升级都会替换内核与驱动，升级后重跑 OCLP 补丁并确认 KDK 版本匹配。"
+        },
+        {
+          "q": "KDK 是什么？",
+          "a": "Kernel Debug Kit，OCLP 构建根补丁时需要对应版本的 KDK；版本不匹配会直接失败。"
+        }
+      ]
+    },
+    {
+      "title": "镜像与写入",
+      "items": [
+        {
+          "q": "支持哪些镜像格式？",
+          "a": "DMG、ISO、RDR、CDR。CDR 本质是 ISO 改名；RDR 需要本机安装 R-Drive Image 才能还原。"
+        },
+        {
+          "q": "为什么 DMG 需要转换？",
+          "a": "DMG 是 Apple 的压缩磁盘映像，写入 U 盘前需转成原始镜像。Windows 使用 dmg2img.exe，macOS 使用系统自带 hdiutil。"
+        },
+        {
+          "q": "写入会清空整个 U 盘吗？",
+          "a": "会。写入针对整盘而不是分区，所有分区与数据都会丢失，务必确认磁盘型号与容量。"
+        },
+        {
+          "q": "写入后 U 盘在 Windows 里提示格式化？",
+          "a": "正常。安装镜像使用 APFS/HFS+ 分区，Windows 无法识别；需要恢复时用磁盘管理重新初始化即可。"
+        }
+      ]
+    }
+  ]
+}

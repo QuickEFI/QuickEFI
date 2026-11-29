@@ -15,6 +15,7 @@ class TabbedTitleCard extends StatelessWidget {
     this.initiallyExpanded = false,
     this.onTap,
     this.crossAxisAlignment = CrossAxisAlignment.start,
+    this.showHeader = true,
   });
 
   final String title;
@@ -27,27 +28,30 @@ class TabbedTitleCard extends StatelessWidget {
   final bool initiallyExpanded;
   final void Function(int)? onTap;
   final CrossAxisAlignment crossAxisAlignment;
+  final bool showHeader;
 
   @override
   Widget build(BuildContext context) {
+    final content = SizedBox(
+      height: height,
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        body: CategorizedTabView(
+          controller: controller,
+          tabs: tabs,
+          onTap: onTap,
+          crossAxisAlignment: crossAxisAlignment,
+          children: children,
+        ),
+      ),
+    );
+    if (!showHeader) return content;
     return TitleCard(
       title: title,
       subTitle: subTitle,
       content: content,
       initiallyExpanded: initiallyExpanded,
-      expander: SizedBox(
-        height: height,
-        child: Scaffold(
-          backgroundColor: Colors.transparent,
-          body: CategorizedTabView(
-            controller: controller,
-            tabs: tabs,
-            onTap: onTap,
-            crossAxisAlignment: crossAxisAlignment,
-            children: children,
-          ),
-        ),
-      ),
+      expander: content,
     );
   }
 }

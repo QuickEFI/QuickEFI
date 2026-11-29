@@ -47,7 +47,9 @@ class _WifiTypeWidgetState extends State<WifiTypeWidget> {
       allowToggle: widget.allowToggle,
       expandTitle: widget.expandTitle,
       initiallyExpanded: widget.initiallyExpanded,
-      labelBuilder: kextDescriptionLabel,
+      labelBuilder: kextTitleLabel,
+      showTip: true,
+      tiplist: widget.choices.map((kext) => kext.note.join('\n')).toList(),
       header: const SizedBox(height: 10),
       onChanged: (List<KernelKext> value) {
         setState(() {

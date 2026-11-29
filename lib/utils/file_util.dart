@@ -10,6 +10,7 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:rapidefi/utils/asset_util.dart';
 import 'package:rapidefi/utils/config/config_model.dart';
 import 'package:rapidefi/utils/device_util.dart';
+import 'package:rapidefi/utils/update/runtime_asset_store.dart';
 
 import 'log/log.dart';
 
@@ -32,8 +33,16 @@ class FileUtils {
   }
 
   static Future<String> getOCVersion({bool addOpenCoreHeader = false}) async {
-    final version = await (_ocVersionTask ??= _loadOCVersion());
+    final installed = RuntimeAssetStore.instance.installedOpenCoreVersion;
+    final version = (installed != null && installed.isNotEmpty)
+        ? installed
+        : await (_ocVersionTask ??= _loadOCVersion());
     return addOpenCoreHeader ? 'OpenCore-$version' : version;
+  }
+
+  /// 安装包内置的 OpenCore 版本，不受运行时更新影响。
+  static Future<String> getBundledOCVersion() {
+    return _ocVersionTask ??= _loadOCVersion();
   }
 
   static Future<String> _loadOCVersion() async {

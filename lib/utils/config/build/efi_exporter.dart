@@ -64,6 +64,17 @@ class EfiExporter {
           join(draft.ocPath, 'Resources'));
     }
 
+    final themeOverlay = assetPlan.themeOverlayResources;
+    if (themeOverlay != null && themeOverlay.isNotEmpty) {
+      final overlayDirectory = Directory(join(themeOverlay, 'Resources'));
+      if (await overlayDirectory.exists()) {
+        await FileUtils.copyDirectory(
+          overlayDirectory,
+          Directory(join(draft.ocPath, 'Resources')),
+        );
+      }
+    }
+
     await AssetUtils.copyMultipleAssetsToDirectory(
       assetPlan.driverAssets,
       join(draft.ocPath, 'Drivers'),

@@ -37,10 +37,17 @@ class MarkdownPage extends StatelessWidget {
             );
           } else {
             final basePath = mdPath.substring(0, mdPath.lastIndexOf('/') + 1);
-            return MarkdownViewer(
-              data: snapshot.data!,
-              basePath: basePath,
-              onLinkTap: onLinkTap,
+            return Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 920),
+                child: SizedBox.expand(
+                  child: MarkdownViewer(
+                    data: snapshot.data!,
+                    basePath: basePath,
+                    onLinkTap: onLinkTap,
+                  ),
+                ),
+              ),
             );
           }
         },

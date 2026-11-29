@@ -1,16 +1,21 @@
-import 'package:fluent_ui/fluent_ui.dart';
-import 'package:flutter/material.dart' hide Colors;
+import 'package:flutter/material.dart';
+import 'package:oktoast/oktoast.dart';
 import 'package:provider/provider.dart';
+import 'package:rapidefi/application/guide/guide_session.dart';
+import 'package:rapidefi/pages/hardware/widgets/efi_build_progress_dialog.dart';
+import 'package:rapidefi/pages/manual/advanced/advanced_config_view.dart';
 import 'package:rapidefi/pages/manual/manual_config_controller.dart';
 import 'package:rapidefi/pages/manual/sections/manual_sections.dart';
+import 'package:rapidefi/pages/shared/widgets/app_ui.dart';
+import 'package:rapidefi/utils/app_design.dart';
+import 'package:rapidefi/utils/config/advanced/advanced_config_document.dart';
 import 'package:rapidefi/utils/config/build/efi_build_options.dart';
 import 'package:rapidefi/utils/config/config_model.dart';
 import 'package:rapidefi/utils/config/services/config_option_provider.dart';
 import 'package:rapidefi/utils/config/services/config_session.dart';
-import 'package:rapidefi/widgets/custom_floating_button_location.dart';
-import 'package:rapidefi/widgets/inkwell_widget.dart';
-import 'package:rapidefi/widgets/custom_toast.dart';
-import 'package:oktoast/oktoast.dart';
+import 'package:rapidefi/utils/device_util.dart';
+import 'package:rapidefi/utils/file_util.dart';
+import 'package:rapidefi/widgets/state_keep_container.dart';
 
 class ManualPage extends StatefulWidget {
   const ManualPage({
@@ -19,12 +24,20 @@ class ManualPage extends StatefulWidget {
     this.configModelMode = ConfigModelMode.manual,
     this.acpiSourceDirectory,
     this.onReady,
+    this.guideSession,
+    this.onNextStep,
   });
 
   final ConfigModel? configModel;
   final ConfigModelMode configModelMode;
   final String? acpiSourceDirectory;
   final VoidCallback? onReady;
+
+  /// 共享的生成引导计划；为空时按传统方式生成。
+  final GuideSession? guideSession;
+
+  /// 向导里的“下一步”；为空表示不显示。
+  final VoidCallback? onNextStep;
 
   @override
   State<ManualPage> createState() => _ManualPageState();
@@ -33,12 +46,17 @@ class ManualPage extends StatefulWidget {
 class _ManualPageState extends State<ManualPage> {
   late final ManualConfigController _controller;
   late final ConfigOptionProvider _configOptionProvider;
+  bool _exporting = false;
+  bool _pickingDirectory = false;
+  bool _resetting = false;
+  bool _advancedMode = false;
+  AdvancedConfigDocument? _advancedDocument;
 
   @override
   void initState() {
     super.initState();
 
-    _controller = ManualConfigController();
+    _controller = ManualConfigController(guideSession: widget.guideSession);
     _configOptionProvider = ConfigOptionProvider();
 
     Future.microtask(() async {
@@ -53,9 +71,107 @@ class _ManualPageState extends State<ManualPage> {
 
   @override
   void dispose() {
+    _advancedDocument?.dispose();
     _configOptionProvider.dispose();
     _controller.dispose();
     super.dispose();
+  }
+
+  Future<void> _resetFromHardware() async {
+    if (_resetting) return;
+    setState(() => _resetting = true);
+    final ok = await _controller.resetFromHardware();
+    if (!mounted) return;
+    setState(() => _resetting = false);
+    if (!ok) {
+      showToast('无法读取本机硬件；当前平台可能不支持或缺少管理员权限');
+    }
+  }
+
+  void _setAdvancedMode(bool value) {
+    if (value == _advancedMode) return;
+
+    if (value) {
+      _advancedDocument?.dispose();
+      _advancedDocument = AdvancedConfigDocument(
+        source: _controller.model,
+        onApply: _applyAdvancedModel,
+      );
+    } else {
+      _advancedDocument?.flush();
+      _advancedDocument?.dispose();
+      _advancedDocument = null;
+      _controller.applyAdvancedModel(_controller.model, notify: true);
+    }
+
+    setState(() => _advancedMode = value);
+  }
+
+  void _applyAdvancedModel(ConfigModel model, {bool notify = false}) {
+    _controller.applyAdvancedModel(model, notify: notify);
+  }
+
+  Future<void> _pickOutputDirectory() async {
+    if (_pickingDirectory) return;
+    setState(() => _pickingDirectory = true);
+    try {
+      final picked = await _controller.pickOutputDirectory(
+        _controller.configService.outputDirectory,
+      );
+      if (!mounted || picked.isEmpty) return;
+      _controller.editor.setOutputDirectory(picked);
+      setState(() {});
+    } finally {
+      if (mounted) setState(() => _pickingDirectory = false);
+    }
+  }
+
+  Future<void> _generateEfi() async {
+    if (_exporting) return;
+
+    _advancedDocument?.flush();
+    widget.guideSession?.applyToModel();
+    setState(() => _exporting = true);
+    final progress = EfiBuildProgressDialog.show(context);
+    progress.addLine('正在准备配置数据...');
+
+    try {
+      final result = await _controller.exportEfiResult(
+        options: widget.guideSession?.buildOptions() ??
+            EfiBuildOptions(
+              acpiSourceDirectory: widget.acpiSourceDirectory ??
+                  (_controller.configService.ssdtSourceDirectory.trim().isEmpty
+                      ? null
+                      : _controller.configService.ssdtSourceDirectory),
+            ),
+      );
+      progress.complete(
+        success: result.success,
+        outputPath: result.efiRootPath.isNotEmpty
+            ? result.efiRootPath
+            : result.outputDirectory,
+        message: result.success
+            ? 'EFI 已生成。请将 EFI 文件夹完整复制到 ESP 分区的 EFI 目录。'
+            : '生成失败，请确认输出目录可写，并在 EFI 目录未被占用时重试。',
+      );
+    } catch (error, stackTrace) {
+      debugPrint('manual EFI export failed: $error');
+      debugPrintStack(stackTrace: stackTrace);
+      progress.addLine('生成失败: $error');
+      progress.complete(
+        success: false,
+        outputPath: '',
+        message: '配置 EFI 发生错误：$error',
+      );
+    } finally {
+      if (mounted) setState(() => _exporting = false);
+    }
+  }
+
+  void _revealOutputDirectory() {
+    final directory = _controller.configService.outputDirectory;
+    if (directory.trim().isEmpty) return;
+    FileUtils.revealInFileExplorer(directory);
   }
 
   @override
@@ -72,34 +188,194 @@ class _ManualPageState extends State<ManualPage> {
       ],
       child: Scaffold(
         backgroundColor: Colors.transparent,
-        body: const _ManualPageBody(),
-        floatingActionButton: InkWellWidget(
-          width: 120,
-          height: 36,
-          radius: 18,
-          child: const Text(
-            '生成EFI',
-            style: TextStyle(color: Colors.white),
-          ),
-          onTap: () async {
-            CustomToast.show(context, "配置EFI中,请稍后");
-            final success = await _controller.exportEfi(
-              options: EfiBuildOptions(
-                acpiSourceDirectory: widget.acpiSourceDirectory,
+        body: Column(
+          children: [
+            _ConfigModeBar(
+              advanced: _advancedMode,
+              resetting: _resetting,
+              onChanged: _setAdvancedMode,
+              onReset: _resetFromHardware,
+            ),
+            Expanded(
+              child: IndexedStack(
+                index: _advancedMode ? 1 : 0,
+                children: [
+                  const _ManualPageBody(),
+                  if (_advancedDocument != null)
+                    AdvancedConfigView(document: _advancedDocument!)
+                  else
+                    const SizedBox.shrink(),
+                ],
               ),
-            );
-            CustomToast.dismiss();
-            showToast(success ? "配置EFI成功" : "配置EFI发生错误!\n请更换EFI输出路径");
-          },
+            ),
+          ],
         ),
-        floatingActionButtonLocation: CustomFloatingActionButtonLocation(15),
+        bottomNavigationBar: _ManualActionBar(
+          exporting: _exporting,
+          pickingDirectory: _pickingDirectory,
+          onGenerate: _generateEfi,
+          onPickDirectory: _pickOutputDirectory,
+          onRevealDirectory: Device.isDesktop ? _revealOutputDirectory : null,
+          onNextStep: widget.onNextStep,
+        ),
       ),
     );
   }
 }
 
-class _ManualPageBody extends StatelessWidget {
+/// 编辑模式切换：简化（按平台推荐）与高级（完整字段）。
+class _ConfigModeBar extends StatelessWidget {
+  const _ConfigModeBar({
+    required this.advanced,
+    required this.resetting,
+    required this.onChanged,
+    required this.onReset,
+  });
+
+  final bool advanced;
+  final bool resetting;
+  final ValueChanged<bool> onChanged;
+  final VoidCallback onReset;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final palette = AppPalette.of(context);
+    final loading = context.select<ManualConfigController, bool>(
+      (controller) => controller.isLoading,
+    );
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.pageGutter,
+        0,
+        AppSpacing.pageGutter,
+        AppSpacing.xs,
+      ),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 960),
+          child: Row(
+            children: [
+              Text(
+                '编辑模式',
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Opacity(
+                opacity: loading ? 0.5 : 1,
+                child: Container(
+                  height: 30,
+                  padding: const EdgeInsets.all(2),
+                  decoration: BoxDecoration(
+                    color: palette.surfaceMuted,
+                    borderRadius: BorderRadius.circular(AppRadius.sm),
+                    border: Border.all(color: palette.hairline),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _segment(
+                        context: context,
+                        label: '简化',
+                        selected: !advanced,
+                        onTap: loading ? null : () => onChanged(false),
+                      ),
+                      _segment(
+                        context: context,
+                        label: '高级',
+                        selected: advanced,
+                        onTap: loading ? null : () => onChanged(true),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(width: 4),
+              InfoDot(
+                message: advanced
+                    ? '高级模式直接编辑 ACPI、Kernel、UEFI 等全部字段，修改会自动写回当前配置。'
+                    : '简化模式按平台、SMBIOS 与驱动推荐生成配置；需要逐项微调时切换到高级模式。',
+                size: 14,
+              ),
+              const Spacer(),
+              OutlinedButton.icon(
+                onPressed: loading || resetting ? null : onReset,
+                icon: resetting
+                    ? const SizedBox(
+                        width: 14,
+                        height: 14,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.auto_fix_high_rounded, size: 16),
+                label: Text(resetting ? '读取中…' : '读取本机配置'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _segment({
+    required BuildContext context,
+    required String label,
+    required bool selected,
+    required VoidCallback? onTap,
+  }) {
+    final theme = Theme.of(context);
+    final palette = AppPalette.of(context);
+    return InkWell(
+      borderRadius: BorderRadius.circular(5),
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: AppMotion.fast,
+        width: 58,
+        height: 26,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: selected ? theme.colorScheme.surface : Colors.transparent,
+          borderRadius: BorderRadius.circular(5),
+          border: Border.all(
+            color: selected ? palette.hairline : Colors.transparent,
+          ),
+        ),
+        child: Text(
+          label,
+          style: theme.textTheme.labelSmall?.copyWith(
+            fontSize: 12,
+            fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+            color: selected
+                ? palette.accentStrong
+                : theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ManualPageBody extends StatefulWidget {
   const _ManualPageBody();
+
+  @override
+  State<_ManualPageBody> createState() => _ManualPageBodyState();
+}
+
+class _ManualPageBodyState extends State<_ManualPageBody>
+    with SingleTickerProviderStateMixin {
+  late final TabController _sectionController = TabController(
+    length: ManualSections.tabs.length,
+    vsync: this,
+  );
+
+  @override
+  void dispose() {
+    _sectionController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -108,17 +384,376 @@ class _ManualPageBody extends StatelessWidget {
     );
 
     if (isLoading) {
-      return const Center(
-        child: Text('数据加载中...'),
-      );
+      return const _ManualLoadingState();
     }
 
-    final children = ManualSections.children;
+    return Column(
+      children: [
+        _ManualSectionTabs(controller: _sectionController),
+        Expanded(
+          child: TabBarView(
+            controller: _sectionController,
+            physics: const NeverScrollableScrollPhysics(),
+            children: [
+              for (final tab in ManualSections.tabs)
+                StateKeepContainer(
+                  child: _ManualTabScroll(child: tab.content),
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
 
-    return ListView.builder(
-      padding: const EdgeInsets.symmetric(horizontal: 15),
-      itemCount: children.length,
-      itemBuilder: (_, index) => children[index],
+/// 顶部分类 Tab：平台 / 显卡 / 连接 / 高级。
+class _ManualSectionTabs extends StatelessWidget {
+  const _ManualSectionTabs({required this.controller});
+
+  final TabController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final palette = AppPalette.of(context);
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.pageGutter,
+        AppSpacing.xs,
+        AppSpacing.pageGutter,
+        0,
+      ),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 960),
+          child: SizedBox(
+            height: 46,
+            child: TabBar(
+              controller: controller,
+              isScrollable: true,
+              tabAlignment: TabAlignment.start,
+              dividerHeight: 1,
+              dividerColor: palette.hairline,
+              indicatorSize: TabBarIndicatorSize.label,
+              indicatorWeight: 2,
+              labelPadding: const EdgeInsets.symmetric(horizontal: 14),
+              labelColor: theme.colorScheme.onSurface,
+              unselectedLabelColor: theme.colorScheme.onSurfaceVariant,
+              labelStyle: theme.textTheme.labelLarge?.copyWith(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w600,
+              ),
+              unselectedLabelStyle: theme.textTheme.labelLarge?.copyWith(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w400,
+              ),
+              splashFactory: NoSplash.splashFactory,
+              overlayColor: WidgetStatePropertyAll(
+                theme.colorScheme.onSurface.withValues(alpha: 0.035),
+              ),
+              tabs: [
+                for (final tab in ManualSections.tabs) Tab(text: tab.label),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 分类页滚动容器：限制内容宽度并统一留白。
+class _ManualTabScroll extends StatefulWidget {
+  const _ManualTabScroll({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_ManualTabScroll> createState() => _ManualTabScrollState();
+}
+
+class _ManualTabScrollState extends State<_ManualTabScroll> {
+  final ScrollController _controller = ScrollController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scrollbar(
+      controller: _controller,
+      child: SingleChildScrollView(
+        controller: _controller,
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.pageGutter,
+          AppSpacing.xl,
+          AppSpacing.pageGutter,
+          AppSpacing.xxl,
+        ),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 960),
+            child: widget.child,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ManualLoadingState extends StatelessWidget {
+  const _ManualLoadingState();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const SizedBox(
+            width: 22,
+            height: 22,
+            child: CircularProgressIndicator(strokeWidth: 2.4),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          Text(
+            '正在准备配置数据…',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 常驻底部操作栏：随时确认“要生成什么”，并直接更改输出目录。
+class _ManualActionBar extends StatelessWidget {
+  const _ManualActionBar({
+    required this.exporting,
+    required this.pickingDirectory,
+    required this.onGenerate,
+    required this.onPickDirectory,
+    this.onRevealDirectory,
+    this.onNextStep,
+  });
+
+  final bool exporting;
+  final bool pickingDirectory;
+  final VoidCallback onGenerate;
+  final VoidCallback onPickDirectory;
+  final VoidCallback? onRevealDirectory;
+  final VoidCallback? onNextStep;
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = context.watch<ManualConfigController>();
+    final theme = Theme.of(context);
+    final palette = AppPalette.of(context);
+    final model = controller.model;
+    final outputDirectory = controller.configService.outputDirectory;
+    final macOSVersion = model.macOSVersion.trim();
+    final smbios = model.platformInfo.generic?.systemProductName ?? '';
+    final platformLabel =
+        '${model.platformType.value} · ${model.cpuType.text.title}';
+    final platformCode = model.platformCode;
+
+    return Material(
+      color: theme.colorScheme.surface,
+      child: Container(
+        decoration: BoxDecoration(
+          border: Border(top: BorderSide(color: palette.hairline)),
+        ),
+        child: SafeArea(
+          top: false,
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final showSummary = constraints.maxWidth >= 760;
+
+              return Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.pageGutter,
+                  AppSpacing.sm + 2,
+                  AppSpacing.pageGutter,
+                  AppSpacing.sm + 2,
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (showSummary)
+                            Wrap(
+                              spacing: 6,
+                              runSpacing: 4,
+                              children: [
+                                if (macOSVersion.isNotEmpty)
+                                  AppPill(
+                                    macOSVersion,
+                                    tone: AppTone.accent,
+                                    icon: Icons.laptop_mac_rounded,
+                                  ),
+                                if (smbios.isNotEmpty)
+                                  AppPill(
+                                    'SMBIOS $smbios',
+                                    tone: AppTone.neutral,
+                                    icon: Icons.memory_rounded,
+                                  ),
+                                if (platformCode.isNotEmpty)
+                                  Tooltip(
+                                    message: '平台代码：$platformCode',
+                                    child: AppPill(
+                                      platformLabel,
+                                      tone: AppTone.neutral,
+                                      icon: Icons.developer_board_rounded,
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          if (showSummary) const SizedBox(height: 5),
+                          _buildOutputRow(
+                            context,
+                            outputDirectory,
+                            showLabel: showSummary,
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.lg),
+                    if (onNextStep != null) ...[
+                      OutlinedButton.icon(
+                        onPressed:
+                            exporting || controller.isLoading ? null : onNextStep,
+                        icon: const Icon(Icons.arrow_forward_rounded, size: 17),
+                        label: const Text('下一步：定制 SSDT'),
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                    ],
+                    FilledButton.icon(
+                      onPressed:
+                          exporting || controller.isLoading ? null : onGenerate,
+                      icon: exporting
+                          ? SizedBox(
+                              width: 14,
+                              height: 14,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: theme.colorScheme.onPrimary,
+                              ),
+                            )
+                          : const Icon(Icons.bolt_rounded, size: 18),
+                      label: Text(exporting ? '正在生成…' : '生成 EFI'),
+                      style: const ButtonStyle(
+                        minimumSize: WidgetStatePropertyAll(Size(132, 40)),
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildOutputRow(
+    BuildContext context,
+    String outputDirectory, {
+    required bool showLabel,
+  }) {
+    final theme = Theme.of(context);
+    final palette = AppPalette.of(context);
+    final path = outputDirectory.trim();
+
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(
+          Icons.folder_outlined,
+          size: 14,
+          color: theme.colorScheme.onSurfaceVariant,
+        ),
+        const SizedBox(width: 5),
+        if (showLabel)
+          Text(
+            '输出',
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        if (showLabel) const SizedBox(width: 6),
+        Flexible(
+          child: Tooltip(
+            message: path.isEmpty ? '未设置输出目录' : path,
+            child: InkWell(
+              onTap: pickingDirectory ? null : onPickDirectory,
+              borderRadius: BorderRadius.circular(AppRadius.xs),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 2,
+                  vertical: 1,
+                ),
+                child: Text(
+                  path.isEmpty ? '选择输出目录' : path,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: monoStyle(context, fontSize: 11).copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(width: 2),
+        InkWell(
+          onTap: pickingDirectory ? null : onPickDirectory,
+          borderRadius: BorderRadius.circular(AppRadius.xs),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+            child: pickingDirectory
+                ? const SizedBox(
+                    width: 10,
+                    height: 10,
+                    child: CircularProgressIndicator(strokeWidth: 1.5),
+                  )
+                : Text(
+                    '更改',
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: palette.accentStrong,
+                    ),
+                  ),
+          ),
+        ),
+        if (onRevealDirectory != null) ...[
+          const SizedBox(width: 2),
+          Tooltip(
+            message: '在资源管理器中打开',
+            child: InkWell(
+              onTap: onRevealDirectory,
+              borderRadius: BorderRadius.circular(AppRadius.xs),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                child: Icon(
+                  Icons.open_in_new_rounded,
+                  size: 12,
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ],
     );
   }
 }

@@ -10,6 +10,7 @@ class EfiAssetPlan {
     required this.copyLegacyBoot,
     required this.copyUtbMapKext,
     this.utbMapPath,
+    this.themeOverlayResources,
   });
 
   final List<String> cleanupPaths;
@@ -22,4 +23,7 @@ class EfiAssetPlan {
   final bool copyLegacyBoot;
   final bool copyUtbMapKext;
   final String? utbMapPath;
+
+  /// 选中主题的 `Resources/` 目录；为空表示不叠加。
+  final String? themeOverlayResources;
 }

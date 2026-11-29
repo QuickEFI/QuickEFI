@@ -13,6 +13,7 @@ import 'package:rapidefi/utils/config/models/enums/config_enums.dart';
 import 'package:rapidefi/utils/config/presets/sections/config_kernel.dart';
 import 'package:rapidefi/utils/config/services/config_service.dart';
 import 'package:rapidefi/utils/config/services/config_session.dart';
+import 'package:rapidefi/utils/constant.dart';
 import 'package:rapidefi/utils/file_util.dart';
 import 'package:rapidefi/utils/hardware/config/hardware_config_build_context.dart';
 import 'package:rapidefi/utils/hardware/config/hardware_config_model_builder.dart';
@@ -29,6 +30,7 @@ import 'package:rapidefi/utils/ssdttool/config.dart';
 import 'package:rapidefi/utils/ssdttool/dsdt.dart';
 import 'package:rapidefi/utils/ssdttool/manager.dart';
 import 'package:rapidefi/utils/ssdttool/table.dart';
+import 'package:sp_util/sp_util.dart';
 
 class _AcpiExportResult {
   const _AcpiExportResult({
@@ -101,11 +103,16 @@ class HardwarePageController extends ChangeNotifier {
   }
 
   Future<void> _initOutputDirectory() async {
-    if (outputDirectory.isEmpty) {
+    if (outputDirectory.isNotEmpty) return;
+    final savedDirectory =
+        SpUtil.getString(Constant.outputDirectoryKey)?.trim() ?? '';
+    if (savedDirectory.isNotEmpty && Directory(savedDirectory).existsSync()) {
+      outputDirectory = savedDirectory;
+    } else {
       outputDirectory = await FileUtils.getDefaultOutputDirectory();
-      if (_disposed) return;
-      notifyListeners();
     }
+    if (_disposed) return;
+    notifyListeners();
   }
 
   Future<void> loadAllInfo() async {
@@ -187,7 +194,9 @@ class HardwarePageController extends ChangeNotifier {
       _finishLoadStatus(DateTime.now().difference(startTime));
     } catch (e) {
       _failLoadStatus(e);
-      showToast('硬件信息获取失败: $e');
+      if (rawInfo == null) {
+        showToast('硬件信息获取失败，可重试或导入硬件资料');
+      }
     }
   }
 

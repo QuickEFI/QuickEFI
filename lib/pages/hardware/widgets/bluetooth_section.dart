@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:rapidefi/pages/hardware/models/hardware_models.dart';
 import 'package:rapidefi/pages/hardware/widgets/hardware_shared.dart';
+import 'package:rapidefi/utils/app_design.dart';
 import 'package:rapidefi/utils/hardware/analysis/hardware_analysis.dart';
 
 class BluetoothSection extends StatelessWidget {
@@ -11,10 +12,11 @@ class BluetoothSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = AppPalette.of(context);
     final lines = bluetoothEntries(rawInfo).map((entry) {
       final color = entry.compatibility.level == CompatibilityLevel.supported
           ? null
-          : entry.compatibility.color;
+          : entry.compatibility.colorFor(context);
       return HardwareDeviceBlock([
         Wrap(
           spacing: 18,
@@ -27,14 +29,14 @@ class BluetoothSection extends StatelessWidget {
                 if (entry.deviceId.isNotEmpty) '设备ID: ${entry.deviceId}',
                 entry.busType,
               ], '    '),
-              style: TextStyle(fontSize: 14, height: 1.25, color: color),
+              style: TextStyle(fontSize: 13.5, height: 1.4, color: color),
             ),
             if (entry.supportedType.isNotEmpty)
               SelectableText(
                 entry.supportedType,
-                style: const TextStyle(
-                  color: Color(0xFF4CAF50),
-                  fontSize: 13,
+                style: TextStyle(
+                  color: palette.success,
+                  fontSize: 12.5,
                 ),
               ),
           ],

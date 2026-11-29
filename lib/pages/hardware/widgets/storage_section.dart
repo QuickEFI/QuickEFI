@@ -13,21 +13,22 @@ class StorageSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Column(children: [
-      HardwareSection('硬盘', _diskLines(), note: diskCompatibility(rawInfo)),
+      HardwareSection('硬盘', _diskLines(context),
+          note: diskCompatibility(rawInfo)),
       if (detailed) ...[
         const SizedBox(height: 6),
-        _storageSection(),
+        _storageSection(context),
       ],
     ]);
   }
 
-  List<Widget> _diskLines() {
+  List<Widget> _diskLines(BuildContext context) {
     final unsupportedIds = unsupportedDiskControllerIds(rawInfo);
     return safeList(rawInfo['Disk']).map((item) {
       final disk = safeMap(item);
       final cap = fmtDiskCap(disk);
       final color = isUnsupportedDisk(disk, unsupportedIds)
-          ? CompatibilityNote.unsupported('').color
+          ? CompatibilityNote.unsupported('').colorFor(context)
           : null;
       return HardwareLine([
         safeStr(disk['Model']),
@@ -38,11 +39,11 @@ class StorageSection extends StatelessWidget {
     }).toList();
   }
 
-  Widget _storageSection() {
+  Widget _storageSection(BuildContext context) {
     final lines = storageControllerEntries(rawInfo).map((entry) {
       final color = entry.compatibility.level == CompatibilityLevel.supported
           ? null
-          : entry.compatibility.color;
+          : entry.compatibility.colorFor(context);
       return HardwareDeviceBlock([
         HardwareLine([entry.name, '设备ID: ${entry.deviceId}'], color: color),
         HardwarePathLine(entry.rawDevice, color: color),

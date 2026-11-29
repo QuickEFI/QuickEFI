@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:rapidefi/utils/app_design.dart';
 
 class ChoiceChipTile extends StatelessWidget {
   final String label;
@@ -7,6 +8,7 @@ class ChoiceChipTile extends StatelessWidget {
   final String tooltip;
   final String? tip;
   final bool showBorder;
+  final bool radio;
   final TextStyle? labelStyle;
   final TextStyle? tipStyle;
 
@@ -18,74 +20,104 @@ class ChoiceChipTile extends StatelessWidget {
     this.tooltip = '',
     this.tip,
     this.showBorder = false,
+    this.radio = false,
     this.labelStyle,
     this.tipStyle,
   });
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final selectedColor = colorScheme.primary;
-    final unselectedColor = colorScheme.onSurface.withValues(alpha: 0.38);
-    final backgroundColor =
-        selected ? selectedColor.withValues(alpha: 0.05) : Colors.transparent;
-    final textColor =
-        selected ? selectedColor : Theme.of(context).textTheme.bodyLarge!.color;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final palette = AppPalette.of(context);
+    final radius = BorderRadius.circular(AppRadius.sm);
+
+    final borderColor = selected
+        ? scheme.primary.withValues(alpha: 0.5)
+        : (showBorder
+            ? scheme.onSurface.withValues(alpha: 0.2)
+            : palette.hairline);
+    final backgroundColor = selected
+        ? scheme.primary.withValues(alpha: palette.isDark ? 0.18 : 0.08)
+        : Colors.transparent;
 
     return Tooltip(
       message: tooltip,
-      child: InkWell(
-        onTap: () => onChanged(!selected),
-        borderRadius: BorderRadius.circular(8.0),
-        child: Container(
-          decoration: showBorder
-              ? BoxDecoration(
-                  border: Border.all(
-                    color: selected ? selectedColor : unselectedColor,
-                  ),
-                  borderRadius: BorderRadius.circular(8.0),
-                  color: backgroundColor,
-                )
-              : null,
-          padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 4.0),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Checkbox(
-                value: selected,
-                checkColor: Colors.white,
-                onChanged: (value) => onChanged(value!),
-                activeColor: selectedColor,
-              ),
-              const SizedBox(width: 4.0),
-              Flexible(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (tip != null && tip!.isNotEmpty) ...[
-                      Text(
-                        tip!,
-                        style: tipStyle ??
-                            Theme.of(context).textTheme.bodySmall?.copyWith(
-                                  color: colorScheme.onSurface
-                                      .withValues(alpha: 0.6),
-                                ),
-                      ),
-                      const SizedBox(height: 2.0),
-                    ],
-                    Text(
-                      label,
-                      style: labelStyle ??
-                          TextStyle(
-                            color: textColor,
-                          ),
-                      softWrap: true, // 自动换行
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: radius,
+        child: InkWell(
+          onTap: () => onChanged(!selected),
+          borderRadius: radius,
+          child: AnimatedContainer(
+            duration: AppMotion.fast,
+            curve: AppMotion.curve,
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            decoration: BoxDecoration(
+              color: backgroundColor,
+              border: Border.all(color: borderColor),
+              borderRadius: radius,
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                AnimatedContainer(
+                  duration: AppMotion.fast,
+                  curve: AppMotion.curve,
+                  width: 16,
+                  height: 16,
+                  decoration: BoxDecoration(
+                    color: selected ? scheme.primary : Colors.transparent,
+                    shape: radio ? BoxShape.circle : BoxShape.rectangle,
+                    borderRadius: radio ? null : BorderRadius.circular(AppRadius.xs),
+                    border: Border.all(
+                      color: selected
+                          ? scheme.primary
+                          : scheme.onSurfaceVariant.withValues(alpha: 0.55),
+                      width: 1.2,
                     ),
-                  ],
+                  ),
+                  child: selected
+                      ? Icon(
+                          radio ? Icons.circle : Icons.check_rounded,
+                          size: radio ? 7 : 12,
+                          color: scheme.onPrimary,
+                        )
+                      : null,
                 ),
-              ),
-            ],
+                const SizedBox(width: 7),
+                Flexible(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (tip != null && tip!.isNotEmpty) ...[
+                        Text(
+                          tip!,
+                          style: tipStyle ??
+                              theme.textTheme.labelSmall?.copyWith(
+                                color: scheme.onSurfaceVariant,
+                              ),
+                        ),
+                        const SizedBox(height: 2),
+                      ],
+                      Text(
+                        label,
+                        softWrap: true,
+                        style: labelStyle ??
+                            theme.textTheme.bodyMedium?.copyWith(
+                              color: selected
+                                  ? palette.accentStrong
+                                  : scheme.onSurface.withValues(alpha: 0.88),
+                              fontWeight:
+                                  selected ? FontWeight.w600 : FontWeight.w400,
+                            ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),

@@ -1,0 +1,46 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:rapidefi/application/nav_registry.dart';
+
+void main() {
+  test('侧栏标题宽度不超过 8（中文 2、其它 1）', () {
+    for (final title in allNavTitles) {
+      expect(
+        navTitleWidth(title),
+        lessThanOrEqualTo(navTitleMaxWidth),
+        reason: '「$title」显示宽度为 ${navTitleWidth(title)}',
+      );
+    }
+  });
+
+  test('宽度计算符合约定', () {
+    expect(navTitleWidth('定制SSDT'), 8);
+    expect(navTitleWidth('定制EDID'), 8);
+    expect(navTitleWidth('定制USB'), 7);
+    expect(navTitleWidth('OCLP补丁'), 8);
+    expect(navTitleWidth('设置向导'), 8);
+  });
+
+  test('路径唯一且 branch 下标稳定', () {
+    final paths = allNavEntries().map((entry) => entry.path).toList();
+    expect(paths.toSet().length, paths.length);
+    for (var i = 0; i < paths.length; i++) {
+      expect(navBranchIndex(paths[i]), i);
+    }
+  });
+
+  test('可见叶子顺序与 NavigationPane.selected 一致', () {
+    final visible = visibleNavEntries().map((entry) => entry.path).toList();
+    expect(visible, isNotEmpty);
+    for (var i = 0; i < visible.length; i++) {
+      expect(navSelectedIndex(visible[i]), i);
+    }
+    expect(navSelectedIndex('/tools/oclp'), -1);
+  });
+
+  test('标题栏显示“分组 · 页面”', () {
+    expect(navTitleBarLabel('/guide/generate'), '生成引导 · 生成引导');
+    expect(navTitleBarLabel('/tools/faq'), '实用工具 · 常见问题');
+    expect(navTitleBarLabel('/hardware'), '硬件信息');
+    expect(navTitleBarLabel('/settings'), '偏好设置');
+  });
+}

@@ -4,7 +4,8 @@ import 'package:desktop_drop/desktop_drop.dart';
 import 'package:flutter/material.dart';
 import 'package:oktoast/oktoast.dart';
 import 'package:path/path.dart' as path;
-import 'package:rapidefi/pages/shared/widgets/title_card.dart';
+import 'package:rapidefi/pages/shared/widgets/app_ui.dart';
+import 'package:rapidefi/utils/app_design.dart';
 import 'package:rapidefi/utils/config/models/acpi/acpi.dart';
 import 'package:rapidefi/utils/config/models/acpi/acpi_add_item.dart';
 import 'package:rapidefi/utils/config/models/acpi/acpi_delete_item.dart';
@@ -13,7 +14,6 @@ import 'package:rapidefi/utils/config/models/acpi/acpi_quirks.dart';
 import 'package:rapidefi/utils/config/presets/platform_profiles/platform_configs.dart';
 import 'package:rapidefi/utils/file_util.dart';
 import 'package:rapidefi/utils/ssdttool/parser.dart';
-import 'package:rapidefi/widgets/inkwell_widget.dart';
 
 import '../utils/config/config_model.dart';
 import '../utils/config/services/config_session.dart';
@@ -42,21 +42,30 @@ class _ProcessPageState extends State<ProcessPage> {
       backgroundColor: Colors.transparent,
       body: Column(
         children: [
-          Padding(
-            padding: const EdgeInsets.all(15),
-            child: TitleCard(
-              title: '加工EFI',
-              content: _buildImportHeader(),
-              expander: const Text(
-                'RapidEFI工具配置的EFI,会在EFI输出文件夹生成一个名为configModel的文件,'
-                '请将此文件导入工具如下指定区域,即可再次编辑当前EFI\n\n'
-                '此功能仅支持RapidEFI V3.0.0以上版本,不支持以前旧版本',
-              ),
+          AppPageHeader(
+            title: '加工 EFI',
+            subtitle: '导入此前生成的 configModel，继续调整选项并重新输出，无需从头配置。',
+            leading: const AppIconBadge(icon: Icons.tune_rounded),
+            trailing: FilledButton.icon(
+              onPressed: _importing ? null : _pickAndImportConfigModel,
+              icon: _importing
+                  ? const SizedBox(
+                      width: 14,
+                      height: 14,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.file_open_outlined, size: 17),
+              label: Text(_importing ? '正在导入…' : '导入 configModel'),
             ),
           ),
           Expanded(
             child: Padding(
-              padding: const EdgeInsets.all(15),
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.pageGutter,
+                0,
+                AppSpacing.pageGutter,
+                AppSpacing.lg,
+              ),
               child: _buildContent(),
             ),
           ),
@@ -65,68 +74,52 @@ class _ProcessPageState extends State<ProcessPage> {
     );
   }
 
-  Widget _buildImportHeader() {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+  Widget _buildContent() {
+    final configModel = _configModel;
+    return Column(
       children: [
-        const Flexible(
-          child: Text(
-            '(对RapidEFI配置的EFI再次加工)',
-            overflow: TextOverflow.ellipsis,
+        if (configModel != null) _buildLoadedBar(),
+        Expanded(
+          child: DropTarget(
+            onDragDone: _handleDragDone,
+            onDragEntered: (_) => _setHighlighted(true),
+            onDragExited: (_) => _setHighlighted(false),
+            child: _buildDropTargetBody(),
           ),
-        ),
-        const SizedBox(width: 12),
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          spacing: 6,
-          children: [
-            _buildActionButton(
-              text: '清除当前配置',
-              enabled: _hasConfigModel && !_importing,
-              onTap: _clearConfigModel,
-            ),
-            _buildActionButton(
-              text: _importing ? '正在导入...' : '导入configModel文件',
-              enabled: !_importing,
-              onTap: _pickAndImportConfigModel,
-            ),
-          ],
         ),
       ],
     );
   }
 
-  Widget _buildActionButton({
-    required String text,
-    required bool enabled,
-    required VoidCallback onTap,
-  }) {
-    final backgroundColor = enabled
-        ? Colors.grey.withValues(alpha: 0.1)
-        : Colors.grey.withValues(alpha: 0.05);
-
-    return InkWellWidget(
-      width: 140,
-      height: 36,
-      radius: 8,
-      backgroundColor: backgroundColor,
-      onTap: enabled ? onTap : null,
-      child: Text(
-        text,
-        style: TextStyle(
-          fontSize: 11,
-          color: enabled ? null : Theme.of(context).disabledColor,
-        ),
+  Widget _buildLoadedBar() {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+      child: Row(
+        children: [
+          const AppPill(
+            '已加载配置',
+            tone: AppTone.success,
+            icon: Icons.check_circle_outline_rounded,
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: Text(
+              '可修改任意选项后重新生成；拖动新的 configModel 可直接替换。',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+          TextButton.icon(
+            onPressed: _importing ? null : _clearConfigModel,
+            icon: const Icon(Icons.restart_alt_rounded, size: 16),
+            label: const Text('清除当前配置'),
+          ),
+        ],
       ),
-    );
-  }
-
-  Widget _buildContent() {
-    return DropTarget(
-      onDragDone: _handleDragDone,
-      onDragEntered: (_) => _setHighlighted(true),
-      onDragExited: (_) => _setHighlighted(false),
-      child: _buildDropTargetBody(),
     );
   }
 
@@ -143,11 +136,11 @@ class _ProcessPageState extends State<ProcessPage> {
             Positioned.fill(
               child: IgnorePointer(
                 child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 120),
-                  curve: Curves.easeOut,
+                  duration: AppMotion.fast,
+                  curve: AppMotion.curve,
                   decoration: BoxDecoration(
                     color: Colors.black.withValues(alpha: 0.08),
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(AppRadius.md),
                     border: Border.all(
                       color: Theme.of(context).colorScheme.primary,
                       width: 1.5,
@@ -157,7 +150,7 @@ class _ProcessPageState extends State<ProcessPage> {
                     child: DecoratedBox(
                       decoration: BoxDecoration(
                         color: Theme.of(context).colorScheme.surface,
-                        borderRadius: BorderRadius.circular(8),
+                        borderRadius: BorderRadius.circular(AppRadius.md),
                         boxShadow: [
                           BoxShadow(
                             color: Colors.black.withValues(alpha: 0.12),
@@ -172,10 +165,8 @@ class _ProcessPageState extends State<ProcessPage> {
                           vertical: 12,
                         ),
                         child: Text(
-                          _importing
-                              ? '正在导入configModel...'
-                              : '松开鼠标重新导入configModel',
-                          style: const TextStyle(fontSize: 14),
+                          _importing ? '正在导入 configModel…' : '松开鼠标替换当前配置',
+                          style: Theme.of(context).textTheme.bodyMedium,
                         ),
                       ),
                     ),
@@ -200,35 +191,33 @@ class _ProcessPageState extends State<ProcessPage> {
   }
 
   Widget _buildEmptyDropArea() {
-    return DropTarget(
-      onDragDone: _handleDragDone,
-      onDragEntered: (_) => _setHighlighted(true),
-      onDragExited: (_) => _setHighlighted(false),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(8),
-        onTap: _importing ? null : _pickAndImportConfigModel,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 120),
-          curve: Curves.easeOut,
-          decoration: BoxDecoration(
-            color: _highlighted
-                ? Colors.grey.withValues(alpha: 0.1)
-                : Colors.transparent,
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(
-              color: _highlighted
-                  ? Theme.of(context).colorScheme.primary
-                  : Colors.grey.withValues(alpha: 0.2),
-            ),
-          ),
-          child: Center(
-            child: Text(
-              _importing ? '正在导入configModel...' : '拖拽configModel文件到这里\n或点击选择文件',
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 14),
-            ),
-          ),
+    final palette = AppPalette.of(context);
+    final scheme = Theme.of(context).colorScheme;
+
+    return AnimatedContainer(
+      duration: AppMotion.fast,
+      curve: AppMotion.curve,
+      decoration: BoxDecoration(
+        color: _highlighted
+            ? scheme.primary.withValues(alpha: 0.06)
+            : Colors.transparent,
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        border: Border.all(
+          color: _highlighted ? scheme.primary : palette.hairline,
+          width: _highlighted ? 1.4 : 1,
         ),
+      ),
+      child: AppEmptyState(
+        icon: Icons.upload_file_rounded,
+        title: _importing ? '正在导入 configModel…' : '拖入 configModel 文件',
+        message: '文件位于 RapidEFI 输出的 EFI 文件夹根部。\n也可以点击下方按钮选择，或直接拖拽到窗口任意位置。',
+        actions: [
+          FilledButton.icon(
+            onPressed: _importing ? null : _pickAndImportConfigModel,
+            icon: const Icon(Icons.folder_open_outlined, size: 18),
+            label: const Text('选择文件'),
+          ),
+        ],
       ),
     );
   }

@@ -123,26 +123,38 @@ class _MotherboardSelectorWidgetState
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // ── 标题行 ──────────────────────────────────────────
-          Row(children: [
-            const Text(
-              '主板型号配置:',
-              style:
-                  TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(width: 10),
-            Text(
-              _selModel != null
-                  ? '已选：$_selModel'
-                  : '(选择主板型号，勾选要应用的配置)',
-              style: TextStyle(
-                fontSize: 13,
-                color: _selModel != null
-                    ? null
-                    : FluentTheme.of(context).resources.textFillColorSecondary,
+          Row(
+            children: [
+              Icon(
+                FluentIcons.settings,
+                size: 14,
+                color:
+                    FluentTheme.of(context).resources.textFillColorSecondary,
               ),
-            ),
-          ]),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  _selModel != null
+                      ? '已选：$_selModel'
+                      : '选择平台代数、品牌与主板型号',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: FluentTheme.of(context)
+                        .resources
+                        .textFillColorSecondary,
+                  ),
+                ),
+              ),
+              if (_checked.isNotEmpty)
+                TextButton.icon(
+                  onPressed: () => _toggleAll(false),
+                  icon: const Icon(Icons.clear_all_rounded, size: 15),
+                  label: const Text('清空所选'),
+                ),
+            ],
+          ),
           const SizedBox(height: 12),
           // ── 三级 ComboBox ────────────────────────────────────
           if (_navLoading)
@@ -393,7 +405,7 @@ class _MotherboardSelectorWidgetState
     return Row(mainAxisAlignment: MainAxisAlignment.end, children: [
       Button(
         onPressed: () => _toggleAll(false),
-        child: const Text('清除全选'),
+        child: const Text('清空所选'),
       ),
       const SizedBox(width: 8),
       FilledButton(

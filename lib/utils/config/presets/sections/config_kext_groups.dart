@@ -162,6 +162,33 @@ class ConfigKextGroups {
     wtlIntelGfx,
   ];
 
+  static final simpleBcm = KextGroup(
+    id: 'simple_bcm',
+    title: 'SimpleBCM (Sonoma 14+ 免 OCLP)',
+    description:
+        '单 kext 恢复博通 Wi-Fi,适用于 Sonoma 14/Sequoia 15/Tahoe 26,无需 OCLP 根补丁.选中后工具会自动清理旧的 IOSkywalkFamily/IO80211FamilyLegacy 组合与阻止项',
+    kexts: [
+      ConfigKernel.SimpleBCM,
+    ],
+  );
+
+  static final wtlWireless = KextGroup(
+    id: 'wtl_wireless',
+    title: 'WTLWireless (MediaTek MT7925 / RZ717)',
+    description:
+        'MT7925 (14C3:7925 / 14C3:0717) 的 Wi-Fi 7 + 蓝牙驱动,适用于 Sequoia 15 与 Tahoe 26.需要 mtkfe=native mtknativeif=1;蓝牙需 BlueToolFixup,Tahoe 额外加载 LegionBtFix',
+    kexts: [
+      ConfigKernel.WTLWireless,
+      ConfigKernel.WTLWirelessNative,
+      ConfigKernel.WTLWirelessBt,
+      ConfigKernel.LegionBtFix,
+    ],
+  );
+
+  static final mediatekWifiGroups = [
+    wtlWireless,
+  ];
+
   static final brcm94360 = KextGroup(
     id: 'brcm94360',
     title: '博通BCM94360免驱系列',
@@ -261,6 +288,7 @@ class ConfigKextGroups {
   ];
 
   static final brcmWifiGroups = [
+    simpleBcm,
     brcm94360,
     brcm943xx,
     brcm4331,
@@ -278,6 +306,7 @@ class ConfigKextGroups {
     ...graphicsGroups,
     ...touchPadGroups,
     ...brcmWifiGroups,
+    ...mediatekWifiGroups,
     atherosWifiLegacySupport,
     atherosWifiModernSupport,
   ];

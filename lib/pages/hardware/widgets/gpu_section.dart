@@ -43,7 +43,7 @@ class GpuSection extends StatelessWidget {
       final targetDeviceId = record?.spoofDeviceIdPart ?? '';
       final color = item.note.level == CompatibilityLevel.supported
           ? null
-          : item.note.color;
+          : item.note.colorFor(context);
       return HardwareDeviceBlock([
         Wrap(
             spacing: 18,
@@ -210,7 +210,7 @@ class _GpuCompatibilityText extends StatelessWidget {
           style: TextStyle(
             fontSize: 12,
             height: 1.35,
-            color: item.note.color,
+            color: item.note.colorFor(context),
             fontWeight: FontWeight.w600,
           ),
         ),
@@ -231,7 +231,7 @@ class _GpuCompatibilityStatusText extends StatelessWidget {
       style: TextStyle(
         fontSize: 12,
         height: 1.35,
-        color: note.color,
+        color: note.colorFor(context),
         fontWeight: FontWeight.w600,
       ),
     );
@@ -288,10 +288,15 @@ class _GpuCompatibilityItem {
     final gpu = safeMap(entry.value);
     final record = GpuCompatibilityData.findSync(safeStr(gpu['Device ID']));
     final baseNote = gpuEntryCompatibility(rawInfo, entry.key, gpu);
-    final note = enforceInternalDisplay &&
+    // 只对已知型号应用“内屏直连”规则；未知设备保留原始兼容性结论，
+    // 避免把“型号未知”误报成“没有直连内屏”。
+    final appliesInternalDisplayRule = enforceInternalDisplay &&
+        (record != null ||
+            baseNote.level != CompatibilityLevel.unsupported);
+    final note = appliesInternalDisplayRule &&
             !_matchesConnectedInternalGpu(
                 entry.key, gpu, record, connectedGpuNames)
-        ? CompatibilityNote.unsupported('不兼容,没有直连内屏')
+        ? CompatibilityNote.unsupported('不兼容\n没有直连内屏')
         : baseNote;
     return _GpuCompatibilityItem(
       name: hardwareGpuDisplayName(entry.key, gpu, record: record),

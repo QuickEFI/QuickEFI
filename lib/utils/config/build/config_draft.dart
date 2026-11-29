@@ -19,6 +19,7 @@ class ConfigDraft {
     this.saveConfigModel,
     this.zipEfi,
     this.afterConfigWritten,
+    this.themeOverlayResources,
   });
 
   final ConfigModel sourceModel;
@@ -33,6 +34,9 @@ class ConfigDraft {
   final bool? saveConfigModel;
   final bool? zipEfi;
   final EfiBuildHook? afterConfigWritten;
+
+  /// 主题覆盖目录（`Resources/` 的父目录）；为空表示只用内置主题。
+  final String? themeOverlayResources;
 
   String get efiRootPath => path.join(outputDirectory, efiName);
   String get ocPath => path.join(efiRootPath, 'EFI', 'OC');
