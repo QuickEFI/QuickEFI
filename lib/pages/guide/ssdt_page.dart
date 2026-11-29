@@ -44,6 +44,8 @@ class _SsdtPageState extends State<SsdtPage>
 
   bool _generating = false;
   bool _extracting = false;
+  bool _assetsRequested = false;
+  bool _assetsLoading = false;
 
   @override
   void initState() {
@@ -260,6 +262,8 @@ class _SsdtPageState extends State<SsdtPage>
   // --- 可用 SSDT ------------------------------------------------------------
 
   Future<void> _loadAvailableAssets() async {
+    if (_assetsLoading) return;
+    _assetsLoading = true;
     try {
       final manifest = await AssetManifest.loadFromAssetBundle(rootBundle);
       final names = manifest
@@ -273,6 +277,8 @@ class _SsdtPageState extends State<SsdtPage>
       setState(() => _availableAssets = names);
     } catch (error) {
       if (mounted) showToast('读取预置 SSDT 失败：$error');
+    } finally {
+      _assetsLoading = false;
     }
   }
 
@@ -723,7 +729,8 @@ class _SsdtPageState extends State<SsdtPage>
   // --- TAB 3 ----------------------------------------------------------------
 
   Widget _buildAvailableTab(BuildContext context) {
-    if (_availableAssets.isEmpty) {
+    if (!_assetsRequested) {
+      _assetsRequested = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _loadAvailableAssets();
       });
@@ -762,7 +769,23 @@ class _SsdtPageState extends State<SsdtPage>
                 ),
                 const SizedBox(height: AppSpacing.md),
                 if (_availableAssets.isEmpty)
-                  const Center(child: CircularProgressIndicator())
+                  AppInfoBanner(
+                    title: _assetsLoading ? '正在读取预置表…' : '没有可用的预置表',
+                    message: _assetsLoading
+                        ? '稍候即可选择要加入的预置 SSDT。'
+                        : 'assets/acpi 内没有可用的 AML，也可以直接导入本地文件。',
+                    tone: AppTone.neutral,
+                    icon: Icons.info_outline_rounded,
+                    action: TextButton(
+                      onPressed: _assetsLoading
+                          ? null
+                          : () {
+                              _assetsRequested = true;
+                              _loadAvailableAssets();
+                            },
+                      child: const Text('重试'),
+                    ),
+                  )
                 else if (candidates.isEmpty)
                   const AppInfoBanner(
                     title: '预置表都已使用',
