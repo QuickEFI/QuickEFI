@@ -1,15 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:rapidefi/utils/config/models/kernel/kernel_kext.dart';
-import 'package:rapidefi/utils/config/presets/sections/config_kernel.dart';
-import 'package:rapidefi/utils/config/services/apple_alc_resolver.dart';
-import 'package:rapidefi/widgets/flutter_picker/flutter_picker.dart';
-import 'package:rapidefi/widgets/number_input.dart';
+import 'package:quickefi/utils/config/models/kernel/kernel_kext.dart';
+import 'package:quickefi/utils/config/presets/sections/config_kernel.dart';
+import 'package:quickefi/utils/config/services/apple_alc_resolver.dart';
+import 'package:quickefi/widgets/flutter_picker/flutter_picker.dart';
+import 'package:quickefi/widgets/number_input.dart';
 
-import 'package:rapidefi/pages/shared/widgets/app_ui.dart';
-import 'package:rapidefi/pages/shared/widgets/custom_textfield.dart';
-import 'package:rapidefi/pages/shared/widgets/kext_select_dropdown.dart';
-import 'package:rapidefi/pages/shared/widgets/tip_switch.dart';
+import 'package:quickefi/pages/shared/widgets/app_ui.dart';
+import 'package:quickefi/pages/shared/widgets/custom_textfield.dart';
+import 'package:quickefi/pages/shared/widgets/kext_select_dropdown.dart';
+import 'package:quickefi/pages/shared/widgets/tip_switch.dart';
 
 class SoundWidget extends StatefulWidget {
   final Function(KernelKext?, String, List<Object>?)? onChanged;

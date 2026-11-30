@@ -1,27 +1,27 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
-import 'package:rapidefi/application/guide/guide_session.dart';
-import 'package:rapidefi/utils/config/build/efi_build_options.dart';
-import 'package:rapidefi/utils/config/build/efi_build_pipeline.dart';
-import 'package:rapidefi/utils/config/presets/platform_profiles/platform_configs.dart';
-import 'package:rapidefi/utils/config/presets/platform_profiles/platform_profile.dart';
-import 'package:rapidefi/utils/config/models/enums/config_enums.dart';
-import 'package:rapidefi/utils/config/config_model.dart';
-import 'package:rapidefi/utils/config/models/device_properties/device_property_item.dart';
-import 'package:rapidefi/utils/config/models/device_properties/igpu_model.dart';
-import 'package:rapidefi/utils/config/presets/sections/config_device_properties.dart';
-import 'package:rapidefi/utils/config/models/platform_info/pi_generic.dart';
-import 'package:rapidefi/utils/config/services/apple_alc_resolver.dart';
-import 'package:rapidefi/utils/config/services/config_model_editor.dart';
-import 'package:rapidefi/utils/config/services/config_service.dart';
-import 'package:rapidefi/utils/config/services/config_session.dart';
-import 'package:rapidefi/utils/config/support/intel_igpu_memory_policy.dart';
-import 'package:rapidefi/utils/config/support/platform_properties.dart';
-import 'package:rapidefi/utils/config/support/smbios_compatibility.dart';
-import 'package:rapidefi/utils/hardware/config/hardware_config_auto_service.dart';
-import 'package:rapidefi/utils/device_util.dart';
-import 'package:rapidefi/utils/file_util.dart';
+import 'package:quickefi/application/guide/guide_session.dart';
+import 'package:quickefi/utils/config/build/efi_build_options.dart';
+import 'package:quickefi/utils/config/build/efi_build_pipeline.dart';
+import 'package:quickefi/utils/config/presets/platform_profiles/platform_configs.dart';
+import 'package:quickefi/utils/config/presets/platform_profiles/platform_profile.dart';
+import 'package:quickefi/utils/config/models/enums/config_enums.dart';
+import 'package:quickefi/utils/config/config_model.dart';
+import 'package:quickefi/utils/config/models/device_properties/device_property_item.dart';
+import 'package:quickefi/utils/config/models/device_properties/igpu_model.dart';
+import 'package:quickefi/utils/config/presets/sections/config_device_properties.dart';
+import 'package:quickefi/utils/config/models/platform_info/pi_generic.dart';
+import 'package:quickefi/utils/config/services/apple_alc_resolver.dart';
+import 'package:quickefi/utils/config/services/config_model_editor.dart';
+import 'package:quickefi/utils/config/services/config_service.dart';
+import 'package:quickefi/utils/config/services/config_session.dart';
+import 'package:quickefi/utils/config/support/intel_igpu_memory_policy.dart';
+import 'package:quickefi/utils/config/support/platform_properties.dart';
+import 'package:quickefi/utils/config/support/smbios_compatibility.dart';
+import 'package:quickefi/utils/hardware/config/hardware_config_auto_service.dart';
+import 'package:quickefi/utils/device_util.dart';
+import 'package:quickefi/utils/file_util.dart';
 
 class ManualConfigController extends ChangeNotifier {
   ManualConfigController({GuideSession? guideSession})
@@ -123,6 +123,7 @@ class ManualConfigController extends ChangeNotifier {
         _editor.setConfigModel(recommended ?? _defaultConfigModel());
       }
       _configService.normalizeRuntimeConfigModel();
+      _configService.reapplyAdvancedOverrides();
       await Future.wait([
         _configService.getPlatformInfos(),
         _configService.ensureBluetoothNvramCatalog(),
@@ -146,6 +147,7 @@ class ManualConfigController extends ChangeNotifier {
       if (model == null) return false;
       _editor.setConfigModel(model);
       _configService.normalizeRuntimeConfigModel();
+      _configService.reapplyAdvancedOverrides();
       _bumpAllVisible(notify: false);
       _guideSession?.onModelChanged();
       return true;
@@ -283,6 +285,8 @@ class ManualConfigController extends ChangeNotifier {
 
     _clearPlatformModelCache();
     _configService.normalizeRuntimeConfigModel();
+    // 平台联动会重设 SMBIOS 等字段，最后再把高级手工值写回。
+    _configService.reapplyAdvancedOverrides();
     _guideSession?.onModelChanged();
 
     // 只刷新明确联动的板块：

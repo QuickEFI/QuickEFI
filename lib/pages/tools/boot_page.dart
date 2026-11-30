@@ -4,12 +4,12 @@ import 'package:flutter/material.dart';
 import 'package:oktoast/oktoast.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
-import 'package:rapidefi/pages/shared/widgets/app_ui.dart';
-import 'package:rapidefi/utils/app_design.dart';
-import 'package:rapidefi/utils/device_util.dart';
-import 'package:rapidefi/utils/file_util.dart';
-import 'package:rapidefi/utils/log/log.dart';
-import 'package:rapidefi/utils/storage/partition_service.dart';
+import 'package:quickefi/pages/shared/widgets/app_ui.dart';
+import 'package:quickefi/utils/app_design.dart';
+import 'package:quickefi/utils/device_util.dart';
+import 'package:quickefi/utils/file_util.dart';
+import 'package:quickefi/utils/log/log.dart';
+import 'package:quickefi/utils/storage/partition_service.dart';
 
 /// UEFI 启动项（Windows `bcdedit /enum firmware`）。
 class UefiBootEntry {

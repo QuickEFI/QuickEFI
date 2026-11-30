@@ -3,7 +3,7 @@ import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 
-import 'package:rapidefi/utils/config/models/platform_info/pi_generic.dart';
+import 'package:quickefi/utils/config/models/platform_info/pi_generic.dart';
 
 /// 五码随机生成与物理网卡 MAC 读取。
 class SmbiosCodeService {

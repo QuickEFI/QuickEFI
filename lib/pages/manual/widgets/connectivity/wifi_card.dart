@@ -1,21 +1,21 @@
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter/material.dart' show Theme;
-import 'package:rapidefi/pages/manual/widgets/connectivity/bluetooth_widget.dart';
-import 'package:rapidefi/pages/manual/widgets/connectivity/brcm_wifi.dart';
-import 'package:rapidefi/pages/shared/widgets/kext_group_choice_list.dart';
-import 'package:rapidefi/pages/shared/widgets/scrollable_choice_list_panel.dart';
-import 'package:rapidefi/pages/manual/widgets/connectivity/usb_wifi.dart';
-import 'package:rapidefi/pages/manual/widgets/connectivity/wifi_type.dart';
-import 'package:rapidefi/pages/shared/widgets/app_ui.dart';
-import 'package:rapidefi/pages/shared/widgets/kext_select_dropdown.dart';
-import 'package:rapidefi/utils/config/catalogs/bluetooth_nvram/bluetooth_nvram_option.dart';
-import 'package:rapidefi/utils/config/models/kernel/kext_group.dart';
-import 'package:rapidefi/utils/config/models/kernel/kernel_kext.dart';
-import 'package:rapidefi/utils/config/models/nvram/nvram_add.dart';
-import 'package:rapidefi/utils/config/presets/sections/config_kext_groups.dart';
-import 'package:rapidefi/utils/config/presets/sections/config_kernel.dart';
-import 'package:rapidefi/utils/config/config_model.dart';
-import 'package:rapidefi/widgets/state_keep_container.dart';
+import 'package:quickefi/pages/manual/widgets/connectivity/bluetooth_widget.dart';
+import 'package:quickefi/pages/manual/widgets/connectivity/brcm_wifi.dart';
+import 'package:quickefi/pages/shared/widgets/kext_group_choice_list.dart';
+import 'package:quickefi/pages/shared/widgets/scrollable_choice_list_panel.dart';
+import 'package:quickefi/pages/manual/widgets/connectivity/usb_wifi.dart';
+import 'package:quickefi/pages/manual/widgets/connectivity/wifi_type.dart';
+import 'package:quickefi/pages/shared/widgets/app_ui.dart';
+import 'package:quickefi/pages/shared/widgets/kext_select_dropdown.dart';
+import 'package:quickefi/utils/config/catalogs/bluetooth_nvram/bluetooth_nvram_option.dart';
+import 'package:quickefi/utils/config/models/kernel/kext_group.dart';
+import 'package:quickefi/utils/config/models/kernel/kernel_kext.dart';
+import 'package:quickefi/utils/config/models/nvram/nvram_add.dart';
+import 'package:quickefi/utils/config/presets/sections/config_kext_groups.dart';
+import 'package:quickefi/utils/config/presets/sections/config_kernel.dart';
+import 'package:quickefi/utils/config/config_model.dart';
+import 'package:quickefi/widgets/state_keep_container.dart';
 
 class WifiCard extends StatefulWidget {
   final ValueChanged<List<KernelKext>> onChanged;

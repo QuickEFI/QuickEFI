@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart' as material;
 import 'package:flutter/widgets.dart';
-import 'package:rapidefi/utils/app_design.dart';
+import 'package:quickefi/utils/app_design.dart';
 
 import 'config_deck.dart';
 

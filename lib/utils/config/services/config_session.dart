@@ -1,5 +1,5 @@
 import 'dart:convert';
-import 'package:rapidefi/utils/config/config_model.dart';
+import 'package:quickefi/utils/config/config_model.dart';
 
 enum ConfigModelMode { manual, auto, process, history }
 

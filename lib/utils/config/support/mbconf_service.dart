@@ -1,8 +1,8 @@
 import 'dart:convert';
 import 'dart:typed_data';
 import 'package:flutter/services.dart';
-import 'package:rapidefi/utils/config/models/device_properties/device_property_item.dart';
-import 'package:rapidefi/utils/config/models/motherboard/mbconf_model.dart';
+import 'package:quickefi/utils/config/models/device_properties/device_property_item.dart';
+import 'package:quickefi/utils/config/models/motherboard/mbconf_model.dart';
 
 /// mbconfs.json 加载、解析与查询服务（单例懒加载）
 class MbConfService {

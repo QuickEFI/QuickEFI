@@ -1,5 +1,5 @@
 import 'package:fluent_ui/fluent_ui.dart';
-import 'package:rapidefi/pages/shared/widgets/title_card.dart';
+import 'package:quickefi/pages/shared/widgets/title_card.dart';
 
 class OSVersionWidget extends StatefulWidget {
   final List<String> verions;

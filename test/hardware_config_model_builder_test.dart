@@ -1,15 +1,15 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:rapidefi/utils/config/config_model.dart';
-import 'package:rapidefi/utils/config/models/enums/brand_enum.dart';
-import 'package:rapidefi/utils/config/models/enums/config_enums.dart';
-import 'package:rapidefi/utils/config/presets/sections/config_acpi.dart';
-import 'package:rapidefi/utils/config/presets/sections/config_device_properties.dart';
-import 'package:rapidefi/utils/config/presets/sections/config_kernel.dart';
-import 'package:rapidefi/utils/config/presets/sections/config_nvram.dart';
-import 'package:rapidefi/utils/config/services/apple_alc_resolver.dart';
-import 'package:rapidefi/utils/hardware/config/hardware_config_model_builder.dart';
-import 'package:rapidefi/utils/hardware/config/hardware_config_options.dart';
-import 'package:rapidefi/utils/hardware/model/allinfo.dart';
+import 'package:quickefi/utils/config/config_model.dart';
+import 'package:quickefi/utils/config/models/enums/brand_enum.dart';
+import 'package:quickefi/utils/config/models/enums/config_enums.dart';
+import 'package:quickefi/utils/config/presets/sections/config_acpi.dart';
+import 'package:quickefi/utils/config/presets/sections/config_device_properties.dart';
+import 'package:quickefi/utils/config/presets/sections/config_kernel.dart';
+import 'package:quickefi/utils/config/presets/sections/config_nvram.dart';
+import 'package:quickefi/utils/config/services/apple_alc_resolver.dart';
+import 'package:quickefi/utils/hardware/config/hardware_config_model_builder.dart';
+import 'package:quickefi/utils/hardware/config/hardware_config_options.dart';
+import 'package:quickefi/utils/hardware/model/allinfo.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

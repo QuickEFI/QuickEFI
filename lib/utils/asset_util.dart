@@ -1,7 +1,7 @@
 import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:path/path.dart' as path;
-import 'package:rapidefi/utils/update/runtime_asset_store.dart';
+import 'package:quickefi/utils/update/runtime_asset_store.dart';
 
 import 'log/log.dart';
 

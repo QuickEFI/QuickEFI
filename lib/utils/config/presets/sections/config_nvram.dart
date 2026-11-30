@@ -1,6 +1,6 @@
 // ignore_for_file: constant_identifier_names
 
-import 'package:rapidefi/utils/config/models/nvram/boot_arg_model.dart';
+import 'package:quickefi/utils/config/models/nvram/boot_arg_model.dart';
 
 import '../../models/nvram/nvram_add_item.dart';
 import '../../models/nvram/nvram_delete_item.dart';

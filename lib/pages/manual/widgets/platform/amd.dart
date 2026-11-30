@@ -1,9 +1,9 @@
 import 'package:fluent_ui/fluent_ui.dart';
-import 'package:rapidefi/pages/shared/widgets/title_card.dart';
-import 'package:rapidefi/utils/config/models/enums/motherboard_enum.dart';
-import 'package:rapidefi/widgets/radio_option_group.dart';
+import 'package:quickefi/pages/shared/widgets/title_card.dart';
+import 'package:quickefi/utils/config/models/enums/motherboard_enum.dart';
+import 'package:quickefi/widgets/radio_option_group.dart';
 
-import 'package:rapidefi/pages/shared/widgets/choice_chip_tile.dart';
+import 'package:quickefi/pages/shared/widgets/choice_chip_tile.dart';
 
 class AMDWidget extends StatefulWidget {
   final List<String> labels;

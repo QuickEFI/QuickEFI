@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:rapidefi/pages/manual/manual_config_controller.dart';
-import 'package:rapidefi/pages/manual/widgets/connectivity/nic_widget.dart';
-import 'package:rapidefi/pages/manual/widgets/connectivity/sound_widget.dart';
-import 'package:rapidefi/pages/manual/widgets/connectivity/usb_widget.dart';
-import 'package:rapidefi/pages/manual/widgets/connectivity/wifi_card.dart';
-import 'package:rapidefi/utils/config/config_model.dart';
-import 'package:rapidefi/utils/config/models/kernel/kernel_kext.dart';
-import 'package:rapidefi/utils/config/presets/sections/config_kernel.dart';
+import 'package:quickefi/pages/manual/manual_config_controller.dart';
+import 'package:quickefi/pages/manual/widgets/connectivity/nic_widget.dart';
+import 'package:quickefi/pages/manual/widgets/connectivity/sound_widget.dart';
+import 'package:quickefi/pages/manual/widgets/connectivity/usb_widget.dart';
+import 'package:quickefi/pages/manual/widgets/connectivity/wifi_card.dart';
+import 'package:quickefi/utils/config/config_model.dart';
+import 'package:quickefi/utils/config/models/kernel/kernel_kext.dart';
+import 'package:quickefi/utils/config/presets/sections/config_kernel.dart';
 
 /// 声卡：驱动、ALC 布局 ID 与 IRQ 修复。
 class SoundSectionView extends StatelessWidget {

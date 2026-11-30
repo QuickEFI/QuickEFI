@@ -1,9 +1,9 @@
 import 'package:flutter/widgets.dart';
-import 'package:rapidefi/pages/manual/manual_config_controller.dart';
-import 'package:rapidefi/pages/manual/widgets/output/output_widget.dart';
+import 'package:quickefi/pages/manual/manual_config_controller.dart';
+import 'package:quickefi/pages/manual/widgets/output/output_widget.dart';
 import 'package:provider/provider.dart';
-import 'package:rapidefi/utils/device_util.dart';
-import 'package:rapidefi/utils/file_util.dart';
+import 'package:quickefi/utils/device_util.dart';
+import 'package:quickefi/utils/file_util.dart';
 
 class OutputSectionView extends StatelessWidget {
   const OutputSectionView({super.key});

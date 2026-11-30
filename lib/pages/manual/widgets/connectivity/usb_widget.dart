@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
-import 'package:rapidefi/pages/manual/widgets/usb/usb_mapping_dialog.dart';
-import 'package:rapidefi/pages/shared/widgets/app_ui.dart';
-import 'package:rapidefi/pages/shared/widgets/kext_select_dropdown.dart';
-import 'package:rapidefi/utils/app_design.dart';
-import 'package:rapidefi/utils/config/models/kernel/kernel_kext.dart';
-import 'package:rapidefi/utils/config/models/uefi/uefi_quirks.dart';
-import 'package:rapidefi/utils/config/presets/sections/config_kernel.dart';
-import 'package:rapidefi/utils/device_util.dart';
-import 'package:rapidefi/widgets/choose_file.dart';
+import 'package:quickefi/pages/manual/widgets/usb/usb_mapping_dialog.dart';
+import 'package:quickefi/pages/shared/widgets/app_ui.dart';
+import 'package:quickefi/pages/shared/widgets/kext_select_dropdown.dart';
+import 'package:quickefi/utils/app_design.dart';
+import 'package:quickefi/utils/config/models/kernel/kernel_kext.dart';
+import 'package:quickefi/utils/config/models/uefi/uefi_quirks.dart';
+import 'package:quickefi/utils/config/presets/sections/config_kernel.dart';
+import 'package:quickefi/utils/device_util.dart';
+import 'package:quickefi/widgets/choose_file.dart';
 
 class USBWidget extends StatefulWidget {
   final ValueChanged onChanged;

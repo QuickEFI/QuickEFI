@@ -1,7 +1,7 @@
 ﻿#Requires -Version 5.1
 <#
 .SYNOPSIS
-    构建并启动 RapidEFI 的 Windows 桌面调试版本。
+    构建并启动 QuickEFI 的 Windows 桌面调试版本。
 
 .DESCRIPTION
     适用于未开启 Windows「开发人员模式」、且 Visual Studio 未安装
@@ -51,7 +51,7 @@ $ErrorActionPreference = 'Stop'
 
 $repoRoot = Split-Path -Parent $PSScriptRoot
 $buildDir = Join-Path $repoRoot 'build\windows\x64'
-$exeName = 'rapidefi.exe'
+$exeName = 'quickefi.exe'
 $exePath = Join-Path $buildDir "runner\$exeName"
 
 function Write-Step {
@@ -173,7 +173,7 @@ function Resolve-WindowsSdk {
     return $null
 }
 
-Write-Host "RapidEFI Windows $Configuration" -ForegroundColor White
+Write-Host "QuickEFI Windows $Configuration" -ForegroundColor White
 
 Write-Step '定位构建工具链'
 
@@ -292,7 +292,7 @@ if (-not (Test-Path $generatedConfig)) {
 
 Write-Step "停止正在运行的 $exeName"
 
-$running = @(Get-Process -Name 'rapidefi' -ErrorAction SilentlyContinue)
+$running = @(Get-Process -Name 'quickefi' -ErrorAction SilentlyContinue)
 if ($running.Count -gt 0) {
     foreach ($process in $running) {
         try { $process.Kill() } catch { }
@@ -358,7 +358,7 @@ Write-Step "启动 $exeName"
 Start-Process -FilePath $exePath -WorkingDirectory (Split-Path -Parent $exePath) | Out-Null
 Start-Sleep -Milliseconds 800
 
-$started = Get-Process -Name 'rapidefi' -ErrorAction SilentlyContinue
+$started = Get-Process -Name 'quickefi' -ErrorAction SilentlyContinue
 if (-not $started) {
     Write-Fail '进程未保持运行，请检查应用日志'
     exit 1

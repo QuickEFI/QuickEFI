@@ -1,11 +1,11 @@
 {
-    "name": "rapidefi",
-    "short_name": "rapidefi",
+    "name": "QuickEFI",
+    "short_name": "QuickEFI",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#0B1220",
+    "theme_color": "#2D7DFF",
+    "description": "QuickEFI — OpenCore EFI 配置、引导生成与维护工具",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

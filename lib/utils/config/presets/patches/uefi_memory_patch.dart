@@ -1,4 +1,4 @@
-import 'package:rapidefi/utils/config/models/uefi/uefi_memory_item.dart';
+import 'package:quickefi/utils/config/models/uefi/uefi_memory_item.dart';
 
 class UefiMemoryPatch {
   static final UefiMemoryItem fixHD3000IGPUmemory = UefiMemoryItem(

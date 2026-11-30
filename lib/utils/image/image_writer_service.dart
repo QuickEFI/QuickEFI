@@ -1,10 +1,10 @@
 import 'dart:io';
 
 import 'package:path/path.dart' as p;
-import 'package:rapidefi/utils/device_util.dart';
-import 'package:rapidefi/utils/image/usb_disk_service.dart';
-import 'package:rapidefi/utils/log/log.dart';
-import 'package:rapidefi/utils/storage/partition_service.dart';
+import 'package:quickefi/utils/device_util.dart';
+import 'package:quickefi/utils/image/usb_disk_service.dart';
+import 'package:quickefi/utils/log/log.dart';
+import 'package:quickefi/utils/storage/partition_service.dart';
 
 class ImageWriteException implements Exception {
   const ImageWriteException(this.message);

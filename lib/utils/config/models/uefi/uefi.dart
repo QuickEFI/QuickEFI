@@ -1,11 +1,11 @@
-import 'package:rapidefi/utils/config/models/uefi/uefi_apfs.dart';
-import 'package:rapidefi/utils/config/models/uefi/uefi_appleinput.dart';
-import 'package:rapidefi/utils/config/models/uefi/uefi_audio.dart';
-import 'package:rapidefi/utils/config/models/uefi/uefi_drivers_item.dart';
-import 'package:rapidefi/utils/config/models/uefi/uefi_input.dart';
-import 'package:rapidefi/utils/config/models/uefi/uefi_protocol_overrides.dart';
-import 'package:rapidefi/utils/config/models/uefi/uefi_quirks.dart';
-import 'package:rapidefi/utils/config/models/uefi/uefi_reserved_memory.dart';
+import 'package:quickefi/utils/config/models/uefi/uefi_apfs.dart';
+import 'package:quickefi/utils/config/models/uefi/uefi_appleinput.dart';
+import 'package:quickefi/utils/config/models/uefi/uefi_audio.dart';
+import 'package:quickefi/utils/config/models/uefi/uefi_drivers_item.dart';
+import 'package:quickefi/utils/config/models/uefi/uefi_input.dart';
+import 'package:quickefi/utils/config/models/uefi/uefi_protocol_overrides.dart';
+import 'package:quickefi/utils/config/models/uefi/uefi_quirks.dart';
+import 'package:quickefi/utils/config/models/uefi/uefi_reserved_memory.dart';
 import 'uefi_output.dart';
 
 class Uefi {

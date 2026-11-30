@@ -1,7 +1,7 @@
 import 'package:fluent_ui/fluent_ui.dart' hide Colors;
-import 'package:rapidefi/pages/shared/widgets/device_id_textfield.dart';
-import 'package:rapidefi/pages/shared/widgets/path_textfield.dart';
-import 'package:rapidefi/utils/hardware/analysis/gpu_compatibility_data.dart';
+import 'package:quickefi/pages/shared/widgets/device_id_textfield.dart';
+import 'package:quickefi/pages/shared/widgets/path_textfield.dart';
+import 'package:quickefi/utils/hardware/analysis/gpu_compatibility_data.dart';
 
 class FakeGPU extends StatefulWidget {
   const FakeGPU({

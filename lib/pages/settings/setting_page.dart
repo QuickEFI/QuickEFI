@@ -1,19 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:oktoast/oktoast.dart';
 import 'package:provider/provider.dart';
-import 'package:rapidefi/extension/bool_extension.dart';
-import 'package:rapidefi/extension/color_extension.dart';
-import 'package:rapidefi/pages/settings/out_efi_options.dart';
-import 'package:rapidefi/pages/shared/widgets/app_ui.dart';
-import 'package:rapidefi/pages/shared/widgets/choice_list.dart';
-import 'package:rapidefi/pages/shared/widgets/settings_choice_card.dart';
-import 'package:rapidefi/pages/shared/widgets/title_card.dart';
-import 'package:rapidefi/utils/app_design.dart';
-import 'package:rapidefi/utils/constant.dart';
-import 'package:rapidefi/utils/remote/remote_index_service.dart';
-import 'package:rapidefi/utils/theme.dart';
-import 'package:rapidefi/pages/settings/theme_widget.dart';
-import 'package:rapidefi/widgets/inkwell_widget.dart';
+import 'package:quickefi/extension/bool_extension.dart';
+import 'package:quickefi/extension/color_extension.dart';
+import 'package:quickefi/pages/settings/out_efi_options.dart';
+import 'package:quickefi/pages/shared/widgets/app_ui.dart';
+import 'package:quickefi/pages/shared/widgets/choice_list.dart';
+import 'package:quickefi/pages/shared/widgets/settings_choice_card.dart';
+import 'package:quickefi/pages/shared/widgets/title_card.dart';
+import 'package:quickefi/utils/app_design.dart';
+import 'package:quickefi/utils/constant.dart';
+import 'package:quickefi/utils/remote/remote_index_service.dart';
+import 'package:quickefi/utils/theme.dart';
+import 'package:quickefi/pages/settings/theme_widget.dart';
+import 'package:quickefi/widgets/inkwell_widget.dart';
 import 'package:sp_util/sp_util.dart';
 
 

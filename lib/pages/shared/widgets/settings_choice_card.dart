@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:rapidefi/pages/shared/widgets/choice_list.dart';
-import 'package:rapidefi/pages/shared/widgets/title_card.dart';
+import 'package:quickefi/pages/shared/widgets/choice_list.dart';
+import 'package:quickefi/pages/shared/widgets/title_card.dart';
 
 class SettingsChoiceCard<T> extends StatelessWidget {
   const SettingsChoiceCard({

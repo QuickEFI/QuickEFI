@@ -3,12 +3,12 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
-import 'package:rapidefi/utils/config/build/efi_build_options.dart';
-import 'package:rapidefi/utils/config/models/acpi/acpi_add_item.dart';
-import 'package:rapidefi/utils/config/services/config_service.dart';
-import 'package:rapidefi/utils/constant.dart';
-import 'package:rapidefi/utils/hardware/ssdt/ssdt_platform_catalog.dart';
-import 'package:rapidefi/utils/theme/oc_theme_service.dart';
+import 'package:quickefi/utils/config/build/efi_build_options.dart';
+import 'package:quickefi/utils/config/models/acpi/acpi_add_item.dart';
+import 'package:quickefi/utils/config/services/config_service.dart';
+import 'package:quickefi/utils/constant.dart';
+import 'package:quickefi/utils/hardware/ssdt/ssdt_platform_catalog.dart';
+import 'package:quickefi/utils/theme/oc_theme_service.dart';
 import 'package:sp_util/sp_util.dart';
 
 /// “生成引导”各步骤的共享计划与耦合层。
@@ -48,6 +48,9 @@ class GuideSession extends ChangeNotifier {
     _reselectCatalog();
     notifyListeners();
   }
+
+  /// 高级配置直接写入模型后调用：只刷新界面，不重算 SSDT 计划。
+  void notifyModelEdited() => notifyListeners();
 
   // --- SSDT ----------------------------------------------------------------
 

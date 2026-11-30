@@ -1,12 +1,12 @@
 import 'dart:io';
 
 import 'package:path/path.dart' as p;
-import 'package:rapidefi/utils/update/kext_package_tools.dart';
-import 'package:rapidefi/utils/update/kext_update_catalog.dart';
-import 'package:rapidefi/utils/update/runtime_asset_store.dart';
-import 'package:rapidefi/utils/update/update_http.dart';
-import 'package:rapidefi/utils/update/update_mirror.dart';
-import 'package:rapidefi/utils/update/update_release.dart';
+import 'package:quickefi/utils/update/kext_package_tools.dart';
+import 'package:quickefi/utils/update/kext_update_catalog.dart';
+import 'package:quickefi/utils/update/runtime_asset_store.dart';
+import 'package:quickefi/utils/update/update_http.dart';
+import 'package:quickefi/utils/update/update_mirror.dart';
+import 'package:quickefi/utils/update/update_release.dart';
 
 class UpdateTaskProgress {
   const UpdateTaskProgress({
@@ -90,7 +90,7 @@ class OcKextUpdateService {
     }
     _requireStore();
 
-    final temp = await Directory.systemTemp.createTemp('rapidefi_oc_');
+    final temp = await Directory.systemTemp.createTemp('quickefi_oc_');
     try {
       final archiveFile = File(p.join(temp.path, asset.name));
       onProgress?.call(
@@ -188,7 +188,7 @@ class OcKextUpdateService {
       throw UpdateHttpException('${entry.id} 的 ${release.version} 没有可下载的 Kext 包');
     }
 
-    final temp = await Directory.systemTemp.createTemp('rapidefi_kext_');
+    final temp = await Directory.systemTemp.createTemp('quickefi_kext_');
     try {
       final extracted = <Directory>[];
       for (var i = 0; i < assets.length; i++) {

@@ -1,8 +1,8 @@
-import 'package:rapidefi/pages/shared/widgets/title_card.dart';
-import 'package:rapidefi/widgets/button_segment_widget.dart';
+import 'package:quickefi/pages/shared/widgets/title_card.dart';
+import 'package:quickefi/widgets/button_segment_widget.dart';
 import 'package:flutter/material.dart';
-import 'package:rapidefi/pages/shared/widgets/tip_switch.dart';
-import 'package:rapidefi/utils/config/models/enums/cpu_type_enum.dart';
+import 'package:quickefi/pages/shared/widgets/tip_switch.dart';
+import 'package:quickefi/utils/config/models/enums/cpu_type_enum.dart';
 
 class CPUWidget extends StatefulWidget {
   final ValueChanged onChanged;

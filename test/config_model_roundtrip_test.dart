@@ -1,10 +1,10 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:rapidefi/utils/config/config_model.dart';
-import 'package:rapidefi/utils/config/models/acpi/acpi_add_item.dart';
-import 'package:rapidefi/utils/config/models/kernel/kernel_kext.dart';
-import 'package:rapidefi/utils/config/models/uefi/uefi_drivers_item.dart';
+import 'package:quickefi/utils/config/config_model.dart';
+import 'package:quickefi/utils/config/models/acpi/acpi_add_item.dart';
+import 'package:quickefi/utils/config/models/kernel/kernel_kext.dart';
+import 'package:quickefi/utils/config/models/uefi/uefi_drivers_item.dart';
 
 void main() {
   test('ConfigModel JSON 往返保持字段并趋于稳定', () {

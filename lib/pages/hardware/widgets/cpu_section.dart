@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:rapidefi/utils/hardware/analysis/hardware_compatibility.dart';
+import 'package:quickefi/utils/hardware/analysis/hardware_compatibility.dart';
 
-import 'package:rapidefi/utils/hardware/analysis/hardware_utils.dart';
-import 'package:rapidefi/pages/hardware/widgets/hardware_shared.dart';
+import 'package:quickefi/utils/hardware/analysis/hardware_utils.dart';
+import 'package:quickefi/pages/hardware/widgets/hardware_shared.dart';
 
 class CpuSection extends StatelessWidget {
   final Map<String, dynamic> rawInfo;

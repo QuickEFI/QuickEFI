@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:rapidefi/pages/shared/widgets/choice_list.dart';
-import 'package:rapidefi/utils/config/models/booter/booter.dart';
-import 'package:rapidefi/utils/config/models/booter/booter_quirk_type.dart';
-import 'package:rapidefi/utils/config/models/booter/booter_quirks.dart';
-import 'package:rapidefi/widgets/radio_option_group.dart';
-import 'package:rapidefi/pages/shared/widgets/scrollable_choice_list_panel.dart';
+import 'package:quickefi/pages/shared/widgets/choice_list.dart';
+import 'package:quickefi/utils/config/models/booter/booter.dart';
+import 'package:quickefi/utils/config/models/booter/booter_quirk_type.dart';
+import 'package:quickefi/utils/config/models/booter/booter_quirks.dart';
+import 'package:quickefi/widgets/radio_option_group.dart';
+import 'package:quickefi/pages/shared/widgets/scrollable_choice_list_panel.dart';
 
 class BooterWidget extends StatefulWidget {
   const BooterWidget({

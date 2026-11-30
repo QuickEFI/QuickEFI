@@ -2,12 +2,12 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:oktoast/oktoast.dart';
-import 'package:rapidefi/pages/shared/widgets/app_ui.dart';
-import 'package:rapidefi/utils/app_design.dart';
-import 'package:rapidefi/utils/config/presets/sections/config_nvram.dart';
-import 'package:rapidefi/utils/update/github_releases.dart';
-import 'package:rapidefi/utils/update/nvidia_driver_service.dart';
-import 'package:rapidefi/utils/update/oclp_download_service.dart';
+import 'package:quickefi/pages/shared/widgets/app_ui.dart';
+import 'package:quickefi/utils/app_design.dart';
+import 'package:quickefi/utils/config/presets/sections/config_nvram.dart';
+import 'package:quickefi/utils/update/github_releases.dart';
+import 'package:quickefi/utils/update/nvidia_driver_service.dart';
+import 'package:quickefi/utils/update/oclp_download_service.dart';
 
 class NvidiaGPU extends StatelessWidget {
   const NvidiaGPU({

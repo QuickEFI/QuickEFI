@@ -1,11 +1,11 @@
-import 'package:rapidefi/utils/hardware/analysis/gpu_compatibility_data.dart';
-import 'package:rapidefi/utils/hardware/analysis/hardware_analysis_models.dart';
-import 'package:rapidefi/utils/hardware/analysis/hardware_utils.dart';
-import 'package:rapidefi/utils/config/support/macos_version.dart';
-import 'package:rapidefi/utils/config/services/apple_alc_resolver.dart';
-import 'package:rapidefi/utils/hardware/data/alc_data.dart';
-import 'package:rapidefi/utils/hardware/data/hardware_device_data.dart';
-import 'package:rapidefi/utils/hardware/data/manufacturer_data.dart';
+import 'package:quickefi/utils/hardware/analysis/gpu_compatibility_data.dart';
+import 'package:quickefi/utils/hardware/analysis/hardware_analysis_models.dart';
+import 'package:quickefi/utils/hardware/analysis/hardware_utils.dart';
+import 'package:quickefi/utils/config/support/macos_version.dart';
+import 'package:quickefi/utils/config/services/apple_alc_resolver.dart';
+import 'package:quickefi/utils/hardware/data/alc_data.dart';
+import 'package:quickefi/utils/hardware/data/hardware_device_data.dart';
+import 'package:quickefi/utils/hardware/data/manufacturer_data.dart';
 
 CompatibilityNote? cpuCompatibility(Map<String, dynamic> data) {
   final cpus = safeList(data['CPU']);

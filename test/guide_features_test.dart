@@ -1,10 +1,10 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:rapidefi/utils/config/support/edid_utils.dart';
-import 'package:rapidefi/utils/image/image_market.dart';
-import 'package:rapidefi/utils/storage/partition_service.dart';
-import 'package:rapidefi/utils/theme/oc_theme_service.dart';
+import 'package:quickefi/utils/config/support/edid_utils.dart';
+import 'package:quickefi/utils/image/image_market.dart';
+import 'package:quickefi/utils/storage/partition_service.dart';
+import 'package:quickefi/utils/theme/oc_theme_service.dart';
 
 List<int> _sampleEdid() {
   final bytes = List<int>.filled(128, 0);

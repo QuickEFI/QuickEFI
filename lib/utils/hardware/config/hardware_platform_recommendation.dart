@@ -1,9 +1,9 @@
-import 'package:rapidefi/utils/config/models/platform_info/pi_generic.dart';
-import 'package:rapidefi/utils/config/presets/platform_profiles/platform_configs.dart';
-import 'package:rapidefi/utils/config/services/config_service.dart';
-import 'package:rapidefi/utils/config/support/macos_version.dart';
-import 'package:rapidefi/utils/config/support/smbios_compatibility.dart';
-import 'package:rapidefi/utils/hardware/config/hardware_platform_resolver.dart';
+import 'package:quickefi/utils/config/models/platform_info/pi_generic.dart';
+import 'package:quickefi/utils/config/presets/platform_profiles/platform_configs.dart';
+import 'package:quickefi/utils/config/services/config_service.dart';
+import 'package:quickefi/utils/config/support/macos_version.dart';
+import 'package:quickefi/utils/config/support/smbios_compatibility.dart';
+import 'package:quickefi/utils/hardware/config/hardware_platform_resolver.dart';
 
 class HardwarePlatformRecommendation {
   const HardwarePlatformRecommendation({

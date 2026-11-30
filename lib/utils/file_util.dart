@@ -7,10 +7,10 @@ import 'package:flutter/services.dart';
 import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
-import 'package:rapidefi/utils/asset_util.dart';
-import 'package:rapidefi/utils/config/config_model.dart';
-import 'package:rapidefi/utils/device_util.dart';
-import 'package:rapidefi/utils/update/runtime_asset_store.dart';
+import 'package:quickefi/utils/asset_util.dart';
+import 'package:quickefi/utils/config/config_model.dart';
+import 'package:quickefi/utils/device_util.dart';
+import 'package:quickefi/utils/update/runtime_asset_store.dart';
 
 import 'log/log.dart';
 
@@ -20,7 +20,7 @@ class FileUtils {
   const FileUtils._();
 
   static const String androidOutPutPath = '/storage/emulated/0';
-  static const String androidOutPutFolderName = 'RapidEFI';
+  static const String androidOutPutFolderName = 'QuickEFI';
   static const String historyConfig = 'history_config';
   static Future<String>? _ocVersionTask;
 
@@ -672,7 +672,7 @@ class _ConfigFileOps {
     final missingKeys = requiredKeys.where((key) => !jsonMap.containsKey(key));
     if (missingKeys.isNotEmpty) {
       throw FormatException(
-        '不是 RapidEFI configModel 文件，缺少字段: ${missingKeys.join(', ')}',
+        '不是 QuickEFI configModel 文件，缺少字段: ${missingKeys.join(', ')}',
       );
     }
   }

@@ -1,6 +1,6 @@
-import 'package:rapidefi/pages/shared/widgets/markdown_page.dart';
-import 'package:rapidefi/pages/shared/widgets/categorized_tab_view.dart';
-import 'package:rapidefi/widgets/state_keep_container.dart';
+import 'package:quickefi/pages/shared/widgets/markdown_page.dart';
+import 'package:quickefi/pages/shared/widgets/categorized_tab_view.dart';
+import 'package:quickefi/widgets/state_keep_container.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 

@@ -1,10 +1,10 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
-import 'package:rapidefi/extension/string_extension.dart';
+import 'package:quickefi/extension/string_extension.dart';
 import 'package:xml/xml.dart';
-import 'package:rapidefi/utils/config/presets/patches/patch_op.dart';
-import 'package:rapidefi/utils/config/presets/patches/plist_typed_value.dart';
+import 'package:quickefi/utils/config/presets/patches/patch_op.dart';
+import 'package:quickefi/utils/config/presets/patches/plist_typed_value.dart';
 
 class XmlPlistEditor {
   final XmlDocument document;

@@ -1,26 +1,26 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:rapidefi/pages/manual/manual_config_controller.dart';
-import 'package:rapidefi/pages/manual/widgets/options/acpi_ssdt_widget.dart';
-import 'package:rapidefi/pages/manual/widgets/options/boot_args.dart';
-import 'package:rapidefi/pages/manual/widgets/options/booter_widget.dart';
-import 'package:rapidefi/pages/manual/widgets/options/brand.dart';
-import 'package:rapidefi/pages/manual/widgets/options/csr_setting.dart';
-import 'package:rapidefi/pages/manual/widgets/options/kernel_widget.dart';
-import 'package:rapidefi/pages/manual/widgets/options/optional_kext.dart';
-import 'package:rapidefi/pages/manual/widgets/options/rename_cpu_name.dart';
-import 'package:rapidefi/pages/manual/widgets/options/special_motherboard.dart';
-import 'package:rapidefi/pages/manual/widgets/options/uefi_widget.dart';
-import 'package:rapidefi/pages/manual/widgets/options/uiscale.dart';
-import 'package:rapidefi/utils/app_design.dart';
-import 'package:rapidefi/utils/config/config_model.dart';
-import 'package:rapidefi/utils/config/models/acpi/acpi_add_item.dart';
-import 'package:rapidefi/utils/config/models/acpi/acpi_patch_item.dart';
-import 'package:rapidefi/utils/config/models/kernel/kernel_emulate.dart';
-import 'package:rapidefi/utils/config/models/kernel/kernel_quirks.dart';
-import 'package:rapidefi/utils/config/models/uefi/uefi_output.dart';
-import 'package:rapidefi/utils/config/models/uefi/uefi_quirks.dart';
-import 'package:rapidefi/utils/config/presets/sections/config_booter.dart';
+import 'package:quickefi/pages/manual/manual_config_controller.dart';
+import 'package:quickefi/pages/manual/widgets/options/acpi_ssdt_widget.dart';
+import 'package:quickefi/pages/manual/widgets/options/boot_args.dart';
+import 'package:quickefi/pages/manual/widgets/options/booter_widget.dart';
+import 'package:quickefi/pages/manual/widgets/options/brand.dart';
+import 'package:quickefi/pages/manual/widgets/options/csr_setting.dart';
+import 'package:quickefi/pages/manual/widgets/options/kernel_widget.dart';
+import 'package:quickefi/pages/manual/widgets/options/optional_kext.dart';
+import 'package:quickefi/pages/manual/widgets/options/rename_cpu_name.dart';
+import 'package:quickefi/pages/manual/widgets/options/special_motherboard.dart';
+import 'package:quickefi/pages/manual/widgets/options/uefi_widget.dart';
+import 'package:quickefi/pages/manual/widgets/options/uiscale.dart';
+import 'package:quickefi/utils/app_design.dart';
+import 'package:quickefi/utils/config/config_model.dart';
+import 'package:quickefi/utils/config/models/acpi/acpi_add_item.dart';
+import 'package:quickefi/utils/config/models/acpi/acpi_patch_item.dart';
+import 'package:quickefi/utils/config/models/kernel/kernel_emulate.dart';
+import 'package:quickefi/utils/config/models/kernel/kernel_quirks.dart';
+import 'package:quickefi/utils/config/models/uefi/uefi_output.dart';
+import 'package:quickefi/utils/config/models/uefi/uefi_quirks.dart';
+import 'package:quickefi/utils/config/presets/sections/config_booter.dart';
 
 /// 引导：启动参数 + Booter Quirks。
 class BootSectionView extends StatelessWidget {

@@ -1,6 +1,6 @@
-import 'package:rapidefi/extension/string_extension.dart';
-import 'package:rapidefi/utils/config/models/acpi/acpi_delete_item.dart';
-import 'package:rapidefi/utils/config/models/acpi/acpi_patch_item.dart';
+import 'package:quickefi/extension/string_extension.dart';
+import 'package:quickefi/utils/config/models/acpi/acpi_delete_item.dart';
+import 'package:quickefi/utils/config/models/acpi/acpi_patch_item.dart';
 
 class AcpiPatch {
   static List<AcpiPatchItem> patchChoicesList = [

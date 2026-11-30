@@ -1,9 +1,9 @@
 import 'package:fluent_ui/fluent_ui.dart' hide Checkbox, FilledButton;
 import 'package:flutter/material.dart' hide Colors, Tooltip;
 import 'package:oktoast/oktoast.dart';
-import 'package:rapidefi/pages/shared/widgets/expander_card.dart';
-import 'package:rapidefi/utils/config/models/motherboard/mbconf_model.dart';
-import 'package:rapidefi/utils/config/support/mbconf_service.dart';
+import 'package:quickefi/pages/shared/widgets/expander_card.dart';
+import 'package:quickefi/utils/config/models/motherboard/mbconf_model.dart';
+import 'package:quickefi/utils/config/support/mbconf_service.dart';
 
 /// 主板型号选择 + 可勾选条目应用 Widget
 /// 外观与 SMBIOS、核显等区块保持一致（ExpanderCard + ComboBox）

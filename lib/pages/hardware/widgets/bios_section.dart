@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:rapidefi/pages/hardware/models/hardware_models.dart';
-import 'package:rapidefi/utils/app_design.dart';
-import 'package:rapidefi/utils/hardware/analysis/hardware_utils.dart';
+import 'package:quickefi/pages/hardware/models/hardware_models.dart';
+import 'package:quickefi/utils/app_design.dart';
+import 'package:quickefi/utils/hardware/analysis/hardware_utils.dart';
 
 class BiosSection extends StatelessWidget {
   final Map<String, dynamic> rawInfo;

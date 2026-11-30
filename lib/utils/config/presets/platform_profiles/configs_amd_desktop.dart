@@ -1,17 +1,17 @@
-import 'package:rapidefi/utils/config/config_model.dart';
-import 'package:rapidefi/utils/config/models/acpi/acpi.dart';
-import 'package:rapidefi/utils/config/models/acpi/acpi_add_item.dart';
-import 'package:rapidefi/utils/config/models/booter/booter.dart';
-import 'package:rapidefi/utils/config/models/enums/config_enums.dart';
-import 'package:rapidefi/utils/config/models/kernel/kernel.dart';
-import 'package:rapidefi/utils/config/models/uefi/uefi.dart';
-import 'package:rapidefi/utils/config/presets/platform_profiles/amd_config_base.dart';
-import 'package:rapidefi/utils/config/presets/platform_profiles/platform_config_repository.dart';
-import 'package:rapidefi/utils/config/presets/sections/config_booter.dart';
-import 'package:rapidefi/utils/config/presets/sections/config_kernel.dart';
-import 'package:rapidefi/utils/config/presets/sections/config_nvram.dart';
-import 'package:rapidefi/utils/config/presets/sections/config_platform_info.dart';
-import 'package:rapidefi/utils/config/presets/sections/config_uefi.dart';
+import 'package:quickefi/utils/config/config_model.dart';
+import 'package:quickefi/utils/config/models/acpi/acpi.dart';
+import 'package:quickefi/utils/config/models/acpi/acpi_add_item.dart';
+import 'package:quickefi/utils/config/models/booter/booter.dart';
+import 'package:quickefi/utils/config/models/enums/config_enums.dart';
+import 'package:quickefi/utils/config/models/kernel/kernel.dart';
+import 'package:quickefi/utils/config/models/uefi/uefi.dart';
+import 'package:quickefi/utils/config/presets/platform_profiles/amd_config_base.dart';
+import 'package:quickefi/utils/config/presets/platform_profiles/platform_config_repository.dart';
+import 'package:quickefi/utils/config/presets/sections/config_booter.dart';
+import 'package:quickefi/utils/config/presets/sections/config_kernel.dart';
+import 'package:quickefi/utils/config/presets/sections/config_nvram.dart';
+import 'package:quickefi/utils/config/presets/sections/config_platform_info.dart';
+import 'package:quickefi/utils/config/presets/sections/config_uefi.dart';
 
 class ConfigsAmdDesktop with AmdConfigBase {
   const ConfigsAmdDesktop._();

@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:rapidefi/utils/config/models/nvram/boot_arg_model.dart';
-import 'package:rapidefi/utils/config/presets/sections/config_kernel.dart';
-import 'package:rapidefi/utils/config/presets/sections/config_nvram.dart';
-import 'package:rapidefi/utils/config/services/config_option_provider.dart';
-import 'package:rapidefi/pages/shared/widgets/boot_arg_choice_list.dart';
-import 'package:rapidefi/pages/shared/widgets/kext_choice_list.dart';
-import 'package:rapidefi/pages/shared/widgets/scrollable_choice_list_panel.dart';
+import 'package:quickefi/utils/config/models/nvram/boot_arg_model.dart';
+import 'package:quickefi/utils/config/presets/sections/config_kernel.dart';
+import 'package:quickefi/utils/config/presets/sections/config_nvram.dart';
+import 'package:quickefi/utils/config/services/config_option_provider.dart';
+import 'package:quickefi/pages/shared/widgets/boot_arg_choice_list.dart';
+import 'package:quickefi/pages/shared/widgets/kext_choice_list.dart';
+import 'package:quickefi/pages/shared/widgets/scrollable_choice_list_panel.dart';
 
 class AMDGPU extends StatefulWidget {
   const AMDGPU({

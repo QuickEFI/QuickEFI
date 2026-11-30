@@ -1,8 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:rapidefi/utils/image/image_market.dart';
-import 'package:rapidefi/utils/theme/oc_theme_service.dart';
+import 'package:quickefi/utils/image/image_market.dart';
+import 'package:quickefi/utils/theme/oc_theme_service.dart';
 
 class RemoteIndexException implements Exception {
   const RemoteIndexException(this.message, {this.details = const []});
@@ -24,7 +24,7 @@ class RemoteIndexException implements Exception {
 class RemoteIndexService {
   const RemoteIndexService._();
 
-  static const String _userAgent = 'RapidEFI-Pro';
+  static const String _userAgent = 'QuickEFI';
   static const Duration _timeout = Duration(seconds: 20);
 
   static Future<String> fetchText(

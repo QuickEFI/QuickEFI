@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:rapidefi/pages/shared/widgets/markdown_viewer.dart';
+import 'package:quickefi/pages/shared/widgets/markdown_viewer.dart';
 
 class MarkdownPage extends StatelessWidget {
   final String mdPath;

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as path;
-import 'package:rapidefi/pages/hardware/models/hardware_models.dart';
-import 'package:rapidefi/utils/app_design.dart';
+import 'package:quickefi/pages/hardware/models/hardware_models.dart';
+import 'package:quickefi/utils/app_design.dart';
 
 class HardwareStatusBar extends StatelessWidget {
   final String status;

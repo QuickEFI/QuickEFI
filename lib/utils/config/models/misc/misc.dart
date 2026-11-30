@@ -1,7 +1,7 @@
-import 'package:rapidefi/utils/config/models/misc/misc_boot.dart';
-import 'package:rapidefi/utils/config/models/misc/misc_debug.dart';
-import 'package:rapidefi/utils/config/models/misc/misc_security.dart';
-import 'package:rapidefi/utils/config/models/misc/misc_tools_item.dart';
+import 'package:quickefi/utils/config/models/misc/misc_boot.dart';
+import 'package:quickefi/utils/config/models/misc/misc_debug.dart';
+import 'package:quickefi/utils/config/models/misc/misc_security.dart';
+import 'package:quickefi/utils/config/models/misc/misc_tools_item.dart';
 
 class Misc {
   MiscBoot miscBoot;

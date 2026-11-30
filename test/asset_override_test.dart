@@ -2,14 +2,14 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
-import 'package:rapidefi/utils/asset_util.dart';
-import 'package:rapidefi/utils/update/runtime_asset_store.dart';
+import 'package:quickefi/utils/asset_util.dart';
+import 'package:quickefi/utils/update/runtime_asset_store.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   test('AssetUtils 优先读取运行时覆盖文件', () async {
-    final root = await Directory.systemTemp.createTemp('rapidefi_override_');
+    final root = await Directory.systemTemp.createTemp('quickefi_override_');
     final store = RuntimeAssetStore.instance;
     await store.loadFromRoot(root.path);
 

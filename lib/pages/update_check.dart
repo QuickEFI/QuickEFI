@@ -3,15 +3,15 @@
 //
 import 'package:flutter/material.dart';
 import 'package:oktoast/oktoast.dart';
-import 'package:rapidefi/pages/shared/widgets/app_ui.dart';
-import 'package:rapidefi/pages/shared/widgets/link_button_row.dart';
-import 'package:rapidefi/pages/shared/widgets/markdown_viewer.dart';
-import 'package:rapidefi/utils/app_design.dart';
-import 'package:rapidefi/utils/app_info.dart';
-import 'package:rapidefi/utils/log/log.dart';
-import 'package:rapidefi/utils/update/repo_config.dart';
-import 'package:rapidefi/utils/update/repo_context.dart';
-import 'package:rapidefi/utils/update/repo_sevice.dart';
+import 'package:quickefi/pages/shared/widgets/app_ui.dart';
+import 'package:quickefi/pages/shared/widgets/link_button_row.dart';
+import 'package:quickefi/pages/shared/widgets/markdown_viewer.dart';
+import 'package:quickefi/utils/app_design.dart';
+import 'package:quickefi/utils/app_info.dart';
+import 'package:quickefi/utils/log/log.dart';
+import 'package:quickefi/utils/update/repo_config.dart';
+import 'package:quickefi/utils/update/repo_context.dart';
+import 'package:quickefi/utils/update/repo_sevice.dart';
 
 class UpdateDialog extends StatelessWidget {
   const UpdateDialog._(this._ctx);

@@ -2,8 +2,8 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
-import 'package:rapidefi/utils/usb/usb_mapping_models.dart';
-import 'package:rapidefi/utils/usb/usb_mapping_service.dart';
+import 'package:quickefi/utils/usb/usb_mapping_models.dart';
+import 'package:quickefi/utils/usb/usb_mapping_service.dart';
 
 void main() {
   test('扫描本机 USB 端口', () async {
@@ -23,7 +23,7 @@ void main() {
   }, timeout: const Timeout(Duration(minutes: 2)));
 
   test('生成 USBToolBox 格式的 UTBMap.kext', () {
-    final root = Directory.systemTemp.createTempSync('rapidefi_usb_');
+    final root = Directory.systemTemp.createTempSync('quickefi_usb_');
     final controller = UsbControllerMapping(
       name: 'USB xHCI',
       pciId: '0x7F6E8086',

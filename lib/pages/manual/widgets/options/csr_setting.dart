@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:rapidefi/utils/config/models/enums/csr_setting_enum.dart';
-import 'package:rapidefi/pages/shared/widgets/choice_list.dart';
+import 'package:quickefi/utils/config/models/enums/csr_setting_enum.dart';
+import 'package:quickefi/pages/shared/widgets/choice_list.dart';
 
 class CSRWidget extends StatefulWidget {
   final ValueChanged onChanged;

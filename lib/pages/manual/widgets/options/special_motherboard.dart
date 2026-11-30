@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:rapidefi/utils/config/models/enums/motherboard_enum.dart';
+import 'package:quickefi/utils/config/models/enums/motherboard_enum.dart';
 
-import 'package:rapidefi/pages/shared/widgets/choice_list.dart';
+import 'package:quickefi/pages/shared/widgets/choice_list.dart';
 
 ///特殊主板型号
 class SpecialMotherBoardWidget extends StatefulWidget {

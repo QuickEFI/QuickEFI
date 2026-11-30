@@ -1,32 +1,33 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/services.dart';
-import 'package:rapidefi/extension/string_extension.dart';
-import 'package:rapidefi/utils/config/presets/platform_profiles/platform_configs.dart';
-import 'package:rapidefi/utils/config/build/config_rule_engine.dart';
-import 'package:rapidefi/utils/config/models/acpi/acpi_add_item.dart';
-import 'package:rapidefi/utils/config/config_model.dart';
-import 'package:rapidefi/utils/config/services/config_session.dart';
-import 'package:rapidefi/utils/config/models/device_properties/igpu_model.dart';
-import 'package:rapidefi/utils/config/accessors/amd_settings_accessor.dart';
-import 'package:rapidefi/utils/config/catalogs/bluetooth_nvram/bluetooth_nvram.dart';
-import 'package:rapidefi/utils/config/catalogs/efi_drivers/efi_drivers.dart';
-import 'package:rapidefi/utils/config/presets/sections/config_kernel.dart';
-import 'package:rapidefi/utils/config/models/kernel/kernel_kext.dart';
-import 'package:rapidefi/utils/config/presets/patches/kernel_patch.dart';
-import 'package:rapidefi/utils/config/presets/sections/config_nvram.dart';
-import 'package:rapidefi/utils/config/models/nvram/nvram_add_item.dart';
-import 'package:rapidefi/pages/history/model/history_model.dart';
-import 'package:rapidefi/pages/manual/model/platform_entity.dart';
-import 'package:rapidefi/utils/constant.dart';
-import 'package:rapidefi/utils/config/presets/sections/config_device_properties.dart';
-import 'package:rapidefi/utils/config/presets/sections/config_kext_groups.dart';
-import 'package:rapidefi/utils/config/support/wifi_oclp_support.dart';
+import 'package:quickefi/extension/string_extension.dart';
+import 'package:quickefi/utils/config/advanced/advanced_overrides.dart';
+import 'package:quickefi/utils/config/presets/platform_profiles/platform_configs.dart';
+import 'package:quickefi/utils/config/build/config_rule_engine.dart';
+import 'package:quickefi/utils/config/models/acpi/acpi_add_item.dart';
+import 'package:quickefi/utils/config/config_model.dart';
+import 'package:quickefi/utils/config/services/config_session.dart';
+import 'package:quickefi/utils/config/models/device_properties/igpu_model.dart';
+import 'package:quickefi/utils/config/accessors/amd_settings_accessor.dart';
+import 'package:quickefi/utils/config/catalogs/bluetooth_nvram/bluetooth_nvram.dart';
+import 'package:quickefi/utils/config/catalogs/efi_drivers/efi_drivers.dart';
+import 'package:quickefi/utils/config/presets/sections/config_kernel.dart';
+import 'package:quickefi/utils/config/models/kernel/kernel_kext.dart';
+import 'package:quickefi/utils/config/presets/patches/kernel_patch.dart';
+import 'package:quickefi/utils/config/presets/sections/config_nvram.dart';
+import 'package:quickefi/utils/config/models/nvram/nvram_add_item.dart';
+import 'package:quickefi/pages/history/model/history_model.dart';
+import 'package:quickefi/pages/manual/model/platform_entity.dart';
+import 'package:quickefi/utils/constant.dart';
+import 'package:quickefi/utils/config/presets/sections/config_device_properties.dart';
+import 'package:quickefi/utils/config/presets/sections/config_kext_groups.dart';
+import 'package:quickefi/utils/config/support/wifi_oclp_support.dart';
 import 'package:sp_util/sp_util.dart';
-import 'package:rapidefi/utils/config/services/xml_plist_editor.dart';
-import 'package:rapidefi/utils/config/services/config_patch_builder.dart';
-import 'package:rapidefi/utils/config/models/enums/config_enums.dart';
-import 'package:rapidefi/utils/file_util.dart';
+import 'package:quickefi/utils/config/services/xml_plist_editor.dart';
+import 'package:quickefi/utils/config/services/config_patch_builder.dart';
+import 'package:quickefi/utils/config/models/enums/config_enums.dart';
+import 'package:quickefi/utils/file_util.dart';
 
 class ConfigService {
   ConfigService._() {
@@ -174,6 +175,46 @@ class ConfigService {
     ConfigModelMode.auto: ConfigSession.from(ConfigModel()),
   };
 
+  /// 各模式下用户手工做的高级编辑；重建模型时优先写回。
+  final Map<ConfigModelMode, AdvancedOverrideStore> _advancedOverrides = {};
+
+  int _advancedModelRevision = 0;
+
+  /// 配置被整体替换的次数；高级配置页据此重新载入最新模型。
+  int get advancedModelRevision => _advancedModelRevision;
+
+  /// 当前模式下的高级编辑覆盖表。
+  AdvancedOverrideStore get advancedOverrides => _advancedOverrides.putIfAbsent(
+        _configModelMode,
+        AdvancedOverrideStore.new,
+      );
+
+  /// 记录一次高级编辑并立即写回当前模型。
+  ///
+  /// 覆盖表会在 [setConfigModel] 重建配置时重放，因此简化流程
+  /// （切换平台、读取本机配置等）不会覆盖这里的手工值。
+  void applyAdvancedEdit({
+    required List<Object> path,
+    required Object? value,
+    List<AdvancedListItemAnchor?> anchors = const [],
+  }) {
+    if (path.isEmpty) return;
+    final store = advancedOverrides;
+    store.record(path: path, value: value, anchors: anchors);
+    final json = configModel.toJson();
+    store.applyToJson(json);
+    _activeConfigSession.apply(ConfigModel.fromJson(json));
+  }
+
+  /// 简化流程改写模型后再把高级覆盖写回（例如平台联动会重设 SMBIOS）。
+  void reapplyAdvancedOverrides() {
+    final overrides = _advancedOverrides[_configModelMode];
+    if (overrides == null || overrides.isEmpty) return;
+    final json = configModel.toJson();
+    overrides.applyToJson(json);
+    _activeConfigSession.apply(ConfigModel.fromJson(json));
+  }
+
   ConfigSession get _activeConfigSession {
     return _configSessions.putIfAbsent(
       _configModelMode,
@@ -200,8 +241,14 @@ class ConfigService {
     detachedModel.kernel.kernelKexts =
         normalizeKernelKexts(detachedModel.kernel.kernelKexts);
     final mode = _configModelMode;
-    _configSessions[mode] = ConfigSession.from(detachedModel);
+    // 高级编辑优先：整体重建配置后把用户手工值重新写回。
+    final overrides = _advancedOverrides[mode];
+    final mergedModel = overrides == null || overrides.isEmpty
+        ? detachedModel
+        : overrides.apply(detachedModel);
+    _configSessions[mode] = ConfigSession.from(mergedModel);
     _configModelMode = mode;
+    _advancedModelRevision++;
     return this;
   }
 

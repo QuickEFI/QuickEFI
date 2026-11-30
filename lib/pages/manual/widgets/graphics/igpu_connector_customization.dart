@@ -1,7 +1,7 @@
 import 'package:fluent_ui/fluent_ui.dart' as fluent;
 import 'package:flutter/material.dart';
-import 'package:rapidefi/pages/shared/widgets/scrollable_choice_list_panel.dart';
-import 'package:rapidefi/utils/config/support/intel_connector_patch.dart';
+import 'package:quickefi/pages/shared/widgets/scrollable_choice_list_panel.dart';
+import 'package:quickefi/utils/config/support/intel_connector_patch.dart';
 
 class IgpuConnectorCustomization extends StatefulWidget {
   const IgpuConnectorCustomization({

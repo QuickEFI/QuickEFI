@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:rapidefi/pages/shared/widgets/categorized_tab_view.dart';
-import 'package:rapidefi/pages/shared/widgets/title_card.dart';
+import 'package:quickefi/pages/shared/widgets/categorized_tab_view.dart';
+import 'package:quickefi/pages/shared/widgets/title_card.dart';
 
 class TabbedTitleCard extends StatelessWidget {
   const TabbedTitleCard({

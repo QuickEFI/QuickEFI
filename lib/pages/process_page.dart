@@ -4,20 +4,20 @@ import 'package:desktop_drop/desktop_drop.dart';
 import 'package:flutter/material.dart';
 import 'package:oktoast/oktoast.dart';
 import 'package:path/path.dart' as path;
-import 'package:rapidefi/pages/shared/widgets/app_ui.dart';
-import 'package:rapidefi/utils/app_design.dart';
-import 'package:rapidefi/utils/config/models/acpi/acpi.dart';
-import 'package:rapidefi/utils/config/models/acpi/acpi_add_item.dart';
-import 'package:rapidefi/utils/config/models/acpi/acpi_delete_item.dart';
-import 'package:rapidefi/utils/config/models/acpi/acpi_patch_item.dart';
-import 'package:rapidefi/utils/config/models/acpi/acpi_quirks.dart';
-import 'package:rapidefi/utils/config/presets/platform_profiles/platform_configs.dart';
-import 'package:rapidefi/utils/file_util.dart';
-import 'package:rapidefi/utils/ssdttool/parser.dart';
+import 'package:quickefi/pages/shared/widgets/app_ui.dart';
+import 'package:quickefi/utils/app_design.dart';
+import 'package:quickefi/utils/config/models/acpi/acpi.dart';
+import 'package:quickefi/utils/config/models/acpi/acpi_add_item.dart';
+import 'package:quickefi/utils/config/models/acpi/acpi_delete_item.dart';
+import 'package:quickefi/utils/config/models/acpi/acpi_patch_item.dart';
+import 'package:quickefi/utils/config/models/acpi/acpi_quirks.dart';
+import 'package:quickefi/utils/config/presets/platform_profiles/platform_configs.dart';
+import 'package:quickefi/utils/file_util.dart';
+import 'package:quickefi/utils/ssdttool/parser.dart';
 
 import '../utils/config/config_model.dart';
 import '../utils/config/services/config_session.dart';
-import 'package:rapidefi/pages/manual/manual_page.dart';
+import 'package:quickefi/pages/manual/manual_page.dart';
 
 class ProcessPage extends StatefulWidget {
   const ProcessPage({super.key});
@@ -210,7 +210,7 @@ class _ProcessPageState extends State<ProcessPage> {
       child: AppEmptyState(
         icon: Icons.upload_file_rounded,
         title: _importing ? '正在导入 configModel…' : '拖入 configModel 文件',
-        message: '文件位于 RapidEFI 输出的 EFI 文件夹根部。\n也可以点击下方按钮选择，或直接拖拽到窗口任意位置。',
+        message: '文件位于 QuickEFI 输出的 EFI 文件夹根部。\n也可以点击下方按钮选择，或直接拖拽到窗口任意位置。',
         actions: [
           FilledButton.icon(
             onPressed: _importing ? null : _pickAndImportConfigModel,

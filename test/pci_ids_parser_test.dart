@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:rapidefi/utils/hardware/data/gpu_codename_data.dart';
-import 'package:rapidefi/utils/hardware/pci_ids_parser.dart';
+import 'package:quickefi/utils/hardware/data/gpu_codename_data.dart';
+import 'package:quickefi/utils/hardware/pci_ids_parser.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

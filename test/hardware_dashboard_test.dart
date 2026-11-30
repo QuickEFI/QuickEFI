@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:rapidefi/pages/hardware/widgets/hardware_dashboard.dart';
-import 'package:rapidefi/utils/app_design.dart';
+import 'package:quickefi/pages/hardware/widgets/hardware_dashboard.dart';
+import 'package:quickefi/utils/app_design.dart';
 
 void main() {
   final data = <String, dynamic>{

@@ -1,6 +1,6 @@
 import 'package:fluent_ui/fluent_ui.dart';
-import 'package:rapidefi/pages/shared/widgets/choice_list.dart';
-import 'package:rapidefi/utils/config/models/enums/processor_type_enum.dart';
+import 'package:quickefi/pages/shared/widgets/choice_list.dart';
+import 'package:quickefi/utils/config/models/enums/processor_type_enum.dart';
 
 class RenameCPUNameWidget extends StatefulWidget {
   final Function(ProcessorType, String?) onChanged;

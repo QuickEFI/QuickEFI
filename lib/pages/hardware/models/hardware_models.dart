@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:rapidefi/utils/app_design.dart';
-import 'package:rapidefi/utils/hardware/analysis/hardware_analysis_models.dart';
+import 'package:quickefi/utils/app_design.dart';
+import 'package:quickefi/utils/hardware/analysis/hardware_analysis_models.dart';
 
-export 'package:rapidefi/utils/hardware/analysis/hardware_analysis_models.dart';
+export 'package:quickefi/utils/hardware/analysis/hardware_analysis_models.dart';
 
 class HardwareThemeColors {
   const HardwareThemeColors({

@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:rapidefi/pages/hardware/models/hardware_models.dart';
-import 'package:rapidefi/pages/hardware/widgets/hardware_shared.dart';
-import 'package:rapidefi/utils/app_design.dart';
-import 'package:rapidefi/utils/hardware/analysis/hardware_analysis.dart';
+import 'package:quickefi/pages/hardware/models/hardware_models.dart';
+import 'package:quickefi/pages/hardware/widgets/hardware_shared.dart';
+import 'package:quickefi/utils/app_design.dart';
+import 'package:quickefi/utils/hardware/analysis/hardware_analysis.dart';
 
 class NetworkSection extends StatelessWidget {
   final Map<String, dynamic> rawInfo;

@@ -1,12 +1,12 @@
 import 'dart:typed_data';
-import 'package:rapidefi/extension/string_extension.dart';
-import 'package:rapidefi/utils/config/support/platform_properties.dart';
-import 'package:rapidefi/utils/config/models/nvram/nvram_add_item.dart';
-import 'package:rapidefi/utils/config/models/nvram/nvram_delete_item.dart';
-import 'package:rapidefi/utils/config/presets/patches/patch_op.dart';
-import 'package:rapidefi/utils/config/config_model.dart';
-import 'package:rapidefi/utils/config/presets/patches/plist_typed_value.dart';
-import 'package:rapidefi/utils/config/presets/sections/config_device_properties.dart';
+import 'package:quickefi/extension/string_extension.dart';
+import 'package:quickefi/utils/config/support/platform_properties.dart';
+import 'package:quickefi/utils/config/models/nvram/nvram_add_item.dart';
+import 'package:quickefi/utils/config/models/nvram/nvram_delete_item.dart';
+import 'package:quickefi/utils/config/presets/patches/patch_op.dart';
+import 'package:quickefi/utils/config/config_model.dart';
+import 'package:quickefi/utils/config/presets/patches/plist_typed_value.dart';
+import 'package:quickefi/utils/config/presets/sections/config_device_properties.dart';
 
 class ConfigPatchBuilder {
   final ConfigModel model;
@@ -194,9 +194,15 @@ class ConfigPatchBuilder {
       addMap,
     ));
 
+    // 高级编辑可以直接维护 Delete 列表：按 OpenCore 规范写成 PCI 路径数组。
+    final deletePaths = model.deviceProperties.deleteList
+            ?.map((item) => item.pciPath.trim())
+            .where((path) => path.isNotEmpty)
+            .toList() ??
+        <String>[];
     ops.add(PatchOp.set(
       ['DeviceProperties', 'Delete'],
-      <String, dynamic>{},
+      deletePaths,
     ));
   }
 

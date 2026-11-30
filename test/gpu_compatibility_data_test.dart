@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:rapidefi/utils/hardware/analysis/hardware_analysis_models.dart';
-import 'package:rapidefi/utils/hardware/analysis/gpu_compatibility_data.dart';
-import 'package:rapidefi/utils/hardware/analysis/hardware_compatibility.dart';
-import 'package:rapidefi/utils/hardware/data/hardware_device_data.dart';
+import 'package:quickefi/utils/hardware/analysis/hardware_analysis_models.dart';
+import 'package:quickefi/utils/hardware/analysis/gpu_compatibility_data.dart';
+import 'package:quickefi/utils/hardware/analysis/hardware_compatibility.dart';
+import 'package:quickefi/utils/hardware/data/hardware_device_data.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

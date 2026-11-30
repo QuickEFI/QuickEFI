@@ -24,7 +24,7 @@ typedef UpdateDownloadProgress = void Function(
 class UpdateHttp {
   const UpdateHttp._();
 
-  static const String _userAgent = 'RapidEFI-Pro';
+  static const String _userAgent = 'QuickEFI';
 
   static Future<dynamic> getJson(
     List<String> urls, {

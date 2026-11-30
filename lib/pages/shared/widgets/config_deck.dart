@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:rapidefi/utils/app_design.dart';
+import 'package:quickefi/utils/app_design.dart';
 
 /// 标记子树内的 [TitleCard] / [ExpanderCard] 使用“配置行”样式：
 /// 不再各自绘制卡片，而是由 [ConfigDeck] 统一提供面板、分隔线与内边距。

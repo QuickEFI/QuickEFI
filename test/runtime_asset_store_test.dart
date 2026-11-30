@@ -2,11 +2,11 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
-import 'package:rapidefi/utils/update/runtime_asset_store.dart';
+import 'package:quickefi/utils/update/runtime_asset_store.dart';
 
 void main() {
   test('运行时资源覆盖层可持久化与恢复', () async {
-    final root = await Directory.systemTemp.createTemp('rapidefi_store_');
+    final root = await Directory.systemTemp.createTemp('quickefi_store_');
     final store = RuntimeAssetStore.instance;
     await store.loadFromRoot(root.path);
 

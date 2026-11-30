@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:rapidefi/utils/config/models/acpi/acpi.dart';
-import 'package:rapidefi/utils/config/models/acpi/acpi_patch_item.dart';
-import 'package:rapidefi/utils/config/presets/patches/acpi_patch.dart';
-import 'package:rapidefi/utils/config/presets/sections/config_acpi.dart';
+import 'package:quickefi/utils/config/models/acpi/acpi.dart';
+import 'package:quickefi/utils/config/models/acpi/acpi_patch_item.dart';
+import 'package:quickefi/utils/config/presets/patches/acpi_patch.dart';
+import 'package:quickefi/utils/config/presets/sections/config_acpi.dart';
 
-import 'package:rapidefi/pages/shared/widgets/choice_list.dart';
-import 'package:rapidefi/pages/shared/widgets/scrollable_choice_list_panel.dart';
+import 'package:quickefi/pages/shared/widgets/choice_list.dart';
+import 'package:quickefi/pages/shared/widgets/scrollable_choice_list_panel.dart';
 
 class AcpiSsdtWidget extends StatefulWidget {
   const AcpiSsdtWidget(

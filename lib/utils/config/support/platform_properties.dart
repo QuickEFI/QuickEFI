@@ -1,4 +1,4 @@
-import 'package:rapidefi/utils/config/models/device_properties/device_property_item.dart';
+import 'package:quickefi/utils/config/models/device_properties/device_property_item.dart';
 
 // 核显属性配置
 DevicePropertyItem _deviceProperty(

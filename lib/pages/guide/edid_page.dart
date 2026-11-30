@@ -5,15 +5,15 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:oktoast/oktoast.dart';
 import 'package:provider/provider.dart';
-import 'package:rapidefi/application/guide/guide_session.dart';
-import 'package:rapidefi/pages/shared/widgets/app_ui.dart';
-import 'package:rapidefi/utils/app_design.dart';
-import 'package:rapidefi/utils/config/accessors/device_properties_accessor.dart';
-import 'package:rapidefi/utils/config/services/config_service.dart';
-import 'package:rapidefi/utils/config/support/edid_utils.dart';
-import 'package:rapidefi/utils/device_util.dart';
-import 'package:rapidefi/utils/hardware/hardware_info.dart';
-import 'package:rapidefi/utils/hardware/model/monitor.dart';
+import 'package:quickefi/application/guide/guide_session.dart';
+import 'package:quickefi/pages/shared/widgets/app_ui.dart';
+import 'package:quickefi/utils/app_design.dart';
+import 'package:quickefi/utils/config/accessors/device_properties_accessor.dart';
+import 'package:quickefi/utils/config/services/config_service.dart';
+import 'package:quickefi/utils/config/support/edid_utils.dart';
+import 'package:quickefi/utils/device_util.dart';
+import 'package:quickefi/utils/hardware/hardware_info.dart';
+import 'package:quickefi/utils/hardware/model/monitor.dart';
 
 /// 定制 EDID：把显示器 EDID 注入 Intel 核显的三个接口
 /// （WhateverGreen 的 `AAPL0x,override-no-connect`）。

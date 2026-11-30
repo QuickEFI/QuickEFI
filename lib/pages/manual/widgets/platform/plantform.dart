@@ -1,6 +1,6 @@
-import 'package:rapidefi/pages/shared/widgets/title_card.dart';
-import 'package:rapidefi/utils/config/models/enums/platform_type_enum.dart';
-import 'package:rapidefi/widgets/button_segment_widget.dart';
+import 'package:quickefi/pages/shared/widgets/title_card.dart';
+import 'package:quickefi/utils/config/models/enums/platform_type_enum.dart';
+import 'package:quickefi/widgets/button_segment_widget.dart';
 import 'package:flutter/material.dart';
 
 class PlantformWidget extends StatefulWidget {

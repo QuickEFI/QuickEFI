@@ -1,14 +1,14 @@
-import 'package:rapidefi/utils/hardware/analysis/hardware_analysis.dart';
-import 'package:rapidefi/utils/hardware/config/hardware_config_options.dart';
-import 'package:rapidefi/utils/hardware/model/allinfo.dart';
-import 'package:rapidefi/utils/hardware/model/bluetooth.dart';
-import 'package:rapidefi/utils/hardware/model/cpu.dart';
-import 'package:rapidefi/utils/hardware/model/disk.dart';
-import 'package:rapidefi/utils/hardware/model/gpu.dart';
-import 'package:rapidefi/utils/hardware/model/network.dart';
-import 'package:rapidefi/utils/hardware/model/sound.dart';
-import 'package:rapidefi/utils/hardware/model/storage.dart';
-import 'package:rapidefi/utils/hardware/model/usb.dart';
+import 'package:quickefi/utils/hardware/analysis/hardware_analysis.dart';
+import 'package:quickefi/utils/hardware/config/hardware_config_options.dart';
+import 'package:quickefi/utils/hardware/model/allinfo.dart';
+import 'package:quickefi/utils/hardware/model/bluetooth.dart';
+import 'package:quickefi/utils/hardware/model/cpu.dart';
+import 'package:quickefi/utils/hardware/model/disk.dart';
+import 'package:quickefi/utils/hardware/model/gpu.dart';
+import 'package:quickefi/utils/hardware/model/network.dart';
+import 'package:quickefi/utils/hardware/model/sound.dart';
+import 'package:quickefi/utils/hardware/model/storage.dart';
+import 'package:quickefi/utils/hardware/model/usb.dart';
 
 class HardwareConfigBuildContext {
   const HardwareConfigBuildContext({

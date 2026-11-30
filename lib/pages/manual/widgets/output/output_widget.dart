@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:rapidefi/pages/shared/widgets/title_card.dart';
-import 'package:rapidefi/utils/app_design.dart';
+import 'package:quickefi/pages/shared/widgets/title_card.dart';
+import 'package:quickefi/utils/app_design.dart';
 
 class OutputWidget extends StatefulWidget {
   final ValueChanged onChanged;

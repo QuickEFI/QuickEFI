@@ -1,19 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:rapidefi/pages/manual/manual_config_controller.dart';
-import 'package:rapidefi/pages/manual/widgets/graphics/dgpu.dart';
-import 'package:rapidefi/pages/manual/widgets/graphics/igpu.dart';
-import 'package:rapidefi/pages/shared/widgets/kext_group_choice_list.dart';
-import 'package:rapidefi/pages/shared/widgets/title_card.dart';
-import 'package:rapidefi/utils/config/config_model.dart';
-import 'package:rapidefi/utils/config/models/enums/platform_type_enum.dart';
-import 'package:rapidefi/utils/config/models/kernel/kernel_kext.dart';
-import 'package:rapidefi/utils/config/presets/sections/config_kext_groups.dart';
-import 'package:rapidefi/utils/config/presets/sections/config_kernel.dart';
-import 'package:rapidefi/utils/config/presets/sections/config_nvram.dart';
-import 'package:rapidefi/utils/config/support/intel_igpu_memory_policy.dart';
-import 'package:rapidefi/utils/config/support/nullmoth_nvidia_support.dart';
-import 'package:rapidefi/widgets/link_button.dart';
+import 'package:quickefi/pages/manual/manual_config_controller.dart';
+import 'package:quickefi/pages/manual/widgets/graphics/dgpu.dart';
+import 'package:quickefi/pages/manual/widgets/graphics/igpu.dart';
+import 'package:quickefi/pages/shared/widgets/kext_group_choice_list.dart';
+import 'package:quickefi/pages/shared/widgets/title_card.dart';
+import 'package:quickefi/utils/config/config_model.dart';
+import 'package:quickefi/utils/config/models/enums/platform_type_enum.dart';
+import 'package:quickefi/utils/config/models/kernel/kernel_kext.dart';
+import 'package:quickefi/utils/config/presets/sections/config_kext_groups.dart';
+import 'package:quickefi/utils/config/presets/sections/config_kernel.dart';
+import 'package:quickefi/utils/config/presets/sections/config_nvram.dart';
+import 'package:quickefi/utils/config/support/intel_igpu_memory_policy.dart';
+import 'package:quickefi/utils/config/support/nullmoth_nvidia_support.dart';
+import 'package:quickefi/widgets/link_button.dart';
 
 class IgpuSectionView extends StatelessWidget {
   const IgpuSectionView({super.key, this.embedded = false});

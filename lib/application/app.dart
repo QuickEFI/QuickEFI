@@ -6,31 +6,32 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:go_router/go_router.dart';
 import 'package:oktoast/oktoast.dart';
 import 'package:provider/provider.dart';
-import 'package:rapidefi/application/guide/guide_session.dart';
-import 'package:rapidefi/application/nav_registry.dart';
-import 'package:rapidefi/pages/about/about_page.dart';
-import 'package:rapidefi/pages/faq/faq_page.dart';
-import 'package:rapidefi/pages/guide/edid_page.dart';
-import 'package:rapidefi/pages/guide/generate_page.dart';
-import 'package:rapidefi/pages/guide/ssdt_page.dart';
-import 'package:rapidefi/pages/guide/theme_page.dart';
-import 'package:rapidefi/pages/guide/usb_page.dart';
-import 'package:rapidefi/pages/guide/wizard_page.dart';
-import 'package:rapidefi/pages/hardware/hardware_page.dart';
-import 'package:rapidefi/pages/history/history_page.dart';
-import 'package:rapidefi/pages/oclp/oclp_tab_page.dart';
-import 'package:rapidefi/pages/settings/setting_page.dart';
-import 'package:rapidefi/pages/tools/boot_page.dart';
-import 'package:rapidefi/pages/tools/images_page.dart';
-import 'package:rapidefi/pages/tools/partitions_page.dart';
-import 'package:rapidefi/pages/updates/update_center_page.dart';
-import 'package:rapidefi/utils/app_design.dart';
-import 'package:rapidefi/utils/constant.dart';
-import 'package:rapidefi/utils/device_util.dart';
-import 'package:rapidefi/utils/image_util.dart';
-import 'package:rapidefi/utils/update/oc_version_notifier.dart';
-import 'package:rapidefi/widgets/double_click_exit_app.dart';
-import 'package:rapidefi/widgets/flutter_picker/picker_localizations_delegate.dart';
+import 'package:quickefi/application/guide/guide_session.dart';
+import 'package:quickefi/application/nav_registry.dart';
+import 'package:quickefi/pages/about/about_page.dart';
+import 'package:quickefi/pages/faq/faq_page.dart';
+import 'package:quickefi/pages/guide/advanced_page.dart';
+import 'package:quickefi/pages/guide/edid_page.dart';
+import 'package:quickefi/pages/guide/generate_page.dart';
+import 'package:quickefi/pages/guide/ssdt_page.dart';
+import 'package:quickefi/pages/guide/theme_page.dart';
+import 'package:quickefi/pages/guide/usb_page.dart';
+import 'package:quickefi/pages/guide/wizard_page.dart';
+import 'package:quickefi/pages/hardware/hardware_page.dart';
+import 'package:quickefi/pages/history/history_page.dart';
+import 'package:quickefi/pages/oclp/oclp_tab_page.dart';
+import 'package:quickefi/pages/settings/setting_page.dart';
+import 'package:quickefi/pages/tools/boot_page.dart';
+import 'package:quickefi/pages/tools/images_page.dart';
+import 'package:quickefi/pages/tools/partitions_page.dart';
+import 'package:quickefi/pages/updates/update_center_page.dart';
+import 'package:quickefi/utils/app_design.dart';
+import 'package:quickefi/utils/constant.dart';
+import 'package:quickefi/utils/device_util.dart';
+import 'package:quickefi/utils/image_util.dart';
+import 'package:quickefi/utils/update/oc_version_notifier.dart';
+import 'package:quickefi/widgets/double_click_exit_app.dart';
+import 'package:quickefi/widgets/flutter_picker/picker_localizations_delegate.dart';
 import 'package:sp_util/sp_util.dart';
 import 'package:window_manager/window_manager.dart';
 
@@ -44,8 +45,8 @@ final GuideSession _guideSession = GuideSession();
 /// 启动阶段（main）需要恢复主题选择时使用。
 GuideSession get appGuideSession => _guideSession;
 
-class RapidEFIApp extends StatelessWidget {
-  const RapidEFIApp({super.key});
+class QuickEFIApp extends StatelessWidget {
+  const QuickEFIApp({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -546,8 +547,9 @@ Widget _pageFor(String path) {
     '/guide/ssdt' => const SsdtPage(),
     '/guide/usb' => const UsbPage(),
     '/guide/edid' => const EdidPage(),
-    '/guide/generate' => const GeneratePage(),
     '/guide/theme' => const ThemePage(),
+    '/guide/advanced' => const AdvancedPage(),
+    '/guide/generate' => const GeneratePage(),
     '/guide/history' => const HistoryPage(),
     '/tools/images' => const ImagesPage(),
     '/tools/oclp' => const OCLPTabPage(),

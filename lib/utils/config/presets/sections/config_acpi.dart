@@ -1,5 +1,5 @@
-import 'package:rapidefi/utils/config/models/acpi/acpi_delete_item.dart';
-import 'package:rapidefi/utils/config/presets/patches/acpi_patch.dart';
+import 'package:quickefi/utils/config/models/acpi/acpi_delete_item.dart';
+import 'package:quickefi/utils/config/presets/patches/acpi_patch.dart';
 
 import '../../models/acpi/acpi_add_item.dart';
 

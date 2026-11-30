@@ -1,8 +1,8 @@
-import 'package:rapidefi/utils/config/models/enums/config_enums.dart';
-import 'package:rapidefi/utils/hardware/analysis/gpu_compatibility_data.dart';
-import 'package:rapidefi/utils/hardware/analysis/hardware_analysis.dart';
-import 'package:rapidefi/utils/hardware/data/gpu_codename_data.dart';
-import 'package:rapidefi/utils/hardware/data/hardware_device_data.dart';
+import 'package:quickefi/utils/config/models/enums/config_enums.dart';
+import 'package:quickefi/utils/hardware/analysis/gpu_compatibility_data.dart';
+import 'package:quickefi/utils/hardware/analysis/hardware_analysis.dart';
+import 'package:quickefi/utils/hardware/data/gpu_codename_data.dart';
+import 'package:quickefi/utils/hardware/data/hardware_device_data.dart';
 
 /// 统一识别自动配置流程中的核显与独显拓扑。
 class HardwareGpuTopology {

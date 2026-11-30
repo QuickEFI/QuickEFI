@@ -1,6 +1,6 @@
-import 'package:rapidefi/utils/config/models/enums/uiscale_enum.dart';
+import 'package:quickefi/utils/config/models/enums/uiscale_enum.dart';
 import 'package:flutter/material.dart';
-import 'package:rapidefi/pages/shared/widgets/choice_list.dart';
+import 'package:quickefi/pages/shared/widgets/choice_list.dart';
 
 class UIScaleWidget extends StatefulWidget {
   final ValueChanged onChanged;

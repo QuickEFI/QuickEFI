@@ -2,8 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:path/path.dart' as p;
-import 'package:rapidefi/utils/hardware/hardware_info.dart';
-import 'package:rapidefi/utils/usb/usb_mapping_models.dart';
+import 'package:quickefi/utils/hardware/hardware_info.dart';
+import 'package:quickefi/utils/usb/usb_mapping_models.dart';
 
 /// 扫描本机 USB 控制器与端口，并生成 UTBMap.kext。
 ///
@@ -39,7 +39,7 @@ try {
 }
 if ([string]::IsNullOrWhiteSpace($json)) { $json = '[]' }
 $out = $env:RAPIDEFI_USB_OUT
-if ([string]::IsNullOrEmpty($out)) { $out = Join-Path $env:TEMP 'rapidefi_usb_scan.json' }
+if ([string]::IsNullOrEmpty($out)) { $out = Join-Path $env:TEMP 'quickefi_usb_scan.json' }
 [System.IO.File]::WriteAllText($out, $json, (New-Object System.Text.UTF8Encoding($false)))
 exit 0
 ''';
@@ -193,7 +193,7 @@ exit 0
     final tempFile = File(
       p.join(
         Directory.systemTemp.path,
-        'rapidefi_usb_scan_${pid}_${DateTime.now().microsecondsSinceEpoch}.json',
+        'quickefi_usb_scan_${pid}_${DateTime.now().microsecondsSinceEpoch}.json',
       ),
     );
 

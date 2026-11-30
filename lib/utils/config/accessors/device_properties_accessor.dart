@@ -1,11 +1,11 @@
-import 'package:rapidefi/utils/config/config_model.dart';
-import 'package:rapidefi/utils/config/models/device_properties/device_property_item.dart';
-import 'package:rapidefi/utils/config/models/device_properties/igpu_model.dart';
-import 'package:rapidefi/utils/config/models/enums/config_enums.dart';
-import 'package:rapidefi/utils/config/presets/sections/config_device_properties.dart';
-import 'package:rapidefi/utils/config/support/device_id_util.dart';
-import 'package:rapidefi/utils/config/support/platform_properties.dart';
-import 'package:rapidefi/utils/hardware/analysis/gpu_compatibility_data.dart';
+import 'package:quickefi/utils/config/config_model.dart';
+import 'package:quickefi/utils/config/models/device_properties/device_property_item.dart';
+import 'package:quickefi/utils/config/models/device_properties/igpu_model.dart';
+import 'package:quickefi/utils/config/models/enums/config_enums.dart';
+import 'package:quickefi/utils/config/presets/sections/config_device_properties.dart';
+import 'package:quickefi/utils/config/support/device_id_util.dart';
+import 'package:quickefi/utils/config/support/platform_properties.dart';
+import 'package:quickefi/utils/hardware/analysis/gpu_compatibility_data.dart';
 
 class DevicePropertiesAccessor {
   DevicePropertiesAccessor._();

@@ -1,6 +1,6 @@
-import 'package:rapidefi/utils/config/config_model.dart';
-import 'package:rapidefi/utils/config/catalogs/efi_drivers/efi_driver_option.dart';
-import 'package:rapidefi/utils/config/models/uefi/uefi_drivers_item.dart';
+import 'package:quickefi/utils/config/config_model.dart';
+import 'package:quickefi/utils/config/catalogs/efi_drivers/efi_driver_option.dart';
+import 'package:quickefi/utils/config/models/uefi/uefi_drivers_item.dart';
 import 'package:path/path.dart' as path;
 
 class EfiDriverAccessor {

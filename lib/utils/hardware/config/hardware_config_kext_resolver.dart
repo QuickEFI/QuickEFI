@@ -1,7 +1,7 @@
-import 'package:rapidefi/utils/config/models/kernel/kernel_kext.dart';
-import 'package:rapidefi/utils/config/presets/sections/config_kernel.dart';
-import 'package:rapidefi/utils/config/presets/sections/config_kext_groups.dart';
-import 'package:rapidefi/utils/hardware/analysis/hardware_analysis_models.dart';
+import 'package:quickefi/utils/config/models/kernel/kernel_kext.dart';
+import 'package:quickefi/utils/config/presets/sections/config_kernel.dart';
+import 'package:quickefi/utils/config/presets/sections/config_kext_groups.dart';
+import 'package:quickefi/utils/hardware/analysis/hardware_analysis_models.dart';
 
 class HardwareConfigKextResolver {
   const HardwareConfigKextResolver();

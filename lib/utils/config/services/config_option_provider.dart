@@ -1,11 +1,11 @@
 import 'package:flutter/foundation.dart';
-import 'package:rapidefi/utils/config/accessors/nvram/boot_args_accessor.dart';
-import 'package:rapidefi/utils/config/models/kernel/kernel_kext.dart';
-import 'package:rapidefi/utils/config/models/nvram/boot_arg_model.dart';
-import 'package:rapidefi/utils/config/presets/sections/config_nvram.dart';
-import 'package:rapidefi/utils/config/services/config_model_editor.dart';
-import 'package:rapidefi/utils/config/services/config_service.dart';
-import 'package:rapidefi/utils/config/services/config_session.dart';
+import 'package:quickefi/utils/config/accessors/nvram/boot_args_accessor.dart';
+import 'package:quickefi/utils/config/models/kernel/kernel_kext.dart';
+import 'package:quickefi/utils/config/models/nvram/boot_arg_model.dart';
+import 'package:quickefi/utils/config/presets/sections/config_nvram.dart';
+import 'package:quickefi/utils/config/services/config_model_editor.dart';
+import 'package:quickefi/utils/config/services/config_service.dart';
+import 'package:quickefi/utils/config/services/config_session.dart';
 
 class ConfigOptionProvider extends ChangeNotifier {
   final ConfigService _configService = ConfigService();

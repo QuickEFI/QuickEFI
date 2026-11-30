@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:rapidefi/pages/manual/widgets/graphics/amd_gpu.dart';
-import 'package:rapidefi/pages/manual/widgets/graphics/fake_gpu.dart';
-import 'package:rapidefi/pages/manual/widgets/graphics/nvidia_gpu.dart';
-import 'package:rapidefi/pages/shared/widgets/categorized_tab_view.dart';
-import 'package:rapidefi/pages/shared/widgets/tabbed_title_card.dart';
-import 'package:rapidefi/widgets/state_keep_container.dart';
+import 'package:quickefi/pages/manual/widgets/graphics/amd_gpu.dart';
+import 'package:quickefi/pages/manual/widgets/graphics/fake_gpu.dart';
+import 'package:quickefi/pages/manual/widgets/graphics/nvidia_gpu.dart';
+import 'package:quickefi/pages/shared/widgets/categorized_tab_view.dart';
+import 'package:quickefi/pages/shared/widgets/tabbed_title_card.dart';
+import 'package:quickefi/widgets/state_keep_container.dart';
 
 class DgpuWidget extends StatefulWidget {
   const DgpuWidget({

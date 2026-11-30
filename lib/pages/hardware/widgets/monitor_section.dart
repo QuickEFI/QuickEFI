@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:rapidefi/pages/hardware/models/hardware_models.dart';
-import 'package:rapidefi/utils/hardware/analysis/hardware_utils.dart';
-import 'package:rapidefi/pages/hardware/widgets/gpu_display_name.dart';
-import 'package:rapidefi/pages/hardware/widgets/hardware_shared.dart';
+import 'package:quickefi/pages/hardware/models/hardware_models.dart';
+import 'package:quickefi/utils/hardware/analysis/hardware_utils.dart';
+import 'package:quickefi/pages/hardware/widgets/gpu_display_name.dart';
+import 'package:quickefi/pages/hardware/widgets/hardware_shared.dart';
 
 class MonitorSection extends StatelessWidget {
   final Map<String, dynamic> rawInfo;

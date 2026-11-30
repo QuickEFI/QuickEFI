@@ -1,5 +1,5 @@
-import 'package:rapidefi/extension/list_extension.dart';
-import 'package:rapidefi/pages/manual/model/platform_entity.dart';
+import 'package:quickefi/extension/list_extension.dart';
+import 'package:quickefi/pages/manual/model/platform_entity.dart';
 import 'package:flutter/material.dart';
 
 class HackintoshInfoWidget extends StatelessWidget {

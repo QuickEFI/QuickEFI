@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
-import 'package:rapidefi/pages/manual/widgets/graphics/edid_page.dart';
-import 'package:rapidefi/pages/manual/widgets/graphics/igpu_advance.dart';
-import 'package:rapidefi/pages/manual/widgets/graphics/igpu_base.dart';
-import 'package:rapidefi/pages/manual/widgets/graphics/igpu_connector_customization.dart';
-import 'package:rapidefi/utils/app_design.dart';
-import 'package:rapidefi/utils/config/models/device_properties/device_property_item.dart';
-import 'package:rapidefi/utils/config/models/device_properties/igpu_model.dart';
-import 'package:rapidefi/utils/config/services/config_service.dart';
-import 'package:rapidefi/utils/config/support/platform_properties.dart';
+import 'package:quickefi/pages/manual/widgets/graphics/edid_page.dart';
+import 'package:quickefi/pages/manual/widgets/graphics/igpu_advance.dart';
+import 'package:quickefi/pages/manual/widgets/graphics/igpu_base.dart';
+import 'package:quickefi/pages/manual/widgets/graphics/igpu_connector_customization.dart';
+import 'package:quickefi/utils/app_design.dart';
+import 'package:quickefi/utils/config/models/device_properties/device_property_item.dart';
+import 'package:quickefi/utils/config/models/device_properties/igpu_model.dart';
+import 'package:quickefi/utils/config/services/config_service.dart';
+import 'package:quickefi/utils/config/support/platform_properties.dart';
 
 /// 核显：单页方案选择 + 高级属性/接口/EDID 弹窗，不再使用四层 Tab。
 class IgpuWidget extends StatelessWidget {

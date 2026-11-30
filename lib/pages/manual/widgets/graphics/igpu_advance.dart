@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:rapidefi/pages/shared/widgets/choice_list.dart';
-import 'package:rapidefi/pages/shared/widgets/scrollable_choice_list_panel.dart';
-import 'package:rapidefi/utils/config/models/device_properties/device_property_item.dart';
-import 'package:rapidefi/utils/config/support/platform_properties.dart';
+import 'package:quickefi/pages/shared/widgets/choice_list.dart';
+import 'package:quickefi/pages/shared/widgets/scrollable_choice_list_panel.dart';
+import 'package:quickefi/utils/config/models/device_properties/device_property_item.dart';
+import 'package:quickefi/utils/config/support/platform_properties.dart';
 
 class IgpuAdvance extends StatefulWidget {
   final Function(Set<DevicePropertyItem>)? onDevicePropertiesChanged;

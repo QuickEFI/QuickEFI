@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:rapidefi/pages/shared/formatters/kext_label.dart';
-import 'package:rapidefi/pages/shared/widgets/choice_list.dart';
-import 'package:rapidefi/pages/shared/widgets/title_card.dart';
-import 'package:rapidefi/utils/config/models/kernel/kernel_kext.dart';
+import 'package:quickefi/pages/shared/formatters/kext_label.dart';
+import 'package:quickefi/pages/shared/widgets/choice_list.dart';
+import 'package:quickefi/pages/shared/widgets/title_card.dart';
+import 'package:quickefi/utils/config/models/kernel/kernel_kext.dart';
 
 class KextChoiceList extends StatelessWidget {
   const KextChoiceList({

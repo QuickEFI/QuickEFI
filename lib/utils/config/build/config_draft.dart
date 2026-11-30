@@ -1,7 +1,7 @@
 import 'package:path/path.dart' as path;
-import 'package:rapidefi/utils/config/config_model.dart';
-import 'package:rapidefi/utils/config/models/acpi/acpi_add_item.dart';
-import 'package:rapidefi/utils/config/models/kernel/kernel_kext.dart';
+import 'package:quickefi/utils/config/config_model.dart';
+import 'package:quickefi/utils/config/models/acpi/acpi_add_item.dart';
+import 'package:quickefi/utils/config/models/kernel/kernel_kext.dart';
 
 typedef EfiBuildHook = Future<bool> Function(ConfigDraft draft);
 

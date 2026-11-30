@@ -1,5 +1,5 @@
 import 'dart:typed_data';
-import 'package:rapidefi/utils/config/models/device_properties/device_property_item.dart';
+import 'package:quickefi/utils/config/models/device_properties/device_property_item.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 可勾选条目类型枚举

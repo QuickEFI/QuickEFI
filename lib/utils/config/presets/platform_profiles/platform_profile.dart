@@ -1,6 +1,6 @@
-import 'package:rapidefi/utils/config/models/device_properties/igpu_model.dart';
-import 'package:rapidefi/utils/config/models/platform_info/pi_generic.dart';
-import 'package:rapidefi/utils/config/models/enums/config_enums.dart';
+import 'package:quickefi/utils/config/models/device_properties/igpu_model.dart';
+import 'package:quickefi/utils/config/models/platform_info/pi_generic.dart';
+import 'package:quickefi/utils/config/models/enums/config_enums.dart';
 
 class PlatformEntry {
   final String label;

@@ -3,12 +3,12 @@ import 'dart:io';
 import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
-import 'package:rapidefi/utils/update/kext_package_tools.dart';
-import 'package:rapidefi/utils/update/update_release.dart';
+import 'package:quickefi/utils/update/kext_package_tools.dart';
+import 'package:quickefi/utils/update/update_release.dart';
 
 void main() {
   test('Kext 重新打包保留 Bundle 根目录并可解压识别', () async {
-    final root = await Directory.systemTemp.createTemp('rapidefi_kext_');
+    final root = await Directory.systemTemp.createTemp('quickefi_kext_');
     final bundleDir = Directory(p.join(root.path, 'work', 'Lilu.kext'));
     await Directory(p.join(bundleDir.path, 'Contents', 'MacOS'))
         .create(recursive: true);

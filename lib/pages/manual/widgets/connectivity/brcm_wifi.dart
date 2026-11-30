@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:rapidefi/pages/shared/widgets/kext_group_choice_list.dart';
-import 'package:rapidefi/utils/config/models/kernel/kext_group.dart';
-import 'package:rapidefi/utils/config/models/kernel/kernel_kext.dart';
-import 'package:rapidefi/utils/config/presets/sections/config_kext_groups.dart';
+import 'package:quickefi/pages/shared/widgets/kext_group_choice_list.dart';
+import 'package:quickefi/utils/config/models/kernel/kext_group.dart';
+import 'package:quickefi/utils/config/models/kernel/kernel_kext.dart';
+import 'package:quickefi/utils/config/presets/sections/config_kext_groups.dart';
 
 class BrcmWifi extends StatelessWidget {
   final ValueChanged<List<KernelKext>>? onChanged;

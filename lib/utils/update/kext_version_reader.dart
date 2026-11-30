@@ -4,7 +4,7 @@ import 'dart:io';
 import 'package:archive/archive.dart';
 import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
-import 'package:rapidefi/utils/update/runtime_asset_store.dart';
+import 'package:quickefi/utils/update/runtime_asset_store.dart';
 
 /// 读取 Kext 的 CFBundleShortVersionString，用于展示内置/已安装版本。
 class KextVersionReader {

@@ -1,9 +1,9 @@
-import 'package:rapidefi/utils/config/catalogs/bluetooth_nvram/bluetooth_nvram_option.dart';
+import 'package:quickefi/utils/config/catalogs/bluetooth_nvram/bluetooth_nvram_option.dart';
 import 'package:flutter/material.dart';
-import 'package:rapidefi/utils/config/models/nvram/nvram_add.dart';
-import 'package:rapidefi/pages/shared/widgets/choice_list.dart';
-import 'package:rapidefi/pages/shared/widgets/app_ui.dart';
-import 'package:rapidefi/pages/shared/widgets/scrollable_choice_list_panel.dart';
+import 'package:quickefi/utils/config/models/nvram/nvram_add.dart';
+import 'package:quickefi/pages/shared/widgets/choice_list.dart';
+import 'package:quickefi/pages/shared/widgets/app_ui.dart';
+import 'package:quickefi/pages/shared/widgets/scrollable_choice_list_panel.dart';
 
 class BluetoothWidget extends StatefulWidget {
   final ValueChanged<String?>? onChanged;

@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:rapidefi/utils/app_design.dart';
+import 'package:quickefi/utils/app_design.dart';
 
 /// 统一的语义色调。
 enum AppTone { neutral, accent, success, warning, danger }

@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:rapidefi/pages/manual/widgets/connectivity/usb_widget.dart';
-import 'package:rapidefi/utils/app_design.dart';
-import 'package:rapidefi/utils/config/models/uefi/uefi_quirks.dart';
+import 'package:quickefi/pages/manual/widgets/connectivity/usb_widget.dart';
+import 'package:quickefi/utils/app_design.dart';
+import 'package:quickefi/utils/config/models/uefi/uefi_quirks.dart';
 
 void main() {
   testWidgets('USB 定制入口在 USB 页可见', (tester) async {

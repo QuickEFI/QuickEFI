@@ -1,21 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:oktoast/oktoast.dart';
 import 'package:provider/provider.dart';
-import 'package:rapidefi/application/guide/guide_session.dart';
-import 'package:rapidefi/pages/hardware/widgets/efi_build_progress_dialog.dart';
-import 'package:rapidefi/pages/manual/advanced/advanced_config_view.dart';
-import 'package:rapidefi/pages/manual/manual_config_controller.dart';
-import 'package:rapidefi/pages/manual/sections/manual_sections.dart';
-import 'package:rapidefi/pages/shared/widgets/app_ui.dart';
-import 'package:rapidefi/utils/app_design.dart';
-import 'package:rapidefi/utils/config/advanced/advanced_config_document.dart';
-import 'package:rapidefi/utils/config/build/efi_build_options.dart';
-import 'package:rapidefi/utils/config/config_model.dart';
-import 'package:rapidefi/utils/config/services/config_option_provider.dart';
-import 'package:rapidefi/utils/config/services/config_session.dart';
-import 'package:rapidefi/utils/device_util.dart';
-import 'package:rapidefi/utils/file_util.dart';
-import 'package:rapidefi/widgets/state_keep_container.dart';
+import 'package:quickefi/application/guide/guide_session.dart';
+import 'package:quickefi/pages/hardware/widgets/efi_build_progress_dialog.dart';
+import 'package:quickefi/pages/manual/advanced/advanced_config_view.dart';
+import 'package:quickefi/pages/manual/manual_config_controller.dart';
+import 'package:quickefi/pages/manual/sections/manual_sections.dart';
+import 'package:quickefi/pages/shared/widgets/app_ui.dart';
+import 'package:quickefi/utils/app_design.dart';
+import 'package:quickefi/utils/config/advanced/advanced_config_document.dart';
+import 'package:quickefi/utils/config/build/efi_build_options.dart';
+import 'package:quickefi/utils/config/config_model.dart';
+import 'package:quickefi/utils/config/services/config_option_provider.dart';
+import 'package:quickefi/utils/config/services/config_session.dart';
+import 'package:quickefi/utils/device_util.dart';
+import 'package:quickefi/utils/file_util.dart';
+import 'package:quickefi/widgets/state_keep_container.dart';
 
 class ManualPage extends StatefulWidget {
   const ManualPage({
@@ -26,6 +26,7 @@ class ManualPage extends StatefulWidget {
     this.onReady,
     this.guideSession,
     this.onNextStep,
+    this.showAdvancedEditor = true,
   });
 
   final ConfigModel? configModel;
@@ -38,6 +39,10 @@ class ManualPage extends StatefulWidget {
 
   /// 向导里的“下一步”；为空表示不显示。
   final VoidCallback? onNextStep;
+
+  /// 是否在页内显示“简化 / 高级”切换。
+  /// 生成引导使用独立的“高级配置”页面，向导中关闭此入口。
+  final bool showAdvancedEditor;
 
   @override
   State<ManualPage> createState() => _ManualPageState();
@@ -89,6 +94,7 @@ class _ManualPageState extends State<ManualPage> {
   }
 
   void _setAdvancedMode(bool value) {
+    if (!widget.showAdvancedEditor) return;
     if (value == _advancedMode) return;
 
     if (value) {
@@ -192,6 +198,7 @@ class _ManualPageState extends State<ManualPage> {
           children: [
             _ConfigModeBar(
               advanced: _advancedMode,
+              showAdvanced: widget.showAdvancedEditor,
               resetting: _resetting,
               onChanged: _setAdvancedMode,
               onReset: _resetFromHardware,
@@ -227,12 +234,14 @@ class _ManualPageState extends State<ManualPage> {
 class _ConfigModeBar extends StatelessWidget {
   const _ConfigModeBar({
     required this.advanced,
+    required this.showAdvanced,
     required this.resetting,
     required this.onChanged,
     required this.onReset,
   });
 
   final bool advanced;
+  final bool showAdvanced;
   final bool resetting;
   final ValueChanged<bool> onChanged;
   final VoidCallback onReset;
@@ -257,49 +266,51 @@ class _ConfigModeBar extends StatelessWidget {
           constraints: const BoxConstraints(maxWidth: 960),
           child: Row(
             children: [
-              Text(
-                '编辑模式',
-                style: theme.textTheme.labelSmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              Opacity(
-                opacity: loading ? 0.5 : 1,
-                child: Container(
-                  height: 30,
-                  padding: const EdgeInsets.all(2),
-                  decoration: BoxDecoration(
-                    color: palette.surfaceMuted,
-                    borderRadius: BorderRadius.circular(AppRadius.sm),
-                    border: Border.all(color: palette.hairline),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      _segment(
-                        context: context,
-                        label: '简化',
-                        selected: !advanced,
-                        onTap: loading ? null : () => onChanged(false),
-                      ),
-                      _segment(
-                        context: context,
-                        label: '高级',
-                        selected: advanced,
-                        onTap: loading ? null : () => onChanged(true),
-                      ),
-                    ],
+              if (showAdvanced) ...[
+                Text(
+                  '编辑模式',
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
                   ),
                 ),
-              ),
-              const SizedBox(width: 4),
-              InfoDot(
-                message: advanced
-                    ? '高级模式直接编辑 ACPI、Kernel、UEFI 等全部字段，修改会自动写回当前配置。'
-                    : '简化模式按平台、SMBIOS 与驱动推荐生成配置；需要逐项微调时切换到高级模式。',
-                size: 14,
-              ),
+                const SizedBox(width: AppSpacing.sm),
+                Opacity(
+                  opacity: loading ? 0.5 : 1,
+                  child: Container(
+                    height: 30,
+                    padding: const EdgeInsets.all(2),
+                    decoration: BoxDecoration(
+                      color: palette.surfaceMuted,
+                      borderRadius: BorderRadius.circular(AppRadius.sm),
+                      border: Border.all(color: palette.hairline),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        _segment(
+                          context: context,
+                          label: '简化',
+                          selected: !advanced,
+                          onTap: loading ? null : () => onChanged(false),
+                        ),
+                        _segment(
+                          context: context,
+                          label: '高级',
+                          selected: advanced,
+                          onTap: loading ? null : () => onChanged(true),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 4),
+                InfoDot(
+                  message: advanced
+                      ? '高级模式直接编辑 ACPI、Kernel、UEFI 等全部字段，修改会自动写回当前配置。'
+                      : '简化模式按平台、SMBIOS 与驱动推荐生成配置；需要逐项微调时切换到高级模式。',
+                  size: 14,
+                ),
+              ],
               const Spacer(),
               OutlinedButton.icon(
                 onPressed: loading || resetting ? null : onReset,

@@ -1,5 +1,5 @@
-import 'package:rapidefi/utils/config/models/kernel/kernel_kext.dart';
-import 'package:rapidefi/utils/config/models/kernel/kext_group.dart';
+import 'package:quickefi/utils/config/models/kernel/kernel_kext.dart';
+import 'package:quickefi/utils/config/models/kernel/kext_group.dart';
 
 String kextDescriptionLabel(KernelKext kext) {
   final function = kext.function.trim();

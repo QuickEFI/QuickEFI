@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:rapidefi/pages/shared/formatters/kext_label.dart';
-import 'package:rapidefi/pages/shared/widgets/app_ui.dart';
-import 'package:rapidefi/utils/config/models/kernel/kernel_kext.dart';
+import 'package:quickefi/pages/shared/formatters/kext_label.dart';
+import 'package:quickefi/pages/shared/widgets/app_ui.dart';
+import 'package:quickefi/utils/config/models/kernel/kernel_kext.dart';
 
 /// 互斥 Kext 的单选下拉：没有卡片标题，没有复选框。
 class KextSelectDropdown extends StatelessWidget {

@@ -22,7 +22,7 @@
 ----------
 ### **温馨提示**：
 
- **1.RapidEFI工具WiFi板块：目前支持 Intel Wi-Fi , Broadcom Wi-Fi , Atheros Wi-Fi三种常见类型WiFi配置,根据WiFi型号直接勾选，自动应用相关Kext及Patch补丁，无需手动添加(高版本macOS最多需要OCLP补丁)！！！**
+ **1.QuickEFI工具WiFi板块：目前支持 Intel Wi-Fi , Broadcom Wi-Fi , Atheros Wi-Fi三种常见类型WiFi配置,根据WiFi型号直接勾选，自动应用相关Kext及Patch补丁，无需手动添加(高版本macOS最多需要OCLP补丁)！！！**
 
  **2.对于Intel, Broadcom Wi-Fi，会自动添加蓝牙驱动，Atheros Wi-Fi不会自动添加蓝牙驱动,可以在蓝牙板块勾选添加**
 
@@ -41,7 +41,7 @@
 
 注意：驱动方式一和驱动方式二只能选择其中一个,不能同时使用！！！
 
-#### 驱动方式一：使用[AirportItlwm](https://github.com/OpenIntelWireless/itlwm/releases)驱动 (RapidEFI工具WiFi板块直接勾选，自动应用相关Kext及补丁，无需手动添加！！！)
+#### 驱动方式一：使用[AirportItlwm](https://github.com/OpenIntelWireless/itlwm/releases)驱动 (QuickEFI工具WiFi板块直接勾选，自动应用相关Kext及补丁，无需手动添加！！！)
 
 - 1.确保驱动方式二中所有相关驱动及补丁都已经删除干净。
 
@@ -223,7 +223,7 @@ Kernel - Block 中新增补丁：
 注：
    1. 以上这些过时Atheros无线网卡，速度都比较慢，体验也很差，所以一般不建议使用。
 
-   2. 使用RapidEFI工具配置的Atheros无线网卡驱动，最高支持 macOS Sequoia 15.x 系统 (对于macOS Monterey 12.x ~ macOS Sequoia 15.x 系统,需要额外使用OCLP打补丁方可正常使用！！！)
+   2. 使用QuickEFI工具配置的Atheros无线网卡驱动，最高支持 macOS Sequoia 15.x 系统 (对于macOS Monterey 12.x ~ macOS Sequoia 15.x 系统,需要额外使用OCLP打补丁方可正常使用！！！)
 
   macOS Monterey 12.x 及以上所需Kext驱动(注意保持kext顺序)： 点击获取驱动[corecaptureElCap&IO80211ElCap驱动](https://github.com/JeoJay127/OCLP-X/tree/main/payloads/Kexts/Wifi)
 

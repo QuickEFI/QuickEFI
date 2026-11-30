@@ -2,9 +2,9 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:path/path.dart' as p;
-import 'package:rapidefi/utils/device_util.dart';
-import 'package:rapidefi/utils/file_util.dart';
-import 'package:rapidefi/utils/log/log.dart';
+import 'package:quickefi/utils/device_util.dart';
+import 'package:quickefi/utils/file_util.dart';
+import 'package:quickefi/utils/log/log.dart';
 
 /// 磁盘分区（当前主要用于 ESP/EFI）。
 class DiskPartition {

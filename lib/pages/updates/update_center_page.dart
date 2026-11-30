@@ -1,18 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:oktoast/oktoast.dart';
-import 'package:rapidefi/pages/shared/widgets/app_ui.dart';
-import 'package:rapidefi/pages/shared/widgets/config_deck.dart';
-import 'package:rapidefi/utils/app_design.dart';
-import 'package:rapidefi/utils/config/services/config_service.dart';
-import 'package:rapidefi/utils/constant.dart';
-import 'package:rapidefi/utils/file_util.dart';
-import 'package:rapidefi/utils/update/kext_update_catalog.dart';
-import 'package:rapidefi/utils/update/kext_version_reader.dart';
-import 'package:rapidefi/utils/update/oc_kext_update_service.dart';
-import 'package:rapidefi/utils/update/oc_version_notifier.dart';
-import 'package:rapidefi/utils/update/runtime_asset_store.dart';
-import 'package:rapidefi/utils/update/update_mirror.dart';
-import 'package:rapidefi/utils/update/update_release.dart';
+import 'package:quickefi/pages/shared/widgets/app_ui.dart';
+import 'package:quickefi/pages/shared/widgets/config_deck.dart';
+import 'package:quickefi/utils/app_design.dart';
+import 'package:quickefi/utils/config/services/config_service.dart';
+import 'package:quickefi/utils/constant.dart';
+import 'package:quickefi/utils/file_util.dart';
+import 'package:quickefi/utils/update/kext_update_catalog.dart';
+import 'package:quickefi/utils/update/kext_version_reader.dart';
+import 'package:quickefi/utils/update/oc_kext_update_service.dart';
+import 'package:quickefi/utils/update/oc_version_notifier.dart';
+import 'package:quickefi/utils/update/runtime_asset_store.dart';
+import 'package:quickefi/utils/update/update_mirror.dart';
+import 'package:quickefi/utils/update/update_release.dart';
 import 'package:sp_util/sp_util.dart';
 
 class UpdateCenterPage extends StatefulWidget {

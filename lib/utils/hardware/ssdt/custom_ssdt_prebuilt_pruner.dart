@@ -1,5 +1,5 @@
-import 'package:rapidefi/utils/config/config_model.dart';
-import 'package:rapidefi/utils/hardware/ssdt/ssdt_selection.dart';
+import 'package:quickefi/utils/config/config_model.dart';
+import 'package:quickefi/utils/hardware/ssdt/ssdt_selection.dart';
 
 Set<String> customSsdtManagedAmlPaths(SsdtSelection selection) {
   final paths = selection.items

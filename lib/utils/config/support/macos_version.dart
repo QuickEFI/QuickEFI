@@ -1,4 +1,4 @@
-import 'package:rapidefi/utils/config/config_model.dart';
+import 'package:quickefi/utils/config/config_model.dart';
 
 class MacOSVersionInfo {
   const MacOSVersionInfo({

@@ -2,8 +2,8 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
-import 'package:rapidefi/utils/update/github_releases.dart';
-import 'package:rapidefi/utils/update/update_http.dart';
+import 'package:quickefi/utils/update/github_releases.dart';
+import 'package:quickefi/utils/update/update_http.dart';
 
 class OclpAcceleration {
   const OclpAcceleration(this.label, this.prefix);

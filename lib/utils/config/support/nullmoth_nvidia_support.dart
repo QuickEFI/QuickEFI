@@ -1,10 +1,10 @@
-import 'package:rapidefi/utils/config/config_model.dart';
-import 'package:rapidefi/utils/config/models/kernel/kernel_block_item.dart';
-import 'package:rapidefi/utils/config/models/kernel/kernel_kext.dart';
-import 'package:rapidefi/utils/config/models/nvram/nvram_add_item.dart';
-import 'package:rapidefi/utils/config/models/nvram/nvram_delete_item.dart';
-import 'package:rapidefi/utils/config/presets/sections/config_kernel.dart';
-import 'package:rapidefi/utils/config/presets/sections/config_nvram.dart';
+import 'package:quickefi/utils/config/config_model.dart';
+import 'package:quickefi/utils/config/models/kernel/kernel_block_item.dart';
+import 'package:quickefi/utils/config/models/kernel/kernel_kext.dart';
+import 'package:quickefi/utils/config/models/nvram/nvram_add_item.dart';
+import 'package:quickefi/utils/config/models/nvram/nvram_delete_item.dart';
+import 'package:quickefi/utils/config/presets/sections/config_kernel.dart';
+import 'package:quickefi/utils/config/presets/sections/config_nvram.dart';
 
 /// NullMoth NVIDIA（Turing/RTX）驱动所需的 OpenCore 配置。
 class NullMothNvidiaSupport {

@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart' as material;
 import 'package:flutter_acrylic/flutter_acrylic.dart';
 import 'package:fluent_ui/fluent_ui.dart';
-import 'package:rapidefi/extension/color_extension.dart';
-import 'package:rapidefi/utils/device_util.dart';
+import 'package:quickefi/extension/color_extension.dart';
+import 'package:quickefi/utils/device_util.dart';
 import 'package:sp_util/sp_util.dart';
 
 import 'constant.dart';

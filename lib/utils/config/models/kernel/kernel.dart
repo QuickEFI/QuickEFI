@@ -1,6 +1,6 @@
-import 'package:rapidefi/utils/config/models/kernel/kernel_emulate.dart';
-import 'package:rapidefi/utils/config/models/kernel/kernel_quirks.dart';
-import 'package:rapidefi/utils/config/models/kernel/kernel_scheme.dart';
+import 'package:quickefi/utils/config/models/kernel/kernel_emulate.dart';
+import 'package:quickefi/utils/config/models/kernel/kernel_quirks.dart';
+import 'package:quickefi/utils/config/models/kernel/kernel_scheme.dart';
 import 'kernel_block_item.dart';
 import 'kernel_force_item.dart';
 import 'kernel_kext.dart';

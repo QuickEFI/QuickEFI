@@ -1,5 +1,5 @@
-import 'package:rapidefi/utils/config/config_model.dart';
-import 'package:rapidefi/utils/config/models/enums/config_enums.dart';
+import 'package:quickefi/utils/config/config_model.dart';
+import 'package:quickefi/utils/config/models/enums/config_enums.dart';
 
 class PlatformCodeRegistry {
   PlatformCodeRegistry._();

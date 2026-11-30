@@ -2,14 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:oktoast/oktoast.dart';
 import 'package:provider/provider.dart';
-import 'package:rapidefi/application/guide/guide_session.dart';
-import 'package:rapidefi/pages/manual/manual_page.dart';
-import 'package:rapidefi/pages/shared/widgets/app_ui.dart';
-import 'package:rapidefi/utils/app_design.dart';
-import 'package:rapidefi/utils/config/config_model.dart';
-import 'package:rapidefi/utils/config/services/config_apply_inbox.dart';
+import 'package:quickefi/application/guide/guide_session.dart';
+import 'package:quickefi/pages/manual/manual_page.dart';
+import 'package:quickefi/pages/shared/widgets/app_ui.dart';
+import 'package:quickefi/utils/app_design.dart';
+import 'package:quickefi/utils/config/config_model.dart';
+import 'package:quickefi/utils/config/services/config_apply_inbox.dart';
 
-import 'package:rapidefi/pages/update_check.dart';
+import 'package:quickefi/pages/update_check.dart';
 
 class WizardPage extends StatefulWidget {
   const WizardPage({super.key});
@@ -55,7 +55,8 @@ class _WizardPageState extends State<WizardPage> {
         children: [
           AppPageHeader(
             title: '设置向导',
-            subtitle: '按平台与驱动逐步确认后生成 EFI；需要自动匹配时从左侧「硬件信息」生成配置。',
+            subtitle: '按平台与驱动逐步确认后生成 EFI；需要逐项微调时使用左侧「高级配置」，'
+                '那里的修改不会被这里的简化流程覆盖。',
             padding: const EdgeInsets.fromLTRB(
               AppSpacing.pageGutter,
               AppSpacing.xl,
@@ -68,6 +69,7 @@ class _WizardPageState extends State<WizardPage> {
               key: ValueKey('manual-$_manualRevision'),
               configModel: _manualConfig,
               guideSession: context.read<GuideSession>(),
+              showAdvancedEditor: false,
               onNextStep: () => context.go('/guide/ssdt'),
             ),
           ),

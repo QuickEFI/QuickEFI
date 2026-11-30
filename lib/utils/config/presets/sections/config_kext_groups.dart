@@ -1,5 +1,5 @@
-import 'package:rapidefi/utils/config/models/kernel/kext_group.dart';
-import 'package:rapidefi/utils/config/presets/sections/config_kernel.dart';
+import 'package:quickefi/utils/config/models/kernel/kext_group.dart';
+import 'package:quickefi/utils/config/presets/sections/config_kernel.dart';
 
 class ConfigKextGroups {
   ConfigKextGroups._();

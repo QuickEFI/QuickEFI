@@ -1,9 +1,9 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:oktoast/oktoast.dart';
-import 'package:rapidefi/utils/app_design.dart';
-import 'package:rapidefi/utils/usb/usb_mapping_models.dart';
-import 'package:rapidefi/utils/usb/usb_mapping_service.dart';
+import 'package:quickefi/utils/app_design.dart';
+import 'package:quickefi/utils/usb/usb_mapping_models.dart';
+import 'package:quickefi/utils/usb/usb_mapping_service.dart';
 
 /// USB 端口映射：扫描本机端口、设置类型并生成 UTBMap.kext。
 class UsbMappingDialog extends StatefulWidget {

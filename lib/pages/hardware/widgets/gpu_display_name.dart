@@ -1,5 +1,5 @@
-import 'package:rapidefi/utils/hardware/analysis/gpu_compatibility_data.dart';
-import 'package:rapidefi/utils/hardware/analysis/hardware_utils.dart';
+import 'package:quickefi/utils/hardware/analysis/gpu_compatibility_data.dart';
+import 'package:quickefi/utils/hardware/analysis/hardware_utils.dart';
 
 String hardwareGpuDisplayName(
   String fallbackName,

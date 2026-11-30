@@ -1,9 +1,9 @@
-import 'package:rapidefi/utils/config/models/enums/config_enums.dart';
-import 'package:rapidefi/utils/hardware/analysis/gpu_compatibility_data.dart';
-import 'package:rapidefi/utils/hardware/analysis/hardware_analysis.dart';
-import 'package:rapidefi/utils/hardware/config/hardware_gpu_topology.dart';
-import 'package:rapidefi/utils/log/log.dart';
-import 'package:rapidefi/utils/ssdttool/table.dart';
+import 'package:quickefi/utils/config/models/enums/config_enums.dart';
+import 'package:quickefi/utils/hardware/analysis/gpu_compatibility_data.dart';
+import 'package:quickefi/utils/hardware/analysis/hardware_analysis.dart';
+import 'package:quickefi/utils/hardware/config/hardware_gpu_topology.dart';
+import 'package:quickefi/utils/log/log.dart';
+import 'package:quickefi/utils/ssdttool/table.dart';
 
 class AcpiDeviceBlockPlan {
   const AcpiDeviceBlockPlan({

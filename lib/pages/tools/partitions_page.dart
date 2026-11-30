@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:oktoast/oktoast.dart';
-import 'package:rapidefi/pages/shared/widgets/app_ui.dart';
-import 'package:rapidefi/utils/app_design.dart';
-import 'package:rapidefi/utils/device_util.dart';
-import 'package:rapidefi/utils/file_util.dart';
-import 'package:rapidefi/utils/storage/partition_service.dart';
+import 'package:quickefi/pages/shared/widgets/app_ui.dart';
+import 'package:quickefi/utils/app_design.dart';
+import 'package:quickefi/utils/device_util.dart';
+import 'package:quickefi/utils/file_util.dart';
+import 'package:quickefi/utils/storage/partition_service.dart';
 
 /// 分区挂载：列出 ESP/EFI 分区，挂载、打开、卸载。
 class PartitionsPage extends StatefulWidget {

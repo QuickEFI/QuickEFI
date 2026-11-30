@@ -1,23 +1,23 @@
 import 'package:flutter/material.dart';
-import 'package:rapidefi/pages/shared/widgets/app_ui.dart';
-import 'package:rapidefi/pages/update_check.dart';
-import 'package:rapidefi/utils/app_design.dart';
-import 'package:rapidefi/utils/app_info.dart';
-import 'package:rapidefi/utils/image_util.dart';
+import 'package:quickefi/pages/shared/widgets/app_ui.dart';
+import 'package:quickefi/pages/update_check.dart';
+import 'package:quickefi/utils/app_design.dart';
+import 'package:quickefi/utils/app_info.dart';
+import 'package:quickefi/utils/image_util.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 const String _copyrightNotice = '''
-版权所有（C）2024 JeoJay
+版权所有（C）2024 JeoJay（上游 RapidEFI）
 
-使用许可
+QuickEFI 是 RapidEFI 的 fork，按 GNU Affero 通用公共许可证第 3 版（AGPL-3.0）发布。
 
-允许个人或组织在以下条件下使用：
+你可以自由使用、修改和再分发本程序，但必须：
+1. 保留原始版权与许可声明；
+2. 以 AGPL-3.0 分发修改后的源代码；
+3. 不额外增加限制性条款。
 
-1. 非商业用途：本软件完全免费且开源，仅限非商业用途，禁止售卖。
-2. 注明出处：转载、引用或第三方使用必须注明本软件由 JeoJay 开发。
-3. 不得修改版权声明：转载或使用本软件内容时，不得删除原始版权信息。
-
-免责声明：本软件按“原样”提供，不提供任何明示或暗示的担保。版权所有人不对使用本软件产生的任何直接或间接损害承担责任。
+上游项目：https://github.com/JeoJay127/RapidEFI-Tool
+免责声明：本程序按“原样”提供，不提供任何明示或暗示的担保。
 ''';
 
 class AboutPage extends StatefulWidget {
@@ -54,7 +54,7 @@ class _AboutPageState extends State<AboutPage> {
         children: [
           const AppPageHeader(
             title: '关于项目',
-            subtitle: 'RapidEFI 是免费、开源、离线的 OpenCore EFI 配置工具。',
+            subtitle: 'QuickEFI 是免费、开源、离线的 OpenCore EFI 配置与引导生成工具。',
             leading: AppIconBadge(icon: Icons.info_outline_rounded),
           ),
           Expanded(
@@ -88,7 +88,7 @@ class _AboutPageState extends State<AboutPage> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    'RapidEFI',
+                                    'QuickEFI',
                                     style: theme.textTheme.titleLarge?.copyWith(
                                       fontSize: 20,
                                       fontWeight: FontWeight.w700,
@@ -158,10 +158,20 @@ class _AboutPageState extends State<AboutPage> {
                               children: [
                                 OutlinedButton.icon(
                                   onPressed: () => _open(
-                                    'https://github.com/JeoJay127/RapidEFI-Tool',
+                                    'https://github.com/QuickEFI/QuickEFI',
                                   ),
                                   icon: const Icon(Icons.code_rounded, size: 17),
                                   label: const Text('GitHub'),
+                                ),
+                                OutlinedButton.icon(
+                                  onPressed: () => _open(
+                                    'https://github.com/JeoJay127/RapidEFI-Tool',
+                                  ),
+                                  icon: const Icon(
+                                    Icons.history_edu_rounded,
+                                    size: 17,
+                                  ),
+                                  label: const Text('上游 RapidEFI'),
                                 ),
                                 OutlinedButton.icon(
                                   onPressed: () => _open(
@@ -175,7 +185,7 @@ class _AboutPageState extends State<AboutPage> {
                                 ),
                                 OutlinedButton.icon(
                                   onPressed: () => _open(
-                                    'https://github.com/JeoJay127/RapidEFI-Tool/blob/main/docs/成功案例.md',
+                                    'https://github.com/QuickEFI/QuickEFI/blob/main/docs/成功案例.md',
                                   ),
                                   icon: const Icon(
                                     Icons.verified_outlined,
@@ -212,7 +222,7 @@ class _AboutPageState extends State<AboutPage> {
                                   ),
                                   const SizedBox(height: AppSpacing.sm),
                                   Text(
-                                    '如果 RapidEFI 帮到了你，可以请开发者喝杯奶茶。',
+                                    '如果 QuickEFI 帮到了你，可以请原作者喝杯奶茶。',
                                     style: theme.textTheme.bodySmall?.copyWith(
                                       color:
                                           theme.colorScheme.onSurfaceVariant,
@@ -287,7 +297,7 @@ class _AboutPageState extends State<AboutPage> {
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           Text(
-                            '© 2024 JeoJay · 非商业使用',
+                            '© 2024 JeoJay · AGPL-3.0',
                             style: theme.textTheme.labelSmall?.copyWith(
                               color: theme.colorScheme.onSurfaceVariant,
                             ),

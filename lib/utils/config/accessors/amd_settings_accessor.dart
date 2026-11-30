@@ -1,12 +1,12 @@
 import 'dart:typed_data';
 
-import 'package:rapidefi/extension/int_extension.dart';
-import 'package:rapidefi/extension/string_extension.dart';
-import 'package:rapidefi/utils/config/config_model.dart';
-import 'package:rapidefi/utils/config/models/enums/config_enums.dart';
-import 'package:rapidefi/utils/config/presets/patches/kernel_patch.dart';
-import 'package:rapidefi/utils/config/presets/sections/config_kernel.dart';
-import 'package:rapidefi/utils/config/models/kernel/kernel_patch_item.dart';
+import 'package:quickefi/extension/int_extension.dart';
+import 'package:quickefi/extension/string_extension.dart';
+import 'package:quickefi/utils/config/config_model.dart';
+import 'package:quickefi/utils/config/models/enums/config_enums.dart';
+import 'package:quickefi/utils/config/presets/patches/kernel_patch.dart';
+import 'package:quickefi/utils/config/presets/sections/config_kernel.dart';
+import 'package:quickefi/utils/config/models/kernel/kernel_patch_item.dart';
 
 class AmdSettingsAccessor {
   AmdSettingsAccessor._();

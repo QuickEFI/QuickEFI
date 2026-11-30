@@ -1,19 +1,26 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:oktoast/oktoast.dart';
-import 'package:rapidefi/pages/shared/widgets/app_ui.dart';
-import 'package:rapidefi/utils/app_design.dart';
-import 'package:rapidefi/utils/config/advanced/advanced_config_document.dart';
-import 'package:rapidefi/utils/config/advanced/advanced_config_labels.dart';
-import 'package:rapidefi/utils/config/models/platform_info/pi_generic.dart';
-import 'package:rapidefi/utils/config/support/smbios_code_service.dart';
+import 'package:quickefi/pages/shared/widgets/app_ui.dart';
+import 'package:quickefi/utils/app_design.dart';
+import 'package:quickefi/utils/config/advanced/advanced_config_document.dart';
+import 'package:quickefi/utils/config/advanced/advanced_config_labels.dart';
+import 'package:quickefi/utils/config/models/platform_info/pi_generic.dart';
+import 'package:quickefi/utils/config/support/smbios_code_service.dart';
 
 /// 高级配置视图：以 OpenCore 的八个顶层分区为骨架，
 /// 分区内再按数据结构分组，列表项可展开编辑，兼顾覆盖面与层次。
 class AdvancedConfigView extends StatefulWidget {
-  const AdvancedConfigView({super.key, required this.document});
+  const AdvancedConfigView({
+    super.key,
+    required this.document,
+    this.showTitle = true,
+  });
 
   final AdvancedConfigDocument document;
+
+  /// 独立页面已有标题时关闭视图内的标题与说明。
+  final bool showTitle;
 
   @override
   State<AdvancedConfigView> createState() => _AdvancedConfigViewState();
@@ -163,29 +170,31 @@ class _AdvancedConfigViewState extends State<AdvancedConfigView> {
     return Row(
       children: [
         Expanded(
-          child: Row(
-            children: [
-              Text(
-                '高级配置',
-                style: theme.textTheme.titleSmall?.copyWith(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              const SizedBox(width: 6),
-              const InfoDot(
-                message: '高级模式直接编辑当前配置的每个 OpenCore 字段，修改会自动写回配置；'
-                    '简化模式中的平台、SMBIOS、Kext 等推荐逻辑不会自动覆盖这里的手工值。',
-                size: 14,
-              ),
-              const SizedBox(width: AppSpacing.md),
-              const AppPill(
-                '自动写回',
-                tone: AppTone.neutral,
-                icon: Icons.bolt_rounded,
-              ),
-            ],
-          ),
+          child: widget.showTitle
+              ? Row(
+                  children: [
+                    Text(
+                      '高级配置',
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    const InfoDot(
+                      message: '高级模式直接编辑当前配置的每个 OpenCore 字段，修改会自动写回配置；'
+                          '简化模式中的平台、SMBIOS、Kext 等推荐逻辑不会自动覆盖这里的手工值。',
+                      size: 14,
+                    ),
+                    const SizedBox(width: AppSpacing.md),
+                    const AppPill(
+                      '自动写回',
+                      tone: AppTone.neutral,
+                      icon: Icons.bolt_rounded,
+                    ),
+                  ],
+                )
+              : const SizedBox.shrink(),
         ),
         SizedBox(
           width: 260,

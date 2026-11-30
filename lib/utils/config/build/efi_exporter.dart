@@ -2,16 +2,16 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:path/path.dart';
-import 'package:rapidefi/extension/bool_extension.dart';
-import 'package:rapidefi/extension/int_extension.dart';
-import 'package:rapidefi/pages/history/history_event_notifier.dart';
-import 'package:rapidefi/pages/history/model/history_model.dart';
-import 'package:rapidefi/utils/asset_util.dart';
-import 'package:rapidefi/utils/config/build/config_draft.dart';
-import 'package:rapidefi/utils/config/build/efi_asset_plan.dart';
-import 'package:rapidefi/utils/config/services/config_service.dart';
-import 'package:rapidefi/utils/constant.dart';
-import 'package:rapidefi/utils/file_util.dart';
+import 'package:quickefi/extension/bool_extension.dart';
+import 'package:quickefi/extension/int_extension.dart';
+import 'package:quickefi/pages/history/history_event_notifier.dart';
+import 'package:quickefi/pages/history/model/history_model.dart';
+import 'package:quickefi/utils/asset_util.dart';
+import 'package:quickefi/utils/config/build/config_draft.dart';
+import 'package:quickefi/utils/config/build/efi_asset_plan.dart';
+import 'package:quickefi/utils/config/services/config_service.dart';
+import 'package:quickefi/utils/constant.dart';
+import 'package:quickefi/utils/file_util.dart';
 import 'package:sp_util/sp_util.dart';
 
 class EfiExporter {

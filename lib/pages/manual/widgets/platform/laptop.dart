@@ -1,14 +1,14 @@
 import 'package:fluent_ui/fluent_ui.dart';
-import 'package:rapidefi/pages/manual/widgets/platform/battery.dart';
-import 'package:rapidefi/pages/manual/widgets/platform/laptop_other.dart';
-import 'package:rapidefi/pages/manual/widgets/platform/sensor.dart';
-import 'package:rapidefi/pages/shared/widgets/title_card.dart';
-import 'package:rapidefi/pages/manual/widgets/platform/touchpad.dart';
-import 'package:rapidefi/utils/config/models/kernel/kext_group.dart';
-import 'package:rapidefi/utils/config/models/kernel/kernel_kext.dart';
-import 'package:rapidefi/utils/config/presets/sections/config_kext_groups.dart';
-import 'package:rapidefi/utils/config/presets/sections/config_kernel.dart';
-import 'package:rapidefi/widgets/state_keep_container.dart';
+import 'package:quickefi/pages/manual/widgets/platform/battery.dart';
+import 'package:quickefi/pages/manual/widgets/platform/laptop_other.dart';
+import 'package:quickefi/pages/manual/widgets/platform/sensor.dart';
+import 'package:quickefi/pages/shared/widgets/title_card.dart';
+import 'package:quickefi/pages/manual/widgets/platform/touchpad.dart';
+import 'package:quickefi/utils/config/models/kernel/kext_group.dart';
+import 'package:quickefi/utils/config/models/kernel/kernel_kext.dart';
+import 'package:quickefi/utils/config/presets/sections/config_kext_groups.dart';
+import 'package:quickefi/utils/config/presets/sections/config_kernel.dart';
+import 'package:quickefi/widgets/state_keep_container.dart';
 
 // 笔记本特有驱动
 class LaptopWidget extends StatefulWidget {

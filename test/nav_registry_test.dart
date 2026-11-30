@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:rapidefi/application/nav_registry.dart';
+import 'package:quickefi/application/nav_registry.dart';
 
 void main() {
   test('侧栏标题宽度不超过 8（中文 2、其它 1）', () {
@@ -39,8 +39,25 @@ void main() {
 
   test('标题栏显示“分组 · 页面”', () {
     expect(navTitleBarLabel('/guide/generate'), '生成引导 · 生成引导');
+    expect(navTitleBarLabel('/guide/advanced'), '生成引导 · 高级配置');
     expect(navTitleBarLabel('/tools/faq'), '实用工具 · 常见问题');
     expect(navTitleBarLabel('/hardware'), '硬件信息');
     expect(navTitleBarLabel('/settings'), '偏好设置');
+  });
+
+  test('高级配置排在主题管理之后，生成引导排在历史记录之前', () {
+    final paths = guideNavGroup.entries.map((entry) => entry.path).toList();
+    expect(
+      paths.indexOf('/guide/theme'),
+      lessThan(paths.indexOf('/guide/advanced')),
+    );
+    expect(
+      paths.indexOf('/guide/advanced'),
+      lessThan(paths.indexOf('/guide/generate')),
+    );
+    expect(
+      paths.indexOf('/guide/generate'),
+      lessThan(paths.indexOf('/guide/history')),
+    );
   });
 }

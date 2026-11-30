@@ -3,8 +3,8 @@ import 'dart:io';
 import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
-import 'package:rapidefi/utils/image/image_market.dart';
-import 'package:rapidefi/utils/update/update_http.dart';
+import 'package:quickefi/utils/image/image_market.dart';
+import 'package:quickefi/utils/update/update_http.dart';
 
 class _DigestSink implements Sink<Digest> {
   Digest? value;

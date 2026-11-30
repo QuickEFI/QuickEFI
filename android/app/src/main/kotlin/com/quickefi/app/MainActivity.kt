@@ -1,4 +1,4 @@
-package com.jeojay.rapidefi
+package com.quickefi.app
 
 import io.flutter.embedding.android.FlutterActivity
 

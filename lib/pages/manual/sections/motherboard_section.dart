@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:rapidefi/pages/manual/manual_config_controller.dart';
-import 'package:rapidefi/pages/manual/widgets/platform/motherboard_selector.dart';
-import 'package:rapidefi/utils/config/models/acpi/acpi_add_item.dart';
-import 'package:rapidefi/utils/config/models/kernel/kernel_kext.dart';
-import 'package:rapidefi/utils/config/models/kernel/kernel_patch_item.dart';
-import 'package:rapidefi/utils/config/models/motherboard/mbconf_model.dart';
-import 'package:rapidefi/utils/config/models/nvram/nvram_add_item.dart';
-import 'package:rapidefi/utils/config/accessors/device_properties_accessor.dart';
+import 'package:quickefi/pages/manual/manual_config_controller.dart';
+import 'package:quickefi/pages/manual/widgets/platform/motherboard_selector.dart';
+import 'package:quickefi/utils/config/models/acpi/acpi_add_item.dart';
+import 'package:quickefi/utils/config/models/kernel/kernel_kext.dart';
+import 'package:quickefi/utils/config/models/kernel/kernel_patch_item.dart';
+import 'package:quickefi/utils/config/models/motherboard/mbconf_model.dart';
+import 'package:quickefi/utils/config/models/nvram/nvram_add_item.dart';
+import 'package:quickefi/utils/config/accessors/device_properties_accessor.dart';
 
 /// 主板配置选择区块 — 连接 ManualConfigController
 class MotherboardSectionView extends StatelessWidget {

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:rapidefi/utils/app_design.dart';
-import 'package:rapidefi/utils/file_util.dart';
-import 'package:rapidefi/utils/log/logwidet.dart';
+import 'package:quickefi/utils/app_design.dart';
+import 'package:quickefi/utils/file_util.dart';
+import 'package:quickefi/utils/log/logwidet.dart';
 
 class EfiBuildProgressHandle {
   EfiBuildProgressHandle._(this._context);

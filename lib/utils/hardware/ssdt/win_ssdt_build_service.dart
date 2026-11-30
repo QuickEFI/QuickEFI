@@ -1,16 +1,16 @@
 import 'dart:io';
 
 import 'package:path/path.dart' as path;
-import 'package:rapidefi/utils/config/build/config_draft.dart';
-import 'package:rapidefi/utils/config/models/enums/config_enums.dart';
-import 'package:rapidefi/utils/hardware/analysis/gpu_compatibility_data.dart';
-import 'package:rapidefi/utils/hardware/analysis/hardware_analysis.dart';
-import 'package:rapidefi/utils/hardware/ssdt/hardware_pci_disable_planner.dart';
-import 'package:rapidefi/utils/hardware/ssdt/ssdt_selection.dart';
-import 'package:rapidefi/utils/log/log.dart';
-import 'package:rapidefi/utils/ssdttool/config.dart';
-import 'package:rapidefi/utils/ssdttool/manager.dart';
-import 'package:rapidefi/utils/ssdttool/table.dart';
+import 'package:quickefi/utils/config/build/config_draft.dart';
+import 'package:quickefi/utils/config/models/enums/config_enums.dart';
+import 'package:quickefi/utils/hardware/analysis/gpu_compatibility_data.dart';
+import 'package:quickefi/utils/hardware/analysis/hardware_analysis.dart';
+import 'package:quickefi/utils/hardware/ssdt/hardware_pci_disable_planner.dart';
+import 'package:quickefi/utils/hardware/ssdt/ssdt_selection.dart';
+import 'package:quickefi/utils/log/log.dart';
+import 'package:quickefi/utils/ssdttool/config.dart';
+import 'package:quickefi/utils/ssdttool/manager.dart';
+import 'package:quickefi/utils/ssdttool/table.dart';
 
 class WinSsdtBuildService {
   const WinSsdtBuildService();
@@ -52,7 +52,7 @@ class WinSsdtBuildService {
     Directory? workDir;
     try {
       final ssdtWorkDir = await Directory.systemTemp.createTemp(
-        'rapidefi_ssdt_',
+        'quickefi_ssdt_',
       );
       workDir = ssdtWorkDir;
       final manager = ACPIToolManager(

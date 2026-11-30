@@ -6,17 +6,17 @@ import 'package:flutter/material.dart';
 import 'package:oktoast/oktoast.dart';
 import 'package:path/path.dart' as p;
 import 'package:provider/provider.dart';
-import 'package:rapidefi/pages/shared/widgets/app_ui.dart';
-import 'package:rapidefi/utils/app_design.dart';
-import 'package:rapidefi/utils/device_util.dart';
-import 'package:rapidefi/utils/file_util.dart';
-import 'package:rapidefi/utils/image/image_download_service.dart';
-import 'package:rapidefi/utils/image/image_market.dart';
-import 'package:rapidefi/utils/image/image_writer_service.dart';
-import 'package:rapidefi/utils/image/r_drive_service.dart';
-import 'package:rapidefi/utils/image/usb_disk_service.dart';
-import 'package:rapidefi/utils/remote/remote_index_service.dart';
-import 'package:rapidefi/utils/theme.dart';
+import 'package:quickefi/pages/shared/widgets/app_ui.dart';
+import 'package:quickefi/utils/app_design.dart';
+import 'package:quickefi/utils/device_util.dart';
+import 'package:quickefi/utils/file_util.dart';
+import 'package:quickefi/utils/image/image_download_service.dart';
+import 'package:quickefi/utils/image/image_market.dart';
+import 'package:quickefi/utils/image/image_writer_service.dart';
+import 'package:quickefi/utils/image/r_drive_service.dart';
+import 'package:quickefi/utils/image/usb_disk_service.dart';
+import 'package:quickefi/utils/remote/remote_index_service.dart';
+import 'package:quickefi/utils/theme.dart';
 
 /// 镜像管理：下载安装镜像，或把镜像写入 U 盘。
 class ImagesPage extends StatefulWidget {

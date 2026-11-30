@@ -2,30 +2,30 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:path/path.dart' as path;
-import 'package:rapidefi/extension/string_extension.dart';
-import 'package:rapidefi/utils/config/accessors/amd_settings_accessor.dart';
-import 'package:rapidefi/utils/config/config_model.dart';
-import 'package:rapidefi/utils/config/build/config_draft.dart';
-import 'package:rapidefi/utils/config/build/efi_build_options.dart';
-import 'package:rapidefi/utils/config/models/acpi/acpi_add_item.dart';
-import 'package:rapidefi/utils/config/models/device_properties/igpu_model.dart';
-import 'package:rapidefi/utils/config/models/enums/brand_enum.dart';
-import 'package:rapidefi/utils/config/models/enums/config_enums.dart';
-import 'package:rapidefi/utils/config/models/kernel/kernel_kext.dart';
-import 'package:rapidefi/utils/config/models/uefi/uefi_drivers_item.dart';
-import 'package:rapidefi/utils/config/presets/patches/kernel_patch.dart';
-import 'package:rapidefi/utils/config/presets/platform_profiles/platform_configs.dart';
-import 'package:rapidefi/utils/config/presets/sections/config_acpi.dart';
-import 'package:rapidefi/utils/config/presets/sections/config_device_properties.dart';
-import 'package:rapidefi/utils/config/presets/sections/config_kext_groups.dart';
-import 'package:rapidefi/utils/config/presets/sections/config_kernel.dart';
-import 'package:rapidefi/utils/config/presets/sections/config_nvram.dart';
-import 'package:rapidefi/utils/config/services/config_session.dart';
-import 'package:rapidefi/utils/config/services/config_model_editor.dart';
-import 'package:rapidefi/utils/config/services/config_service.dart';
-import 'package:rapidefi/utils/config/support/smbios_compatibility.dart';
-import 'package:rapidefi/utils/config/support/smbios_util.dart';
-import 'package:rapidefi/utils/log/log.dart';
+import 'package:quickefi/extension/string_extension.dart';
+import 'package:quickefi/utils/config/accessors/amd_settings_accessor.dart';
+import 'package:quickefi/utils/config/config_model.dart';
+import 'package:quickefi/utils/config/build/config_draft.dart';
+import 'package:quickefi/utils/config/build/efi_build_options.dart';
+import 'package:quickefi/utils/config/models/acpi/acpi_add_item.dart';
+import 'package:quickefi/utils/config/models/device_properties/igpu_model.dart';
+import 'package:quickefi/utils/config/models/enums/brand_enum.dart';
+import 'package:quickefi/utils/config/models/enums/config_enums.dart';
+import 'package:quickefi/utils/config/models/kernel/kernel_kext.dart';
+import 'package:quickefi/utils/config/models/uefi/uefi_drivers_item.dart';
+import 'package:quickefi/utils/config/presets/patches/kernel_patch.dart';
+import 'package:quickefi/utils/config/presets/platform_profiles/platform_configs.dart';
+import 'package:quickefi/utils/config/presets/sections/config_acpi.dart';
+import 'package:quickefi/utils/config/presets/sections/config_device_properties.dart';
+import 'package:quickefi/utils/config/presets/sections/config_kext_groups.dart';
+import 'package:quickefi/utils/config/presets/sections/config_kernel.dart';
+import 'package:quickefi/utils/config/presets/sections/config_nvram.dart';
+import 'package:quickefi/utils/config/services/config_session.dart';
+import 'package:quickefi/utils/config/services/config_model_editor.dart';
+import 'package:quickefi/utils/config/services/config_service.dart';
+import 'package:quickefi/utils/config/support/smbios_compatibility.dart';
+import 'package:quickefi/utils/config/support/smbios_util.dart';
+import 'package:quickefi/utils/log/log.dart';
 
 class ConfigRuleEngine {
   const ConfigRuleEngine(this.configService);
@@ -47,6 +47,8 @@ class ConfigRuleEngine {
     configService.normalizeRuntimeConfigModel();
     preOptions();
     await updateSMBIOS();
+    // 生成前最后一次写回高级手工值，确保它们进入 config.plist。
+    configService.reapplyAdvancedOverrides();
 
     final outputDirectory =
         options.outDirectory ?? configService.outputDirectory;

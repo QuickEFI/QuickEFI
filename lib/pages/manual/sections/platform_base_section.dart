@@ -1,19 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:rapidefi/pages/manual/manual_config_controller.dart';
-import 'package:rapidefi/pages/manual/sections/motherboard_section.dart';
-import 'package:rapidefi/pages/manual/widgets/platform/amd.dart';
-import 'package:rapidefi/pages/manual/widgets/platform/cpu.dart';
-import 'package:rapidefi/pages/manual/widgets/platform/laptop.dart';
-import 'package:rapidefi/pages/manual/widgets/platform/os_version.dart';
-import 'package:rapidefi/pages/manual/widgets/platform/plantform.dart';
-import 'package:rapidefi/pages/manual/widgets/platform/plantform_info.dart';
-import 'package:rapidefi/pages/manual/widgets/platform/smbios.dart';
-import 'package:rapidefi/pages/shared/widgets/config_deck.dart';
-import 'package:rapidefi/utils/app_design.dart';
-import 'package:rapidefi/utils/config/accessors/amd_settings_accessor.dart';
-import 'package:rapidefi/utils/config/config_model.dart';
-import 'package:rapidefi/utils/config/support/smbios_compatibility.dart';
+import 'package:quickefi/pages/manual/manual_config_controller.dart';
+import 'package:quickefi/pages/manual/sections/motherboard_section.dart';
+import 'package:quickefi/pages/manual/widgets/platform/amd.dart';
+import 'package:quickefi/pages/manual/widgets/platform/cpu.dart';
+import 'package:quickefi/pages/manual/widgets/platform/laptop.dart';
+import 'package:quickefi/pages/manual/widgets/platform/os_version.dart';
+import 'package:quickefi/pages/manual/widgets/platform/plantform.dart';
+import 'package:quickefi/pages/manual/widgets/platform/plantform_info.dart';
+import 'package:quickefi/pages/manual/widgets/platform/smbios.dart';
+import 'package:quickefi/pages/shared/widgets/config_deck.dart';
+import 'package:quickefi/utils/app_design.dart';
+import 'package:quickefi/utils/config/accessors/amd_settings_accessor.dart';
+import 'package:quickefi/utils/config/config_model.dart';
+import 'package:quickefi/utils/config/support/smbios_compatibility.dart';
 
 /// 平台基础配置
 class PlatformBaseSectionView extends StatelessWidget {

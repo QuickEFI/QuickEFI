@@ -1,8 +1,8 @@
-import 'package:rapidefi/utils/config/models/enums/config_enums.dart';
-import 'package:rapidefi/utils/config/presets/platform_profiles/platform_code_registry.dart';
-import 'package:rapidefi/utils/hardware/config/hardware_config_build_context.dart';
-import 'package:rapidefi/utils/hardware/data/gpu_codename_data.dart';
-import 'package:rapidefi/utils/hardware/model/gpu.dart';
+import 'package:quickefi/utils/config/models/enums/config_enums.dart';
+import 'package:quickefi/utils/config/presets/platform_profiles/platform_code_registry.dart';
+import 'package:quickefi/utils/hardware/config/hardware_config_build_context.dart';
+import 'package:quickefi/utils/hardware/data/gpu_codename_data.dart';
+import 'package:quickefi/utils/hardware/model/gpu.dart';
 
 class HardwarePlatformSelection {
   const HardwarePlatformSelection({

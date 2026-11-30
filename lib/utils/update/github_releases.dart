@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:rapidefi/utils/constant.dart';
+import 'package:quickefi/utils/constant.dart';
 import 'package:sp_util/sp_util.dart';
 
 class GithubReleaseAsset {
@@ -65,7 +65,7 @@ class GithubReleasesService {
       try {
         final request = await client.getUrl(Uri.parse(url));
         request.headers
-          ..set(HttpHeaders.userAgentHeader, 'RapidEFI')
+          ..set(HttpHeaders.userAgentHeader, 'QuickEFI')
           ..set(HttpHeaders.acceptHeader, 'application/vnd.github+json');
         if (token.isNotEmpty && Uri.parse(url).host == 'api.github.com') {
           request.headers.set(

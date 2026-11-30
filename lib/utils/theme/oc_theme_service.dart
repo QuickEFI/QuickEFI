@@ -3,9 +3,9 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
-import 'package:rapidefi/utils/asset_util.dart';
-import 'package:rapidefi/utils/file_util.dart';
-import 'package:rapidefi/utils/log/log.dart';
+import 'package:quickefi/utils/asset_util.dart';
+import 'package:quickefi/utils/file_util.dart';
+import 'package:quickefi/utils/log/log.dart';
 
 /// 已安装 / 内置的 OpenCore 引导主题。
 class OcThemeInfo {
@@ -189,7 +189,7 @@ class OcThemeService {
     author: 'Acidanthera',
     version: '',
     variant: builtInVariant,
-    description: 'RapidEFI 内置主题，随 EFI 一起输出。',
+    description: 'QuickEFI 内置主题，随 EFI 一起输出。',
     builtIn: true,
     directory: '',
     tags: ['builtin'],
@@ -368,8 +368,8 @@ class OcThemeService {
       name: trimmed,
       author: author.trim(),
       version: '1.0.0',
-      variant: 'RapidEFI\\$id',
-      description: '由 RapidEFI 主题制作器创建',
+      variant: 'QuickEFI\\$id',
+      description: '由 QuickEFI 主题制作器创建',
       builtIn: false,
       directory: target.path,
       tags: const ['custom'],

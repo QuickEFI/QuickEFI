@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:rapidefi/pages/manual/widgets/connectivity/sound_widget.dart';
-import 'package:rapidefi/pages/manual/widgets/graphics/igpu.dart';
-import 'package:rapidefi/utils/app_design.dart';
+import 'package:quickefi/pages/manual/widgets/connectivity/sound_widget.dart';
+import 'package:quickefi/pages/manual/widgets/graphics/igpu.dart';
+import 'package:quickefi/utils/app_design.dart';
 
 void main() {
   testWidgets('核显页为单下拉且已移除 OCLP 按钮', (tester) async {

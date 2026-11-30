@@ -2,9 +2,9 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
-import 'package:rapidefi/utils/update/github_releases.dart';
-import 'package:rapidefi/utils/update/oclp_download_service.dart';
-import 'package:rapidefi/utils/update/update_http.dart';
+import 'package:quickefi/utils/update/github_releases.dart';
+import 'package:quickefi/utils/update/oclp_download_service.dart';
+import 'package:quickefi/utils/update/update_http.dart';
 
 /// NullMoth NVIDIA 驱动 / 1401 安装器下载。
 class NvidiaDriverService {

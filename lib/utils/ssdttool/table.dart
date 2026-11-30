@@ -314,7 +314,7 @@ class ACPITable {
     'remark': '显卡设备 ID 映射',
     'note': '''
 • 用于 AMD 显卡设备 ID 映射场景，通过 ACPI 注入兼容设备 ID，让系统加载对应图形驱动。
-• 仅建议用于 RapidEFI 兼容性数据中明确标记需要设备 ID 映射的型号。
+• 仅建议用于 QuickEFI 兼容性数据中明确标记需要设备 ID 映射的型号。
 ''',
   };
 

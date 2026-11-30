@@ -1,5 +1,5 @@
-import 'package:rapidefi/utils/config/models/nvram/nvram_delete.dart';
-import 'package:rapidefi/utils/config/models/nvram/nvram_legacy_schema.dart';
+import 'package:quickefi/utils/config/models/nvram/nvram_delete.dart';
+import 'package:quickefi/utils/config/models/nvram/nvram_legacy_schema.dart';
 import 'nvram_add.dart';
 
 class NVRAM {

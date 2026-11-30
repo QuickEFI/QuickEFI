@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as path;
-import 'package:rapidefi/utils/config/catalogs/efi_drivers/efi_driver_option.dart';
-import 'package:rapidefi/utils/config/models/uefi/uefi.dart';
-import 'package:rapidefi/pages/shared/widgets/choice_list.dart';
-import 'package:rapidefi/pages/shared/widgets/scrollable_choice_list_panel.dart';
+import 'package:quickefi/utils/config/catalogs/efi_drivers/efi_driver_option.dart';
+import 'package:quickefi/utils/config/models/uefi/uefi.dart';
+import 'package:quickefi/pages/shared/widgets/choice_list.dart';
+import 'package:quickefi/pages/shared/widgets/scrollable_choice_list_panel.dart';
 
 class UEFIWidget extends StatefulWidget {
   const UEFIWidget({

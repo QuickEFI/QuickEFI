@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:rapidefi/pages/manual/advanced/advanced_config_view.dart';
-import 'package:rapidefi/utils/app_design.dart';
-import 'package:rapidefi/utils/config/advanced/advanced_config_document.dart';
-import 'package:rapidefi/utils/config/config_model.dart';
-import 'package:rapidefi/utils/config/models/acpi/acpi_add_item.dart';
-import 'package:rapidefi/utils/config/models/kernel/kernel_kext.dart';
+import 'package:quickefi/pages/manual/advanced/advanced_config_view.dart';
+import 'package:quickefi/utils/app_design.dart';
+import 'package:quickefi/utils/config/advanced/advanced_config_document.dart';
+import 'package:quickefi/utils/config/config_model.dart';
+import 'package:quickefi/utils/config/models/acpi/acpi_add_item.dart';
+import 'package:quickefi/utils/config/models/kernel/kernel_kext.dart';
 
 void main() {
   testWidgets('高级配置视图可切换分区并在空列表中添加条目', (tester) async {

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:rapidefi/pages/hardware/models/hardware_models.dart';
-import 'package:rapidefi/pages/shared/widgets/app_ui.dart';
-import 'package:rapidefi/utils/app_design.dart';
+import 'package:quickefi/pages/hardware/models/hardware_models.dart';
+import 'package:quickefi/pages/shared/widgets/app_ui.dart';
+import 'package:quickefi/utils/app_design.dart';
 
 class HardwareToolbar extends StatelessWidget {
   final bool isLoading;

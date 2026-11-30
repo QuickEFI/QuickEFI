@@ -1,5 +1,5 @@
-import 'package:rapidefi/extension/string_extension.dart';
-import 'package:rapidefi/utils/config/models/booter/booter_patch_item.dart';
+import 'package:quickefi/extension/string_extension.dart';
+import 'package:quickefi/utils/config/models/booter/booter_patch_item.dart';
 
 import '../../models/booter/booter_mmio_item.dart';
 

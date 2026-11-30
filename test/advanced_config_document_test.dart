@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:rapidefi/utils/config/advanced/advanced_config_document.dart';
-import 'package:rapidefi/utils/config/config_model.dart';
-import 'package:rapidefi/utils/config/services/config_session.dart';
+import 'package:quickefi/utils/config/advanced/advanced_config_document.dart';
+import 'package:quickefi/utils/config/config_model.dart';
+import 'package:quickefi/utils/config/services/config_session.dart';
 
 void main() {
   test('高级编辑器写回布尔、列表与字符串字段', () {

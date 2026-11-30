@@ -1,4 +1,4 @@
-import 'package:rapidefi/utils/config/models/kernel/kernel_kext.dart';
+import 'package:quickefi/utils/config/models/kernel/kernel_kext.dart';
 
 class KextGroup {
   final String id;

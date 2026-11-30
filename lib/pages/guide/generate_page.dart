@@ -6,18 +6,19 @@ import 'package:oktoast/oktoast.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
-import 'package:rapidefi/application/guide/guide_session.dart';
-import 'package:rapidefi/pages/hardware/widgets/efi_build_progress_dialog.dart';
-import 'package:rapidefi/pages/shared/widgets/app_ui.dart';
-import 'package:rapidefi/utils/app_design.dart';
-import 'package:rapidefi/utils/config/accessors/device_properties_accessor.dart';
-import 'package:rapidefi/utils/config/build/efi_build_pipeline.dart';
-import 'package:rapidefi/utils/config/services/config_model_editor.dart';
-import 'package:rapidefi/utils/config/services/config_service.dart';
-import 'package:rapidefi/utils/config/support/macos_version.dart';
-import 'package:rapidefi/utils/device_util.dart';
-import 'package:rapidefi/utils/file_util.dart';
-import 'package:rapidefi/utils/storage/partition_service.dart';
+import 'package:quickefi/application/guide/guide_session.dart';
+import 'package:quickefi/pages/hardware/widgets/efi_build_progress_dialog.dart';
+import 'package:quickefi/pages/shared/widgets/app_ui.dart';
+import 'package:quickefi/utils/app_design.dart';
+import 'package:quickefi/utils/config/accessors/device_properties_accessor.dart';
+import 'package:quickefi/utils/config/build/efi_build_pipeline.dart';
+import 'package:quickefi/utils/config/services/config_model_editor.dart';
+import 'package:quickefi/utils/config/services/config_service.dart';
+import 'package:quickefi/utils/config/services/config_session.dart';
+import 'package:quickefi/utils/config/support/macos_version.dart';
+import 'package:quickefi/utils/device_util.dart';
+import 'package:quickefi/utils/file_util.dart';
+import 'package:quickefi/utils/storage/partition_service.dart';
 
 enum _TargetKind { directory, esp }
 
@@ -46,6 +47,8 @@ class _GeneratePageState extends State<GeneratePage> {
   @override
   void initState() {
     super.initState();
+    // 生成引导使用向导维护的 manual 配置，高级覆盖同样写在这个会话里。
+    _configService.setConfigModelMode(ConfigModelMode.manual);
     if (Device.isWindows) {
       _elevated = false;
       _checkElevated();
@@ -131,6 +134,7 @@ class _GeneratePageState extends State<GeneratePage> {
       progress.addLine('正在生成 EFI（平台：${_configService.plantformInfo}）');
       final result = await EfiBuildPipeline(_configService).buildResult(
         configModel: _configService.configModel,
+        mode: ConfigModelMode.manual,
         options: _session.buildOptions(),
       );
 
@@ -212,6 +216,7 @@ class _GeneratePageState extends State<GeneratePage> {
         .where((value) => value.trim().isNotEmpty)
         .length;
     final ssdtCount = _session.ownedFiles.length;
+    final advancedCount = _configService.advancedOverrides.length;
 
     return Scaffold(
       backgroundColor: Colors.transparent,
@@ -251,6 +256,9 @@ class _GeneratePageState extends State<GeneratePage> {
                         ? '未定制'
                         : '已应用 UTBMap',
                     'EDID': edidCount == 0 ? '未注入' : '$edidCount 个接口已注入',
+                    '高级配置': advancedCount == 0
+                        ? '未做手工修改'
+                        : '$advancedCount 处覆盖将写入',
                   }),
                   AppSectionLabel('输出目标'),
                   _card(

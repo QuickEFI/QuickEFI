@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:rapidefi/utils/hardware/analysis/hardware_analysis_models.dart';
-import 'package:rapidefi/utils/hardware/analysis/hardware_compatibility.dart';
-import 'package:rapidefi/utils/hardware/hardware_info.dart';
-import 'package:rapidefi/utils/hardware/model/allinfo.dart';
+import 'package:quickefi/utils/hardware/analysis/hardware_analysis_models.dart';
+import 'package:quickefi/utils/hardware/analysis/hardware_compatibility.dart';
+import 'package:quickefi/utils/hardware/hardware_info.dart';
+import 'package:quickefi/utils/hardware/model/allinfo.dart';
 
 void main() {
   test('hardware model parsing tolerates malformed sections', () {

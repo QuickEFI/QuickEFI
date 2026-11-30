@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:rapidefi/pages/hardware/widgets/gpu_section.dart';
-import 'package:rapidefi/utils/hardware/analysis/gpu_compatibility_data.dart';
+import 'package:quickefi/pages/hardware/widgets/gpu_section.dart';
+import 'package:quickefi/utils/hardware/analysis/gpu_compatibility_data.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

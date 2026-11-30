@@ -1,11 +1,11 @@
-import 'package:rapidefi/utils/config/accessors/amd_settings_accessor.dart';
-import 'package:rapidefi/utils/config/config_model.dart';
-import 'package:rapidefi/utils/config/models/misc/misc.dart';
-import 'package:rapidefi/utils/config/models/nvram/nvram.dart';
-import 'package:rapidefi/utils/config/models/nvram/nvram_add.dart';
-import 'package:rapidefi/utils/config/models/nvram/nvram_delete.dart';
-import 'package:rapidefi/utils/config/presets/sections/config_misc.dart';
-import 'package:rapidefi/utils/config/presets/sections/config_nvram.dart';
+import 'package:quickefi/utils/config/accessors/amd_settings_accessor.dart';
+import 'package:quickefi/utils/config/config_model.dart';
+import 'package:quickefi/utils/config/models/misc/misc.dart';
+import 'package:quickefi/utils/config/models/nvram/nvram.dart';
+import 'package:quickefi/utils/config/models/nvram/nvram_add.dart';
+import 'package:quickefi/utils/config/models/nvram/nvram_delete.dart';
+import 'package:quickefi/utils/config/presets/sections/config_misc.dart';
+import 'package:quickefi/utils/config/presets/sections/config_nvram.dart';
 
 mixin AmdConfigBase {
   static Misc commonMisc() {

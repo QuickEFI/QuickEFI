@@ -2,11 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
-import 'package:rapidefi/application/app.dart';
-import 'package:rapidefi/utils/app_info.dart';
-import 'package:rapidefi/utils/hardware/hardware_info.dart';
-import 'package:rapidefi/utils/update/oc_version_notifier.dart';
-import 'package:rapidefi/utils/update/runtime_asset_store.dart';
+import 'package:quickefi/application/app.dart';
+import 'package:quickefi/utils/app_info.dart';
+import 'package:quickefi/utils/hardware/hardware_info.dart';
+import 'package:quickefi/utils/update/oc_version_notifier.dart';
+import 'package:quickefi/utils/update/runtime_asset_store.dart';
 import 'package:sp_util/sp_util.dart';
 import 'package:window_manager/window_manager.dart';
 import 'utils/constant.dart';
@@ -16,7 +16,7 @@ import 'utils/file_util.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await _bootstrap();
-  runApp(const RapidEFIApp());
+  runApp(const QuickEFIApp());
 }
 
 Future<void> _bootstrap() async {

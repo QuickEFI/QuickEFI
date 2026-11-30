@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:rapidefi/utils/config/models/enums/config_enums.dart';
-import 'package:rapidefi/utils/hardware/ssdt/ssdt_platform_catalog.dart';
-import 'package:rapidefi/utils/ssdttool/table.dart';
+import 'package:quickefi/utils/config/models/enums/config_enums.dart';
+import 'package:quickefi/utils/hardware/ssdt/ssdt_platform_catalog.dart';
+import 'package:quickefi/utils/ssdttool/table.dart';
 
 void main() {
   group('SsdtPlatformCatalog', () {

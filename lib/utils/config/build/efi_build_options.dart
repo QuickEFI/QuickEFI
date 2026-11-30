@@ -1,4 +1,4 @@
-import 'package:rapidefi/utils/config/build/config_draft.dart';
+import 'package:quickefi/utils/config/build/config_draft.dart';
 
 class EfiBuildOptions {
   const EfiBuildOptions({

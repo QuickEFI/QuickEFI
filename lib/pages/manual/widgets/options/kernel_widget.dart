@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:rapidefi/extension/list_extension.dart';
-import 'package:rapidefi/utils/config/presets/sections/config_kernel.dart';
-import 'package:rapidefi/utils/config/models/kernel/kernel.dart';
-import 'package:rapidefi/utils/config/presets/patches/kernel_patch.dart';
-import 'package:rapidefi/utils/config/models/kernel/kernel_quirks.dart';
-import 'package:rapidefi/pages/shared/widgets/choice_list.dart';
-import 'package:rapidefi/pages/shared/widgets/scrollable_choice_list_panel.dart';
+import 'package:quickefi/extension/list_extension.dart';
+import 'package:quickefi/utils/config/presets/sections/config_kernel.dart';
+import 'package:quickefi/utils/config/models/kernel/kernel.dart';
+import 'package:quickefi/utils/config/presets/patches/kernel_patch.dart';
+import 'package:quickefi/utils/config/models/kernel/kernel_quirks.dart';
+import 'package:quickefi/pages/shared/widgets/choice_list.dart';
+import 'package:quickefi/pages/shared/widgets/scrollable_choice_list_panel.dart';
 
 class KernelWidget extends StatefulWidget {
   const KernelWidget({

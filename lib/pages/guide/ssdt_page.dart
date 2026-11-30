@@ -6,21 +6,21 @@ import 'package:flutter/services.dart';
 import 'package:oktoast/oktoast.dart';
 import 'package:path/path.dart' as p;
 import 'package:provider/provider.dart';
-import 'package:rapidefi/application/guide/guide_session.dart';
-import 'package:rapidefi/pages/shared/widgets/app_ui.dart';
-import 'package:rapidefi/pages/ssdt/ssdt_source_editor.dart';
-import 'package:rapidefi/utils/app_design.dart';
-import 'package:rapidefi/utils/asset_util.dart';
-import 'package:rapidefi/utils/config/build/config_rule_engine.dart';
-import 'package:rapidefi/utils/config/models/acpi/acpi_add_item.dart';
-import 'package:rapidefi/utils/config/services/config_service.dart';
-import 'package:rapidefi/utils/file_util.dart';
-import 'package:rapidefi/utils/hardware/ssdt/ssdt_edit_service.dart';
-import 'package:rapidefi/utils/hardware/ssdt/ssdt_generation_service.dart';
-import 'package:rapidefi/utils/hardware/ssdt/ssdt_platform_catalog.dart';
-import 'package:rapidefi/utils/hardware/ssdt/ssdt_selection.dart';
-import 'package:rapidefi/utils/ssdttool/config.dart';
-import 'package:rapidefi/utils/ssdttool/manager.dart';
+import 'package:quickefi/application/guide/guide_session.dart';
+import 'package:quickefi/pages/shared/widgets/app_ui.dart';
+import 'package:quickefi/pages/ssdt/ssdt_source_editor.dart';
+import 'package:quickefi/utils/app_design.dart';
+import 'package:quickefi/utils/asset_util.dart';
+import 'package:quickefi/utils/config/build/config_rule_engine.dart';
+import 'package:quickefi/utils/config/models/acpi/acpi_add_item.dart';
+import 'package:quickefi/utils/config/services/config_service.dart';
+import 'package:quickefi/utils/file_util.dart';
+import 'package:quickefi/utils/hardware/ssdt/ssdt_edit_service.dart';
+import 'package:quickefi/utils/hardware/ssdt/ssdt_generation_service.dart';
+import 'package:quickefi/utils/hardware/ssdt/ssdt_platform_catalog.dart';
+import 'package:quickefi/utils/hardware/ssdt/ssdt_selection.dart';
+import 'package:quickefi/utils/ssdttool/config.dart';
+import 'package:quickefi/utils/ssdttool/manager.dart';
 
 /// 定制 SSDT：基础（平台自动选择）/ 提取（本机 ACPI 表）/ 可用（预置与导入）。
 class SsdtPage extends StatefulWidget {
@@ -174,7 +174,7 @@ class _SsdtPageState extends State<SsdtPage>
     if (_extracting) return;
     setState(() => _extracting = true);
     try {
-      final directory = await Directory.systemTemp.createTemp('rapidefi_acpi_');
+      final directory = await Directory.systemTemp.createTemp('quickefi_acpi_');
       final manager = ACPIToolManager(
         acpiConfig: AcpiConfig(
           outputDirectory: directory.path,

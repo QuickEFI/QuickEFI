@@ -1,5 +1,5 @@
-import 'package:rapidefi/utils/config/models/platform_info/pi_generic.dart';
-import 'package:rapidefi/utils/config/support/macos_version.dart';
+import 'package:quickefi/utils/config/models/platform_info/pi_generic.dart';
+import 'package:quickefi/utils/config/support/macos_version.dart';
 
 class SMBIOSCompatibility {
   const SMBIOSCompatibility._();

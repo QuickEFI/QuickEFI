@@ -5,31 +5,31 @@ import 'dart:io';
 import 'package:flutter/widgets.dart';
 import 'package:oktoast/oktoast.dart';
 import 'package:path/path.dart' as path;
-import 'package:rapidefi/pages/hardware/widgets/efi_build_progress_dialog.dart';
-import 'package:rapidefi/utils/config/build/efi_build_options.dart';
-import 'package:rapidefi/utils/config/build/efi_build_pipeline.dart';
-import 'package:rapidefi/utils/config/config_model.dart';
-import 'package:rapidefi/utils/config/models/enums/config_enums.dart';
-import 'package:rapidefi/utils/config/presets/sections/config_kernel.dart';
-import 'package:rapidefi/utils/config/services/config_service.dart';
-import 'package:rapidefi/utils/config/services/config_session.dart';
-import 'package:rapidefi/utils/constant.dart';
-import 'package:rapidefi/utils/file_util.dart';
-import 'package:rapidefi/utils/hardware/config/hardware_config_build_context.dart';
-import 'package:rapidefi/utils/hardware/config/hardware_config_model_builder.dart';
-import 'package:rapidefi/utils/hardware/config/hardware_config_options.dart';
-import 'package:rapidefi/utils/hardware/hardware_info.dart';
-import 'package:rapidefi/utils/hardware/ssdt/custom_ssdt_prebuilt_pruner.dart';
-import 'package:rapidefi/utils/hardware/ssdt/ssdt_platform_catalog.dart';
-import 'package:rapidefi/utils/hardware/ssdt/ssdt_selection.dart';
-import 'package:rapidefi/utils/hardware/ssdt/win_ssdt_build_service.dart';
-import 'package:rapidefi/utils/config/models/platform_info/pi_generic.dart';
-import 'package:rapidefi/utils/hardware/model/allinfo.dart';
-import 'package:rapidefi/utils/log/log.dart';
-import 'package:rapidefi/utils/ssdttool/config.dart';
-import 'package:rapidefi/utils/ssdttool/dsdt.dart';
-import 'package:rapidefi/utils/ssdttool/manager.dart';
-import 'package:rapidefi/utils/ssdttool/table.dart';
+import 'package:quickefi/pages/hardware/widgets/efi_build_progress_dialog.dart';
+import 'package:quickefi/utils/config/build/efi_build_options.dart';
+import 'package:quickefi/utils/config/build/efi_build_pipeline.dart';
+import 'package:quickefi/utils/config/config_model.dart';
+import 'package:quickefi/utils/config/models/enums/config_enums.dart';
+import 'package:quickefi/utils/config/presets/sections/config_kernel.dart';
+import 'package:quickefi/utils/config/services/config_service.dart';
+import 'package:quickefi/utils/config/services/config_session.dart';
+import 'package:quickefi/utils/constant.dart';
+import 'package:quickefi/utils/file_util.dart';
+import 'package:quickefi/utils/hardware/config/hardware_config_build_context.dart';
+import 'package:quickefi/utils/hardware/config/hardware_config_model_builder.dart';
+import 'package:quickefi/utils/hardware/config/hardware_config_options.dart';
+import 'package:quickefi/utils/hardware/hardware_info.dart';
+import 'package:quickefi/utils/hardware/ssdt/custom_ssdt_prebuilt_pruner.dart';
+import 'package:quickefi/utils/hardware/ssdt/ssdt_platform_catalog.dart';
+import 'package:quickefi/utils/hardware/ssdt/ssdt_selection.dart';
+import 'package:quickefi/utils/hardware/ssdt/win_ssdt_build_service.dart';
+import 'package:quickefi/utils/config/models/platform_info/pi_generic.dart';
+import 'package:quickefi/utils/hardware/model/allinfo.dart';
+import 'package:quickefi/utils/log/log.dart';
+import 'package:quickefi/utils/ssdttool/config.dart';
+import 'package:quickefi/utils/ssdttool/dsdt.dart';
+import 'package:quickefi/utils/ssdttool/manager.dart';
+import 'package:quickefi/utils/ssdttool/table.dart';
 import 'package:sp_util/sp_util.dart';
 
 class _AcpiExportResult {
@@ -253,7 +253,7 @@ class HardwarePageController extends ChangeNotifier {
         : outputDirectory;
     final reportDirectoryPath = path.join(
       baseDirectory,
-      'RapidEFI-HardwareReport',
+      'QuickEFI-HardwareReport',
     );
     final reportRoot = Directory(reportDirectoryPath);
     if (await reportRoot.exists()) {
@@ -267,7 +267,7 @@ class HardwarePageController extends ChangeNotifier {
     }
     final reportDirectory = await FileUtils.createDirectory(
       baseDirectory,
-      'RapidEFI-HardwareReport',
+      'QuickEFI-HardwareReport',
     );
     if (reportDirectory.isEmpty) {
       showToast('硬件报告文件夹创建失败');
@@ -300,7 +300,7 @@ class HardwarePageController extends ChangeNotifier {
         : outputDirectory;
     final result = await _exportLocalAcpiTables(
       baseDirectory,
-      folderName: 'RapidEFI-ACPI',
+      folderName: 'QuickEFI-ACPI',
       onRequestSudoPassword: onRequestSudoPassword,
     );
     showToast(

@@ -1,15 +1,15 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:rapidefi/utils/config/config_model.dart';
-import 'package:rapidefi/utils/config/models/platform_info/pi_generic.dart';
-import 'package:rapidefi/utils/config/models/kernel/kernel_kext.dart';
-import 'package:rapidefi/utils/config/presets/sections/config_kernel.dart';
-import 'package:rapidefi/utils/config/presets/sections/config_nvram.dart';
-import 'package:rapidefi/utils/config/support/nullmoth_nvidia_support.dart';
-import 'package:rapidefi/utils/config/support/smbios_code_service.dart';
-import 'package:rapidefi/utils/hardware/ssdt/ssdt_edit_service.dart';
-import 'package:rapidefi/utils/update/github_releases.dart';
-import 'package:rapidefi/utils/update/nvidia_driver_service.dart';
-import 'package:rapidefi/utils/update/oclp_download_service.dart';
+import 'package:quickefi/utils/config/config_model.dart';
+import 'package:quickefi/utils/config/models/platform_info/pi_generic.dart';
+import 'package:quickefi/utils/config/models/kernel/kernel_kext.dart';
+import 'package:quickefi/utils/config/presets/sections/config_kernel.dart';
+import 'package:quickefi/utils/config/presets/sections/config_nvram.dart';
+import 'package:quickefi/utils/config/support/nullmoth_nvidia_support.dart';
+import 'package:quickefi/utils/config/support/smbios_code_service.dart';
+import 'package:quickefi/utils/hardware/ssdt/ssdt_edit_service.dart';
+import 'package:quickefi/utils/update/github_releases.dart';
+import 'package:quickefi/utils/update/nvidia_driver_service.dart';
+import 'package:quickefi/utils/update/oclp_download_service.dart';
 
 void main() {
   test('SMBIOS 五码随机生成', () {

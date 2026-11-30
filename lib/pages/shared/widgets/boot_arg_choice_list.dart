@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:rapidefi/pages/shared/widgets/choice_list.dart';
-import 'package:rapidefi/utils/config/models/nvram/boot_arg_model.dart';
+import 'package:quickefi/pages/shared/widgets/choice_list.dart';
+import 'package:quickefi/utils/config/models/nvram/boot_arg_model.dart';
 
 class BootArgChoiceList extends StatelessWidget {
   const BootArgChoiceList({

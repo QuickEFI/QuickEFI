@@ -1,8 +1,8 @@
 import 'dart:io';
 
 import 'package:path/path.dart' as p;
-import 'package:rapidefi/utils/hardware/hardware_info.dart';
-import 'package:rapidefi/utils/ssdttool/tool.dart';
+import 'package:quickefi/utils/hardware/hardware_info.dart';
+import 'package:quickefi/utils/ssdttool/tool.dart';
 
 class SsdtPciDevice {
   const SsdtPciDevice({
@@ -35,7 +35,7 @@ class SsdtEditService {
 
   static Future<String> decompile(File aml) async {
     final iasl = await _iaslPath();
-    final dir = await Directory.systemTemp.createTemp('rapidefi_dsl_');
+    final dir = await Directory.systemTemp.createTemp('quickefi_dsl_');
     try {
       final copy = File(p.join(dir.path, p.basename(aml.path)));
       await aml.copy(copy.path);
@@ -58,7 +58,7 @@ class SsdtEditService {
 
   static Future<File> compile(String dsl, File target) async {
     final iasl = await _iaslPath();
-    final dir = await Directory.systemTemp.createTemp('rapidefi_aml_');
+    final dir = await Directory.systemTemp.createTemp('quickefi_aml_');
     try {
       final source = File(p.join(dir.path, 'CustomSSDT.dsl'));
       await source.writeAsString(dsl, flush: true);

@@ -1,8 +1,8 @@
-import 'package:rapidefi/utils/config/models/enums/config_enums.dart';
-import 'package:rapidefi/utils/config/presets/platform_profiles/platform_configs.dart';
-import 'package:rapidefi/utils/config/presets/platform_profiles/platform_profile.dart';
-import 'package:rapidefi/utils/hardware/ssdt/ssdt_selection.dart';
-import 'package:rapidefi/utils/ssdttool/table.dart';
+import 'package:quickefi/utils/config/models/enums/config_enums.dart';
+import 'package:quickefi/utils/config/presets/platform_profiles/platform_configs.dart';
+import 'package:quickefi/utils/config/presets/platform_profiles/platform_profile.dart';
+import 'package:quickefi/utils/hardware/ssdt/ssdt_selection.dart';
+import 'package:quickefi/utils/ssdttool/table.dart';
 
 class SsdtPlatformCatalog {
   const SsdtPlatformCatalog._();

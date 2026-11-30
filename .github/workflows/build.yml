@@ -16,7 +16,7 @@ on:
         type: string
 
 env:
-  APP_NAME: RapidEFI
+  APP_NAME: QuickEFI
   FLUTTER_VERSION: '3.41.9'
 
 # 同一 ref 的旧构建自动取消（仅 push 的 beta 构建；手动发布不取消）

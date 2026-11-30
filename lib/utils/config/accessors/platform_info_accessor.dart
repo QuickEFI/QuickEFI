@@ -1,6 +1,6 @@
-import 'package:rapidefi/utils/config/config_model.dart';
-import 'package:rapidefi/utils/config/models/enums/processor_type_enum.dart';
-import 'package:rapidefi/utils/config/models/platform_info/pi_generic.dart';
+import 'package:quickefi/utils/config/config_model.dart';
+import 'package:quickefi/utils/config/models/enums/processor_type_enum.dart';
+import 'package:quickefi/utils/config/models/platform_info/pi_generic.dart';
 
 class PlatformInfoAccessor {
   PlatformInfoAccessor._();

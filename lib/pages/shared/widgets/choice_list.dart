@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:rapidefi/pages/shared/widgets/choice_chip_tile.dart';
-import 'package:rapidefi/utils/app_design.dart';
+import 'package:quickefi/pages/shared/widgets/choice_chip_tile.dart';
+import 'package:quickefi/utils/app_design.dart';
 
 class ChoiceList<T> extends StatefulWidget {
   final List<String>? tips; // 可选

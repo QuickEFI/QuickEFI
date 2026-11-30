@@ -1,5 +1,5 @@
 import 'package:fluent_ui/fluent_ui.dart';
-import 'package:rapidefi/utils/theme.dart';
+import 'package:quickefi/utils/theme.dart';
 
 /// 侧栏分区：主区、生成引导、实用工具、底部。
 enum NavSection { main, guide, tools, footer }
@@ -108,15 +108,21 @@ const NavGroup guideNavGroup = NavGroup(
       section: NavSection.guide,
     ),
     NavEntry(
-      path: '/guide/generate',
-      title: '生成引导',
-      icon: FluentIcons.install_to_drive,
-      section: NavSection.guide,
-    ),
-    NavEntry(
       path: '/guide/theme',
       title: '主题管理',
       icon: FluentIcons.color,
+      section: NavSection.guide,
+    ),
+    NavEntry(
+      path: '/guide/advanced',
+      title: '高级配置',
+      icon: FluentIcons.settings,
+      section: NavSection.guide,
+    ),
+    NavEntry(
+      path: '/guide/generate',
+      title: '生成引导',
+      icon: FluentIcons.install_to_drive,
       section: NavSection.guide,
     ),
     NavEntry(

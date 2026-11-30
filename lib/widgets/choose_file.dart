@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:rapidefi/utils/device_util.dart';
-import 'package:rapidefi/utils/file_util.dart';
-import 'package:rapidefi/widgets/inkwell_widget.dart';
+import 'package:quickefi/utils/device_util.dart';
+import 'package:quickefi/utils/file_util.dart';
+import 'package:quickefi/widgets/inkwell_widget.dart';
 
 class ChooseFileWidget extends StatefulWidget {
   final ValueChanged<String> onChanged;

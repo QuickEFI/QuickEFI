@@ -1,7 +1,7 @@
 import 'package:fluent_ui/fluent_ui.dart';
-import 'package:rapidefi/utils/config/models/platform_info/pi_generic.dart';
-import 'package:rapidefi/utils/config/support/smbios_compatibility.dart';
-import 'package:rapidefi/pages/shared/widgets/title_card.dart';
+import 'package:quickefi/utils/config/models/platform_info/pi_generic.dart';
+import 'package:quickefi/utils/config/support/smbios_compatibility.dart';
+import 'package:quickefi/pages/shared/widgets/title_card.dart';
 
 class SMBiosWidget extends StatefulWidget {
   final List<PlatformInfoGeneric> platformInfoGenerics;

@@ -3,7 +3,7 @@
 //
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:rapidefi/utils/ssdttool/util.dart';
+import 'package:quickefi/utils/ssdttool/util.dart';
 import 'custom_textfield.dart';
 
 enum PathType {

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:rapidefi/pages/hardware/models/hardware_models.dart';
-import 'package:rapidefi/pages/hardware/widgets/underline_copytext.dart';
-import 'package:rapidefi/utils/app_design.dart';
+import 'package:quickefi/pages/hardware/models/hardware_models.dart';
+import 'package:quickefi/pages/hardware/widgets/underline_copytext.dart';
+import 'package:quickefi/utils/app_design.dart';
 
 class HardwareLine extends StatelessWidget {
   final List<String> items;

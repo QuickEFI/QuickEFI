@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// RapidEFI 的统一视觉令牌。
+/// QuickEFI 的统一视觉令牌。
 ///
 /// 设计方向：Precision Instrument（精密仪器）
 /// - 中性底色 + 单一强调色，只在关键动作上使用强调色

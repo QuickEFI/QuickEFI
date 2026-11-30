@@ -1,4 +1,4 @@
-import 'package:rapidefi/extension/string_extension.dart';
+import 'package:quickefi/extension/string_extension.dart';
 
 import '../../models/kernel/kernel_block_item.dart';
 import '../../models/kernel/kernel_force_item.dart';

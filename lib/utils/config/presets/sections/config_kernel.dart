@@ -1,7 +1,7 @@
 // ignore_for_file: non_constant_identifier_names
 
-import 'package:rapidefi/extension/string_extension.dart';
-import 'package:rapidefi/utils/config/models/kernel/kernel_trim.dart';
+import 'package:quickefi/extension/string_extension.dart';
+import 'package:quickefi/utils/config/models/kernel/kernel_trim.dart';
 import '../../models/kernel/kernel_emulate.dart';
 import '../../models/kernel/kernel_kext.dart';
 import '../../models/kernel/kernel_quirks.dart';

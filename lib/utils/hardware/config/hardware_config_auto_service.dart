@@ -1,10 +1,10 @@
 import 'dart:io';
 
-import 'package:rapidefi/utils/config/config_model.dart';
-import 'package:rapidefi/utils/config/services/apple_alc_resolver.dart';
-import 'package:rapidefi/utils/hardware/config/hardware_config_model_builder.dart';
-import 'package:rapidefi/utils/hardware/hardware_info.dart';
-import 'package:rapidefi/utils/log/log.dart';
+import 'package:quickefi/utils/config/config_model.dart';
+import 'package:quickefi/utils/config/services/apple_alc_resolver.dart';
+import 'package:quickefi/utils/hardware/config/hardware_config_model_builder.dart';
+import 'package:quickefi/utils/hardware/hardware_info.dart';
+import 'package:quickefi/utils/log/log.dart';
 
 /// 读取当前系统硬件并生成推荐配置。
 class HardwareConfigAutoService {

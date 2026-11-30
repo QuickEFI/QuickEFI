@@ -1,5 +1,5 @@
-import 'package:rapidefi/utils/config/config_model.dart';
-import 'package:rapidefi/utils/config/presets/patches/booter_patch.dart';
+import 'package:quickefi/utils/config/config_model.dart';
+import 'package:quickefi/utils/config/presets/patches/booter_patch.dart';
 
 class BooterMmioAccessor {
   BooterMmioAccessor._();

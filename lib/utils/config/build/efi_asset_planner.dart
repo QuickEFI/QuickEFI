@@ -1,12 +1,12 @@
 import 'dart:io';
 
 import 'package:path/path.dart';
-import 'package:rapidefi/extension/bool_extension.dart';
-import 'package:rapidefi/utils/config/build/config_draft.dart';
-import 'package:rapidefi/utils/config/build/efi_asset_plan.dart';
-import 'package:rapidefi/utils/config/presets/sections/config_kernel.dart';
-import 'package:rapidefi/utils/config/services/config_service.dart';
-import 'package:rapidefi/utils/constant.dart';
+import 'package:quickefi/extension/bool_extension.dart';
+import 'package:quickefi/utils/config/build/config_draft.dart';
+import 'package:quickefi/utils/config/build/efi_asset_plan.dart';
+import 'package:quickefi/utils/config/presets/sections/config_kernel.dart';
+import 'package:quickefi/utils/config/services/config_service.dart';
+import 'package:quickefi/utils/constant.dart';
 import 'package:sp_util/sp_util.dart';
 
 class EfiAssetPlanner {

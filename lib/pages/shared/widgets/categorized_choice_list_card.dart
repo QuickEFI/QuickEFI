@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:rapidefi/pages/shared/widgets/choice_list.dart';
-import 'package:rapidefi/pages/shared/widgets/tabbed_title_card.dart';
-import 'package:rapidefi/widgets/state_keep_container.dart';
+import 'package:quickefi/pages/shared/widgets/choice_list.dart';
+import 'package:quickefi/pages/shared/widgets/tabbed_title_card.dart';
+import 'package:quickefi/widgets/state_keep_container.dart';
 
 class ChoiceListCategory<T> {
   const ChoiceListCategory({

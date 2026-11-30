@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:rapidefi/utils/app_design.dart';
+import 'package:quickefi/utils/app_design.dart';
 
 class ButtonSegmentWidget extends StatefulWidget {
   const ButtonSegmentWidget({

@@ -1,11 +1,11 @@
 import 'package:provider/provider.dart';
-import 'package:rapidefi/utils/config/models/kernel/kext_group.dart';
-import 'package:rapidefi/utils/config/presets/sections/config_kext_groups.dart';
-import 'package:rapidefi/utils/config/presets/sections/config_kernel.dart';
-import 'package:rapidefi/utils/config/services/config_option_provider.dart';
+import 'package:quickefi/utils/config/models/kernel/kext_group.dart';
+import 'package:quickefi/utils/config/presets/sections/config_kext_groups.dart';
+import 'package:quickefi/utils/config/presets/sections/config_kernel.dart';
+import 'package:quickefi/utils/config/services/config_option_provider.dart';
 import 'package:flutter/material.dart';
 
-import 'package:rapidefi/pages/shared/widgets/categorized_choice_list_card.dart';
+import 'package:quickefi/pages/shared/widgets/categorized_choice_list_card.dart';
 
 class OptionalKextWidget extends StatefulWidget {
   const OptionalKextWidget({super.key, this.revision = 0});

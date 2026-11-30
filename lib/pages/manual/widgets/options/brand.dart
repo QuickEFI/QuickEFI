@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:rapidefi/utils/config/models/enums/brand_enum.dart';
+import 'package:quickefi/utils/config/models/enums/brand_enum.dart';
 
-import 'package:rapidefi/pages/shared/widgets/choice_list.dart';
+import 'package:quickefi/pages/shared/widgets/choice_list.dart';
 
 class BrandWidget extends StatefulWidget {
   final ValueChanged onChanged;

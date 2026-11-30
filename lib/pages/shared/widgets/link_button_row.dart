@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:rapidefi/widgets/link_button.dart';
+import 'package:quickefi/widgets/link_button.dart';
 
 class LinkButtonItem {
   const LinkButtonItem({

@@ -1,6 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/services.dart';
-import 'package:rapidefi/utils/config/models/device_properties/iigpufb_model.dart';
+import 'package:quickefi/utils/config/models/device_properties/iigpufb_model.dart';
 
 /// iigpufb.json 加载与查询服务（单例懒加载）
 class IigpufbService {

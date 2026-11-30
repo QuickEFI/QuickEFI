@@ -1,10 +1,10 @@
 import 'dart:io';
 
 import 'package:path/path.dart' as p;
-import 'package:rapidefi/utils/hardware/ssdt/ssdt_selection.dart';
-import 'package:rapidefi/utils/log/log.dart';
-import 'package:rapidefi/utils/ssdttool/config.dart';
-import 'package:rapidefi/utils/ssdttool/manager.dart';
+import 'package:quickefi/utils/hardware/ssdt/ssdt_selection.dart';
+import 'package:quickefi/utils/log/log.dart';
+import 'package:quickefi/utils/ssdttool/config.dart';
+import 'package:quickefi/utils/ssdttool/manager.dart';
 
 /// 在项目内生成 SSDT：提取/读取 ACPI 表 → 运行补丁引擎 → 输出 .aml 文件。
 class SsdtGenerationService {
@@ -19,7 +19,7 @@ class SsdtGenerationService {
       throw StateError('请至少选择一个 SSDT');
     }
 
-    final workDir = await Directory.systemTemp.createTemp('rapidefi_ssdt_');
+    final workDir = await Directory.systemTemp.createTemp('quickefi_ssdt_');
     try {
       final manager = ACPIToolManager(
         acpiConfig: AcpiConfig(

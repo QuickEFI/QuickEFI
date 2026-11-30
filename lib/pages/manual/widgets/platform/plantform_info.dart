@@ -1,8 +1,8 @@
 import 'package:fluent_ui/fluent_ui.dart';
-import 'package:rapidefi/pages/manual/model/platform_entity.dart';
-import 'package:rapidefi/pages/shared/widgets/hackintosh_info_widget.dart';
-import 'package:rapidefi/pages/shared/widgets/tip_switch.dart';
-import 'package:rapidefi/pages/shared/widgets/title_card.dart';
+import 'package:quickefi/pages/manual/model/platform_entity.dart';
+import 'package:quickefi/pages/shared/widgets/hackintosh_info_widget.dart';
+import 'package:quickefi/pages/shared/widgets/tip_switch.dart';
+import 'package:quickefi/pages/shared/widgets/title_card.dart';
 
 class PlantFormInfoWidget extends StatefulWidget {
   final List<String> infos;

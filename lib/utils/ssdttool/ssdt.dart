@@ -3,7 +3,7 @@
 //
 import 'dart:io';
 import 'package:flutter/foundation.dart';
-import 'package:rapidefi/extension/string_extension.dart';
+import 'package:quickefi/extension/string_extension.dart';
 import 'dsdt.dart';
 import 'parser.dart';
 import 'util.dart';

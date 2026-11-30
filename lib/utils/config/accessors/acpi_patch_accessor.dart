@@ -1,6 +1,6 @@
-import 'package:rapidefi/utils/config/config_model.dart';
-import 'package:rapidefi/utils/config/models/acpi/acpi_patch_item.dart';
-import 'package:rapidefi/utils/config/presets/patches/acpi_patch.dart';
+import 'package:quickefi/utils/config/config_model.dart';
+import 'package:quickefi/utils/config/models/acpi/acpi_patch_item.dart';
+import 'package:quickefi/utils/config/presets/patches/acpi_patch.dart';
 
 class AcpiPatchAccessor {
   AcpiPatchAccessor._();

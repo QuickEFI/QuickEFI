@@ -1,5 +1,5 @@
-import 'package:rapidefi/utils/config/models/booter/booter_mmio_item.dart';
-import 'package:rapidefi/utils/config/models/booter/booter_quirks.dart';
+import 'package:quickefi/utils/config/models/booter/booter_mmio_item.dart';
+import 'package:quickefi/utils/config/models/booter/booter_quirks.dart';
 import 'booter_patch_item.dart';
 
 class Booter {

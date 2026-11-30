@@ -1,7 +1,7 @@
-import 'package:rapidefi/utils/config/models/acpi/acpi_add_item.dart';
-import 'package:rapidefi/utils/config/models/acpi/acpi_delete_item.dart';
-import 'package:rapidefi/utils/config/models/acpi/acpi_patch_item.dart';
-import 'package:rapidefi/utils/config/models/acpi/acpi_quirks.dart';
+import 'package:quickefi/utils/config/models/acpi/acpi_add_item.dart';
+import 'package:quickefi/utils/config/models/acpi/acpi_delete_item.dart';
+import 'package:quickefi/utils/config/models/acpi/acpi_patch_item.dart';
+import 'package:quickefi/utils/config/models/acpi/acpi_quirks.dart';
 
 class Acpi {
   List<AcpiAddItem> acpiAddItems;

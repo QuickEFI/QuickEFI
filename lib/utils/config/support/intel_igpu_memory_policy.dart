@@ -1,12 +1,12 @@
-import 'package:rapidefi/utils/config/config_model.dart';
-import 'package:rapidefi/utils/config/models/device_properties/device_property_item.dart';
-import 'package:rapidefi/utils/config/models/device_properties/igpu_model.dart';
-import 'package:rapidefi/utils/config/models/enums/brand_enum.dart';
-import 'package:rapidefi/utils/config/models/enums/cpu_type_enum.dart';
-import 'package:rapidefi/utils/config/models/enums/platform_type_enum.dart';
-import 'package:rapidefi/utils/config/presets/sections/config_device_properties.dart';
-import 'package:rapidefi/utils/config/support/platform_properties.dart';
-import 'package:rapidefi/utils/hardware/model/monitor.dart';
+import 'package:quickefi/utils/config/config_model.dart';
+import 'package:quickefi/utils/config/models/device_properties/device_property_item.dart';
+import 'package:quickefi/utils/config/models/device_properties/igpu_model.dart';
+import 'package:quickefi/utils/config/models/enums/brand_enum.dart';
+import 'package:quickefi/utils/config/models/enums/cpu_type_enum.dart';
+import 'package:quickefi/utils/config/models/enums/platform_type_enum.dart';
+import 'package:quickefi/utils/config/presets/sections/config_device_properties.dart';
+import 'package:quickefi/utils/config/support/platform_properties.dart';
+import 'package:quickefi/utils/hardware/model/monitor.dart';
 
 class IntelIgpuMemoryPolicy {
   IntelIgpuMemoryPolicy._();

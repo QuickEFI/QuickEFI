@@ -1,10 +1,10 @@
-import 'package:rapidefi/utils/config/build/config_rule_engine.dart';
-import 'package:rapidefi/utils/config/build/efi_asset_planner.dart';
-import 'package:rapidefi/utils/config/build/efi_build_options.dart';
-import 'package:rapidefi/utils/config/build/efi_exporter.dart';
-import 'package:rapidefi/utils/config/config_model.dart';
-import 'package:rapidefi/utils/config/services/config_service.dart';
-import 'package:rapidefi/utils/config/services/config_session.dart';
+import 'package:quickefi/utils/config/build/config_rule_engine.dart';
+import 'package:quickefi/utils/config/build/efi_asset_planner.dart';
+import 'package:quickefi/utils/config/build/efi_build_options.dart';
+import 'package:quickefi/utils/config/build/efi_exporter.dart';
+import 'package:quickefi/utils/config/config_model.dart';
+import 'package:quickefi/utils/config/services/config_service.dart';
+import 'package:quickefi/utils/config/services/config_session.dart';
 
 class EfiBuildPipeline {
   const EfiBuildPipeline(this.configService);

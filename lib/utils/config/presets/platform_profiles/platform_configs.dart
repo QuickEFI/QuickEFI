@@ -1,8 +1,8 @@
-import 'package:rapidefi/utils/config/presets/platform_profiles/configs_intel_laptop.dart';
-import 'package:rapidefi/utils/config/presets/sections/config_device_properties.dart';
-import 'package:rapidefi/utils/config/presets/sections/config_platform_info.dart';
-import 'package:rapidefi/utils/config/models/platform_info/pi_generic.dart';
-import 'package:rapidefi/utils/config/models/enums/config_enums.dart';
+import 'package:quickefi/utils/config/presets/platform_profiles/configs_intel_laptop.dart';
+import 'package:quickefi/utils/config/presets/sections/config_device_properties.dart';
+import 'package:quickefi/utils/config/presets/sections/config_platform_info.dart';
+import 'package:quickefi/utils/config/models/platform_info/pi_generic.dart';
+import 'package:quickefi/utils/config/models/enums/config_enums.dart';
 
 import 'configs_amd_desktop.dart';
 import 'configs_amd_hedt.dart';

@@ -2,8 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:path/path.dart' as p;
-import 'package:rapidefi/utils/device_util.dart';
-import 'package:rapidefi/utils/log/log.dart';
+import 'package:quickefi/utils/device_util.dart';
+import 'package:quickefi/utils/log/log.dart';
 
 /// 可写入的 USB 磁盘（整盘，不是分区）。
 class UsbDisk {

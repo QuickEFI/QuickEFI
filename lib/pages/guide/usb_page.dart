@@ -2,16 +2,16 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:oktoast/oktoast.dart';
-import 'package:rapidefi/pages/manual/widgets/connectivity/usb_widget.dart';
-import 'package:rapidefi/pages/manual/widgets/usb/usb_mapping_dialog.dart';
-import 'package:rapidefi/pages/shared/widgets/app_ui.dart';
-import 'package:rapidefi/utils/app_design.dart';
-import 'package:rapidefi/utils/config/presets/sections/config_kernel.dart';
-import 'package:rapidefi/utils/config/services/config_apply_inbox.dart';
-import 'package:rapidefi/utils/config/services/config_model_editor.dart';
-import 'package:rapidefi/utils/config/services/config_service.dart';
-import 'package:rapidefi/utils/file_util.dart';
-import 'package:rapidefi/utils/usb/usb_mapping_service.dart';
+import 'package:quickefi/pages/manual/widgets/connectivity/usb_widget.dart';
+import 'package:quickefi/pages/manual/widgets/usb/usb_mapping_dialog.dart';
+import 'package:quickefi/pages/shared/widgets/app_ui.dart';
+import 'package:quickefi/utils/app_design.dart';
+import 'package:quickefi/utils/config/presets/sections/config_kernel.dart';
+import 'package:quickefi/utils/config/services/config_apply_inbox.dart';
+import 'package:quickefi/utils/config/services/config_model_editor.dart';
+import 'package:quickefi/utils/config/services/config_service.dart';
+import 'package:quickefi/utils/file_util.dart';
+import 'package:quickefi/utils/usb/usb_mapping_service.dart';
 
 /// 定制 USB：列表直接内嵌，勾选端口后生成 UTBMap.kext 并写入当前配置。
 class UsbPage extends StatefulWidget {

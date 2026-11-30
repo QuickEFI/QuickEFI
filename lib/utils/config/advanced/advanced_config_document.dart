@@ -2,28 +2,42 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
-import 'package:rapidefi/utils/config/advanced/advanced_config_labels.dart';
-import 'package:rapidefi/utils/config/config_model.dart';
+import 'package:quickefi/utils/config/advanced/advanced_config_labels.dart';
+import 'package:quickefi/utils/config/advanced/advanced_overrides.dart';
+import 'package:quickefi/utils/config/config_model.dart';
 
 typedef AdvancedModelApplier = void Function(
   ConfigModel model, {
   bool notify,
 });
 
+/// 单条路径写回：只把用户真正改过的字段应用到当前配置，
+/// 避免整份快照覆盖简化流程里刚刚做过的修改。
+typedef AdvancedPathApplier = void Function(
+  List<Object> path,
+  Object? value,
+  List<AdvancedListItemAnchor?> anchors,
+);
+
 /// 高级编辑器的可变配置树。
 ///
 /// 编辑的对象是 [ConfigModel.toJson] 得到的结构，提交时用
 /// [ConfigModel.fromJson] 还原为强类型模型，因此任何 OpenCore 字段
 /// 都能被编辑，而不需要为每个字段单独写 setter。
+///
+/// 传入 [onPathEdited] 时按路径写回（推荐）；否则退回整份模型写回。
 class AdvancedConfigDocument extends ChangeNotifier {
   AdvancedConfigDocument({
     required ConfigModel source,
-    required this.onApply,
+    this.onApply,
+    this.onPathEdited,
   }) : _json = _clone(source.toJson());
 
-  final AdvancedModelApplier onApply;
+  final AdvancedModelApplier? onApply;
+  final AdvancedPathApplier? onPathEdited;
 
   final Map<String, dynamic> _json;
+  final List<_PendingPathEdit> _pendingPathEdits = [];
   Timer? _applyTimer;
   String? _error;
   bool _dirty = false;
@@ -36,6 +50,7 @@ class AdvancedConfigDocument extends ChangeNotifier {
 
   void setValue(List<Object> path, Object? value) {
     if (path.isEmpty) return;
+    final anchors = _captureAnchors(path);
     final parent = _nodeAt(path.sublist(0, path.length - 1));
     final last = path.last;
     if (parent is Map<String, dynamic>) {
@@ -47,11 +62,13 @@ class AdvancedConfigDocument extends ChangeNotifier {
       return;
     }
     _dirty = true;
+    _markPathEdited(path, value, anchors);
     _scheduleApply();
   }
 
   void setValueNow(List<Object> path, Object? value) {
     if (path.isEmpty) return;
+    final anchors = _captureAnchors(path);
     final parent = _nodeAt(path.sublist(0, path.length - 1));
     final last = path.last;
     if (parent is Map<String, dynamic>) {
@@ -63,6 +80,7 @@ class AdvancedConfigDocument extends ChangeNotifier {
       return;
     }
     _dirty = true;
+    _markPathEdited(path, value, anchors);
     applyNow();
   }
 
@@ -77,6 +95,7 @@ class AdvancedConfigDocument extends ChangeNotifier {
     final template = _templateFor(listPath, listKey, parentKey, list);
     list.add(template);
     _dirty = true;
+    _markPathEdited(listPath, list, const []);
     applyNow();
   }
 
@@ -85,6 +104,7 @@ class AdvancedConfigDocument extends ChangeNotifier {
     if (list is! List) return;
     list.add(value);
     _dirty = true;
+    _markPathEdited(listPath, list, const []);
     applyNow();
   }
 
@@ -93,6 +113,7 @@ class AdvancedConfigDocument extends ChangeNotifier {
     if (list is! List || index < 0 || index >= list.length) return;
     list.removeAt(index);
     _dirty = true;
+    _markPathEdited(listPath, list, const []);
     applyNow();
   }
 
@@ -105,6 +126,7 @@ class AdvancedConfigDocument extends ChangeNotifier {
     final item = list.removeAt(index);
     list.insert(target, item);
     _dirty = true;
+    _markPathEdited(listPath, list, const []);
     applyNow();
   }
 
@@ -124,12 +146,46 @@ class AdvancedConfigDocument extends ChangeNotifier {
     _applyTimer = Timer(const Duration(milliseconds: 450), _apply);
   }
 
+  /// 记录编辑前的列表锚点；未启用路径写回时不需要。
+  List<AdvancedListItemAnchor?> _captureAnchors(List<Object> path) {
+    if (onPathEdited == null) return const [];
+    return AdvancedOverrideStore.captureAnchors(_json, path);
+  }
+
+  void _markPathEdited(
+    List<Object> path,
+    Object? value,
+    List<AdvancedListItemAnchor?> anchors,
+  ) {
+    if (onPathEdited == null) return;
+    final key = jsonEncode(path);
+    final index = _pendingPathEdits.indexWhere((edit) => edit.pathKey == key);
+    if (index >= 0) {
+      // 同一路径的连续输入合并为一次写回，保留最早的锚点。
+      _pendingPathEdits[index] = _PendingPathEdit(
+        _pendingPathEdits[index].path,
+        value,
+        _pendingPathEdits[index].anchors,
+      );
+      return;
+    }
+    _pendingPathEdits.add(_PendingPathEdit(path, value, anchors));
+  }
+
   void _apply({bool notify = false}) {
     if (!_dirty) return;
     final hadError = _error != null;
     try {
       final model = ConfigModel.fromJson(_clone(_json));
-      onApply(model, notify: notify);
+      if (onPathEdited == null) {
+        onApply?.call(model, notify: notify);
+      } else {
+        final edits = List<_PendingPathEdit>.from(_pendingPathEdits);
+        _pendingPathEdits.clear();
+        for (final edit in edits) {
+          onPathEdited!(edit.path, edit.value, edit.anchors);
+        }
+      }
       _error = null;
       _dirty = false;
     } catch (error) {
@@ -202,4 +258,14 @@ class AdvancedConfigDocument extends ChangeNotifier {
     _applyTimer = null;
     super.dispose();
   }
+}
+
+class _PendingPathEdit {
+  const _PendingPathEdit(this.path, this.value, this.anchors);
+
+  final List<Object> path;
+  final Object? value;
+  final List<AdvancedListItemAnchor?> anchors;
+
+  String get pathKey => jsonEncode(path);
 }

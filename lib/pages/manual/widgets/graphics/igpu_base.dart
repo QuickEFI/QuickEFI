@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:oktoast/oktoast.dart';
-import 'package:rapidefi/utils/config/models/device_properties/device_property_item.dart';
-import 'package:rapidefi/utils/config/models/device_properties/igpu_model.dart';
-import 'package:rapidefi/utils/config/models/device_properties/iigpufb_model.dart';
-import 'package:rapidefi/utils/config/presets/sections/config_device_properties.dart';
-import 'package:rapidefi/utils/config/support/iigpufb_service.dart';
-import 'package:rapidefi/pages/shared/widgets/app_ui.dart';
+import 'package:quickefi/utils/config/models/device_properties/device_property_item.dart';
+import 'package:quickefi/utils/config/models/device_properties/igpu_model.dart';
+import 'package:quickefi/utils/config/models/device_properties/iigpufb_model.dart';
+import 'package:quickefi/utils/config/presets/sections/config_device_properties.dart';
+import 'package:quickefi/utils/config/support/iigpufb_service.dart';
+import 'package:quickefi/pages/shared/widgets/app_ui.dart';
 
 /// 核显基础配置
 class IgpuBase extends StatefulWidget {

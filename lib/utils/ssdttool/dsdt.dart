@@ -832,7 +832,7 @@ class DSDT {
 
     Directory? temporary;
     try {
-      temporary = await Directory.systemTemp.createTemp('rapidefi_acpi_');
+      temporary = await Directory.systemTemp.createTemp('quickefi_acpi_');
 
       Future<String?> materialize(String key, dynamic rawTable) async {
         if (rawTable is! Map) return null;

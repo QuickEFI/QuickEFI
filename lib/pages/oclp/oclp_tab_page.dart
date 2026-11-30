@@ -7,14 +7,14 @@ import 'package:oktoast/oktoast.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
-import 'package:rapidefi/pages/shared/widgets/app_ui.dart';
-import 'package:rapidefi/utils/app_design.dart';
-import 'package:rapidefi/utils/file_util.dart';
-import 'package:rapidefi/utils/remote/remote_index_service.dart';
-import 'package:rapidefi/utils/theme.dart';
-import 'package:rapidefi/utils/update/github_releases.dart';
-import 'package:rapidefi/utils/update/oclp_download_service.dart';
-import 'package:rapidefi/utils/update/update_http.dart';
+import 'package:quickefi/pages/shared/widgets/app_ui.dart';
+import 'package:quickefi/utils/app_design.dart';
+import 'package:quickefi/utils/file_util.dart';
+import 'package:quickefi/utils/remote/remote_index_service.dart';
+import 'package:quickefi/utils/theme.dart';
+import 'package:quickefi/utils/update/github_releases.dart';
+import 'package:quickefi/utils/update/oclp_download_service.dart';
+import 'package:quickefi/utils/update/update_http.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 /// OCLP 三个分支与 KDK 下载列表（只提供下载，补丁在 macOS 内完成）。

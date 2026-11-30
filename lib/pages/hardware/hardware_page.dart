@@ -5,20 +5,20 @@ import 'package:desktop_drop/desktop_drop.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:oktoast/oktoast.dart';
-import 'package:rapidefi/pages/shared/widgets/app_ui.dart';
-import 'package:rapidefi/utils/app_design.dart';
-import 'package:rapidefi/utils/config/config_model.dart';
-import 'package:rapidefi/utils/config/services/config_apply_inbox.dart';
-import 'package:rapidefi/utils/file_util.dart';
-import 'package:rapidefi/utils/hardware/config/hardware_config_build_context.dart';
-import 'package:rapidefi/utils/hardware/config/hardware_config_model_builder.dart';
-import 'package:rapidefi/utils/hardware/config/hardware_config_options.dart';
-import 'package:rapidefi/utils/hardware/config/hardware_gpu_topology.dart';
-import 'package:rapidefi/utils/hardware/config/hardware_platform_recommendation.dart';
-import 'package:rapidefi/utils/hardware/config/hardware_platform_resolver.dart';
-import 'package:rapidefi/utils/hardware/hardware_info.dart';
-import 'package:rapidefi/utils/hardware/model/allinfo.dart';
-import 'package:rapidefi/utils/hardware/ssdt/ssdt_selection.dart';
+import 'package:quickefi/pages/shared/widgets/app_ui.dart';
+import 'package:quickefi/utils/app_design.dart';
+import 'package:quickefi/utils/config/config_model.dart';
+import 'package:quickefi/utils/config/services/config_apply_inbox.dart';
+import 'package:quickefi/utils/file_util.dart';
+import 'package:quickefi/utils/hardware/config/hardware_config_build_context.dart';
+import 'package:quickefi/utils/hardware/config/hardware_config_model_builder.dart';
+import 'package:quickefi/utils/hardware/config/hardware_config_options.dart';
+import 'package:quickefi/utils/hardware/config/hardware_gpu_topology.dart';
+import 'package:quickefi/utils/hardware/config/hardware_platform_recommendation.dart';
+import 'package:quickefi/utils/hardware/config/hardware_platform_resolver.dart';
+import 'package:quickefi/utils/hardware/hardware_info.dart';
+import 'package:quickefi/utils/hardware/model/allinfo.dart';
+import 'package:quickefi/utils/hardware/ssdt/ssdt_selection.dart';
 import 'widgets/hardware_toolbar.dart';
 import 'widgets/hardware_status_bar.dart';
 import 'widgets/hardware_dashboard.dart';
@@ -485,7 +485,7 @@ class _HardwarePageState extends State<HardwarePage> {
       icon: Icons.developer_board_rounded,
       title: '还没有硬件信息',
       message: canScan
-          ? '直接扫描本机，或拖入 RapidEFI 导出的硬件报告文件夹。\n导入 ACPI 表目录后还可以定制 SSDT。'
+          ? '直接扫描本机，或拖入 QuickEFI 导出的硬件报告文件夹。\n导入 ACPI 表目录后还可以定制 SSDT。'
           : '当前平台不支持本机扫描。\n请导入硬件报告与 ACPI 表目录后继续。',
       actions: [
         if (canScan)
@@ -790,7 +790,7 @@ class _HardwareImportDialogState extends State<_HardwareImportDialog> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              '硬件报告可在 RapidEFI 的“自动配置”页导出；ACPI 表目录可选，用于定制 SSDT。',
+              '硬件报告可在 QuickEFI 的“自动配置”页导出；ACPI 表目录可选，用于定制 SSDT。',
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
                 height: 1.5,

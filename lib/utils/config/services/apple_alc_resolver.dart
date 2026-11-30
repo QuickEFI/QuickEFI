@@ -1,5 +1,5 @@
-import 'package:rapidefi/utils/config/catalogs/applealc/applealc_option.dart';
-import 'package:rapidefi/utils/config/catalogs/applealc/appleallc_catallog_loader.dart';
+import 'package:quickefi/utils/config/catalogs/applealc/applealc_option.dart';
+import 'package:quickefi/utils/config/catalogs/applealc/appleallc_catallog_loader.dart';
 
 class AppleALCResolver {
   AppleALCResolver._();
