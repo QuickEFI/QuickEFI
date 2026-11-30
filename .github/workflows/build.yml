@@ -2,7 +2,7 @@ name: Build & Release
 
 # ── 触发规则 ────────────────────────────────────────────
 # push main/master  → Beta（自动，固定 tag "beta"，每次发布先删除旧 Release）
-# workflow_dispatch → Release（手动输入版本号，生成 tag "vX.Y.Z"）
+# workflow_dispatch → Release（手动输入版本号，tag 精确为 v<输入>，如 1.0 → v1.0）
 # ─────────────────────────────────────────────────────────
 on:
   push:
@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: '版本号（如 v5.9.0 或 v5.9，v 可省略）'
+        description: '版本号（如 1.0 → tag v1.0；1.0.1 → tag v1.0.1，v 可省略）'
         required: true
         type: string
 
@@ -52,24 +52,25 @@ jobs:
             VERSION="beta.$(date -u +%Y%m%d%H%M).${GITHUB_SHA::7}"
             OVERWRITE=true
           else
-            # ── Release：手动输入版本号（vX.Y.Z / X.Y.Z / X.Y）──
+            # ── Release：手动输入版本号（1.0 / 1.0.1，v 可省略）──
             CHANNEL=release
             RAW="$INPUT_VERSION"
             RAW="${RAW#v}"
             RAW="${RAW#V}"
 
             if ! [[ "$RAW" =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?$ ]]; then
-              echo "::error::版本号格式不正确：'${INPUT_VERSION}'（应类似 v5.9.0）"
+              echo "::error::版本号格式不正确：'${INPUT_VERSION}'（应类似 1.0 或 1.0.1）"
               exit 1
             fi
 
-            # pubspec 要求 major.minor.patch，输入 v5.9 时补成 5.9.0
-            if [[ "$RAW" =~ ^[0-9]+\.[0-9]+$ ]]; then
-              RAW="${RAW}.0"
-            fi
+            # tag 精确使用输入值：1.0 → v1.0
+            TAG="v${RAW}"
 
+            # pubspec 只接受 major.minor.patch，构建版本内部补成 1.0.0
             VERSION="$RAW"
-            TAG="v${VERSION}"
+            if [[ "$VERSION" =~ ^[0-9]+\.[0-9]+$ ]]; then
+              VERSION="${VERSION}.0"
+            fi
             OVERWRITE=false
           fi
 
@@ -363,6 +364,6 @@ jobs:
         run: |
           gh release create "$TAG" dist/* \
             --target "${{ github.sha }}" \
-            --title "${{ env.APP_NAME }} ${VERSION}" \
+            --title "${{ env.APP_NAME }} ${TAG}" \
             --generate-notes \
             --latest
