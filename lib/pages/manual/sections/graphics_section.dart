@@ -5,6 +5,7 @@ import 'package:quickefi/pages/manual/widgets/graphics/dgpu.dart';
 import 'package:quickefi/pages/manual/widgets/graphics/igpu.dart';
 import 'package:quickefi/pages/shared/widgets/kext_group_choice_list.dart';
 import 'package:quickefi/pages/shared/widgets/title_card.dart';
+import 'package:quickefi/utils/app_design.dart';
 import 'package:quickefi/utils/config/config_model.dart';
 import 'package:quickefi/utils/config/models/enums/platform_type_enum.dart';
 import 'package:quickefi/utils/config/models/kernel/kernel_kext.dart';
@@ -15,10 +16,18 @@ import 'package:quickefi/utils/config/support/intel_igpu_memory_policy.dart';
 import 'package:quickefi/utils/config/support/nullmoth_nvidia_support.dart';
 import 'package:quickefi/widgets/link_button.dart';
 
-class IgpuSectionView extends StatelessWidget {
+class IgpuSectionView extends StatefulWidget {
   const IgpuSectionView({super.key, this.embedded = false});
 
   final bool embedded;
+
+  @override
+  State<IgpuSectionView> createState() => _IgpuSectionViewState();
+}
+
+class _IgpuSectionViewState extends State<IgpuSectionView> {
+  /// 未检测到核显时，用户主动「仍要编辑」才会展开编辑区。
+  bool _forceEdit = false;
 
   @override
   Widget build(BuildContext context) {
@@ -42,7 +51,22 @@ class IgpuSectionView extends StatelessWidget {
 
         if (!configService.showIGPU) {
           if (!showWhateverXe) {
-            return const SizedBox.shrink();
+            if (!_forceEdit) {
+              return _MissingDeviceNotice(
+                title: '未检测到核显',
+                message: '当前平台没有可用的 Intel 核显信息，默认不会写入核显参数。'
+                    '确实需要手动配置时，可直接编辑，但驱动方式默认保持「不驱动」，'
+                    '需要你自行改成对应型号才会写入配置。',
+                onForceEdit: () => setState(() => _forceEdit = true),
+              );
+            }
+            return RepaintBoundary(
+              child: _buildIgpuEditor(
+                controller: controller,
+                model: model,
+                platformModel: platformModel,
+              ),
+            );
           }
           return RepaintBoundary(
             child: _WhateverXeCard(
@@ -66,45 +90,115 @@ class IgpuSectionView extends StatelessWidget {
         }
 
         return RepaintBoundary(
-          child: IgpuWidget(
-            embedded: embedded,
-            platformCode: model.platformCode,
-            igPlatformId: DevicePropertiesAccessor.getIntelIgPlatformId(model),
-            preferExternalConnectors: model.platformType != PlatformType.laptop,
-            igpuModels:
-                platformModel.platforms[model.platformCode]?.igpuModes ?? [],
-            edid: model.edid,
-            connectorAllData:
-                DevicePropertiesAccessor.getIntelConnectorAllData(model),
-            selectedigpuModel: model.deviceProperties.addList,
-            selectedDevicePropertyItems:
-                controller.editor.selectedIGPUDeviceProperties(),
-            onDevicePropertiesChanged: (deviceProperties) {
-              controller.updateIgpu((editor) {
-                if (IntelIgpuMemoryPolicy.hasManualDisplay(
-                        editor.configModel) ||
-                    IntelIgpuMemoryPolicy.hasDisplayProperties(
-                        deviceProperties)) {
-                  editor.updateIGPUDeviceProperties(deviceProperties);
-                }
-              });
-            },
-            onConnectorAllDataChanged: (connectorIndex, value) {
-              controller.updateIgpu((editor) {
-                editor.updateIntelConnectorAllData(connectorIndex, value);
-              });
-            },
-            onChanged: (value) {
-              controller.selectIgpuMode(value);
-            },
-            onEdidChanged: (value) {
-              controller.updateIgpu((editor) {
-                editor.setEdid(value);
-              });
-            },
+          child: _buildIgpuEditor(
+            controller: controller,
+            model: model,
+            platformModel: platformModel,
           ),
         );
       },
+    );
+  }
+
+  Widget _buildIgpuEditor({
+    required ManualConfigController controller,
+    required ConfigModel model,
+    required dynamic platformModel,
+  }) {
+    return IgpuWidget(
+      embedded: widget.embedded,
+      platformCode: model.platformCode,
+      igPlatformId: DevicePropertiesAccessor.getIntelIgPlatformId(model),
+      preferExternalConnectors: model.platformType != PlatformType.laptop,
+      igpuModels: platformModel.platforms[model.platformCode]?.igpuModes ?? [],
+      edid: model.edid,
+      connectorAllData:
+          DevicePropertiesAccessor.getIntelConnectorAllData(model),
+      selectedigpuModel: model.deviceProperties.addList,
+      selectedDevicePropertyItems:
+          controller.editor.selectedIGPUDeviceProperties(),
+      onDevicePropertiesChanged: (deviceProperties) {
+        controller.updateIgpu((editor) {
+          if (IntelIgpuMemoryPolicy.hasManualDisplay(editor.configModel) ||
+              IntelIgpuMemoryPolicy.hasDisplayProperties(deviceProperties)) {
+            editor.updateIGPUDeviceProperties(deviceProperties);
+          }
+        });
+      },
+      onConnectorAllDataChanged: (connectorIndex, value) {
+        controller.updateIgpu((editor) {
+          editor.updateIntelConnectorAllData(connectorIndex, value);
+        });
+      },
+      onChanged: (value) {
+        controller.selectIgpuMode(value);
+      },
+      onEdidChanged: (value) {
+        controller.updateIgpu((editor) {
+          editor.setEdid(value);
+        });
+      },
+    );
+  }
+}
+
+/// 未检测到设备时的提示 + 「仍要编辑」。
+class _MissingDeviceNotice extends StatelessWidget {
+  const _MissingDeviceNotice({
+    required this.title,
+    required this.message,
+    required this.onForceEdit,
+  });
+
+  final String title;
+  final String message;
+  final VoidCallback onForceEdit;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = AppPalette.of(context);
+    final theme = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surface,
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        border: Border.all(color: palette.hairline),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.info_outline_rounded, color: palette.warning, size: 20),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  message,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                    height: 1.6,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.md),
+                OutlinedButton.icon(
+                  onPressed: onForceEdit,
+                  icon: const Icon(Icons.edit_outlined, size: 16),
+                  label: const Text('仍要编辑'),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
