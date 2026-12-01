@@ -282,6 +282,12 @@ _GpuSupportDecision _decideGpuSupport(
   );
 
   if (supportsLatest && !hasAvx2Limit) {
+    if (record.experimental) {
+      return _GpuSupportDecision(
+        level: CompatibilityLevel.limited,
+        message: detail,
+      );
+    }
     return _GpuSupportDecision(
       level: CompatibilityLevel.supported,
       message: detail,
@@ -396,10 +402,9 @@ String _gpuSupportDetail({
     details.add(record.name);
   }
 
-  var supportPrefix = '原生支持';
-  if (record.requiresNootRx) {
-    supportPrefix = 'NootRX 支持';
-  } else if (record.requiresSpoof) {
+  final driverLabel = _supportDriverLabel(record.supportDriver);
+  var supportPrefix = driverLabel.isEmpty ? '原生支持' : driverLabel;
+  if (driverLabel.isEmpty && record.requiresSpoof) {
     supportPrefix = '仿冒支持';
   }
 
@@ -413,11 +418,29 @@ String _gpuSupportDetail({
     );
   }
 
+  if (record.experimental) {
+    details.add('实验性第三方驱动');
+  }
+
+  if (record.note.isNotEmpty) {
+    details.add(record.note);
+  }
+
   if (hasAvx2Limit) {
     details.add('缺少 AVX2 指令集');
   }
 
   return details.join('\n');
+}
+
+String _supportDriverLabel(String driver) {
+  return switch (driver.trim().toLowerCase()) {
+    'nootrx' => 'NootRX 支持',
+    'nullmoth' => 'NullMoth 支持',
+    'whateverxe' => 'WhateverXe 支持',
+    'xegfx' => 'XeGfx 支持',
+    _ => '',
+  };
 }
 
 String _effectiveMaxDarwin(

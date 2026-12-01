@@ -75,7 +75,51 @@ class GpuCompatibilityData {
       return record;
     }
 
-    return driverFallback;
+    return _findRangeRecord(
+          id: id,
+          vendorId: vendorId,
+          vendor: vendor,
+          groups: groups,
+        ) ??
+        driverFallback;
+  }
+
+  /// 按设备 ID 区间命中分组，用于 Turing 及更新这类「一整段都适用」的范围。
+  static GpuCompatibilityRecord? _findRangeRecord({
+    required String id,
+    required String vendorId,
+    required Map<String, dynamic> vendor,
+    required Map<String, dynamic> groups,
+  }) {
+    final part = id.split('-').last;
+    final deviceValue = int.tryParse(part, radix: 16);
+    if (deviceValue == null) return null;
+
+    for (final groupEntry in groups.entries) {
+      final groupRaw = groupEntry.value;
+      if (groupRaw is! Map) continue;
+
+      final group = Map<String, dynamic>.from(groupRaw);
+      final minText = _str(group['deviceIdMin']);
+      final maxText = _str(group['deviceIdMax']);
+      if (minText.isEmpty || maxText.isEmpty) continue;
+
+      final min = int.tryParse(minText, radix: 16);
+      final max = int.tryParse(maxText, radix: 16);
+      if (min == null || max == null) continue;
+      if (deviceValue < min || deviceValue > max) continue;
+
+      return _recordFromRaw(
+        id: id,
+        vendorId: vendorId,
+        groupName: groupEntry.key,
+        vendor: vendor,
+        group: group,
+        device: const <String, dynamic>{},
+      );
+    }
+
+    return null;
   }
 
   static List<GpuCompatibilityRecord> identityOverrideRecordsSync() {
@@ -253,6 +297,8 @@ class GpuCompatibilityData {
         device['supportDriver'],
         fallback: _str(group['supportDriver']),
       ),
+      experimental: _bool(device['experimental']) || _bool(group['experimental']),
+      note: _str(device['note'], fallback: _str(group['note'])),
       sortIndex: _int(device['_sortIndex']),
     );
   }
@@ -370,6 +416,12 @@ class GpuCompatibilityRecord {
 
   final String? spoofId;
   final String supportDriver;
+
+  /// 实验性第三方驱动：能点亮但稳定性未获广泛验证。
+  final bool experimental;
+
+  /// 分组附带的补充说明，例如平台限制。
+  final String note;
   final int sortIndex;
 
   const GpuCompatibilityRecord({
@@ -387,6 +439,8 @@ class GpuCompatibilityRecord {
     required this.vgaLimited,
     required this.spoofId,
     required this.supportDriver,
+    this.experimental = false,
+    this.note = '',
     this.sortIndex = 0,
   });
 

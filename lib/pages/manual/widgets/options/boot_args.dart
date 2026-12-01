@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:quickefi/pages/shared/widgets/categorized_tab_view.dart';
+import 'package:quickefi/pages/shared/widgets/setting_controls.dart';
 import 'package:quickefi/utils/app_design.dart';
 import 'package:quickefi/utils/config/models/nvram/boot_arg_model.dart';
 import 'package:quickefi/utils/config/presets/sections/config_nvram.dart';
@@ -154,7 +155,6 @@ class _BootArgSwitchList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final selected = BootArgChoiceMapper.selectedChoices(
       options: category.options,
       selectedBootArgs: provider.selectedBootArgs,
@@ -191,41 +191,11 @@ class _BootArgSwitchList extends StatelessWidget {
       itemBuilder: (context, index) {
         final option = category.options[index];
         final enabled = selected.contains(option.comment);
-        return Padding(
-          padding: const EdgeInsets.symmetric(vertical: 6),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      option.arg,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      _summary(option.comment),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                        height: 1.5,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: AppSpacing.md),
-              Switch(
-                value: enabled,
-                onChanged: (value) => toggle(option, value),
-              ),
-            ],
-          ),
+        return AppSwitchRow(
+          title: option.arg,
+          description: _summary(option.comment),
+          value: enabled,
+          onChanged: (value) => toggle(option, value),
         );
       },
     );

@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:oktoast/oktoast.dart';
 import 'package:quickefi/pages/shared/widgets/app_ui.dart';
+import 'package:quickefi/pages/shared/widgets/setting_controls.dart';
 import 'package:quickefi/utils/app_design.dart';
 import 'package:quickefi/utils/update/github_releases.dart';
 import 'package:quickefi/utils/update/nvidia_driver_service.dart';
@@ -99,11 +100,12 @@ class _NvidiaGPUState extends State<NvidiaGPU> {
               children: [
                 for (var i = 0; i < _NvidiaMode.values.length; i++) ...[
                   if (i > 0) Divider(height: 1, color: palette.hairline),
-                  _NvidiaModeTile(
-                    mode: _NvidiaMode.values[i],
+                  AppRadioRow(
+                    title: _NvidiaMode.values[i].label,
+                    description: _NvidiaMode.values[i].description,
                     selected: _mode == _NvidiaMode.values[i],
                     onTap: () => _select(_NvidiaMode.values[i]),
-                  ),
+                    ),
                 ],
               ],
             ),
@@ -466,67 +468,3 @@ class _NullMothNvidiaCardState extends State<_NullMothNvidiaCard> {
   }
 }
 
-/// 单选行：左侧单选圆点 + 标题 + 说明，点击整行选择。
-class _NvidiaModeTile extends StatelessWidget {
-  const _NvidiaModeTile({
-    required this.mode,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final _NvidiaMode mode;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final palette = AppPalette.of(context);
-    return InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.md,
-          vertical: 8,
-        ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: const EdgeInsets.only(top: 2),
-              child: Icon(
-                selected
-                    ? Icons.radio_button_checked_rounded
-                    : Icons.radio_button_unchecked_rounded,
-                size: 18,
-                color: selected ? palette.accent : palette.hairline,
-              ),
-            ),
-            const SizedBox(width: AppSpacing.sm),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    mode.label,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    mode.description,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                      height: 1.5,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
