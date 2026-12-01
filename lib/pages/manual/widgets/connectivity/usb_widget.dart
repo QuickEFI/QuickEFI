@@ -80,13 +80,14 @@ class _USBWidgetState extends State<USBWidget> {
 
   @override
   Widget build(BuildContext context) {
+    // 先选注入方式，再决定要不要用 UTBMap。
+    final isToolBox =
+        usbDriverType?.bundlePath == ConfigKernel.USBToolBox.bundlePath;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _buildUsbMappingPanel(context),
-        const SizedBox(height: AppSpacing.md),
         KextSelectDropdown(
-          label: 'USB 驱动',
+          label: 'USB 注入方式',
           options: USBWidget.choices,
           selected: usbDriverType,
           allowNone: true,
@@ -103,6 +104,10 @@ class _USBWidgetState extends State<USBWidget> {
             widget.onChanged.call(kext);
           },
         ),
+        if (isToolBox) ...[
+          const SizedBox(height: AppSpacing.md),
+          _buildUsbMappingPanel(context),
+        ],
         _buildReleaseOwnershipRow(context),
       ],
     );
