@@ -62,13 +62,20 @@ class _MotherboardSelectorWidgetState
     }
   }
 
-  void _onPlatformChanged(String? v) => setState(() {
-        _selPlatform = v;
-        _selVendor = null;
-        _selModel = null;
-        _entry = null;
-        _checked = {};
-      });
+  void _onPlatformChanged(String? v) {
+    setState(() {
+      _selPlatform = v;
+      _selVendor = null;
+      _selModel = null;
+      _entry = null;
+      _checked = {};
+    });
+    // 该平台没有预设时给出提示，避免品牌/型号区域一片空白。
+    final platform = _platforms.where((item) => item.name == v).firstOrNull;
+    if (platform == null || platform.vendors.isEmpty) {
+      showToast('该平台暂无主板预设，可直接使用平台默认配置');
+    }
+  }
 
   void _onVendorChanged(String? v) => setState(() {
         _selVendor = v;

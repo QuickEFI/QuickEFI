@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:quickefi/pages/manual/widgets/usb/usb_mapping_dialog.dart';
 import 'package:quickefi/pages/shared/widgets/app_ui.dart';
 import 'package:quickefi/pages/shared/widgets/kext_select_dropdown.dart';
+import 'package:quickefi/pages/shared/widgets/setting_controls.dart';
 import 'package:quickefi/utils/app_design.dart';
 import 'package:quickefi/utils/config/models/kernel/kernel_kext.dart';
 import 'package:quickefi/utils/config/models/uefi/uefi_quirks.dart';
@@ -236,43 +237,17 @@ class _USBWidgetState extends State<USBWidget> {
   }
 
   Widget _buildReleaseOwnershipRow(BuildContext context) {
-    final theme = Theme.of(context);
-    final owner = uefiQuirks.releaseUsbOwnership;
-
     return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-      child: Row(
-        children: [
-          Expanded(
-            child: Row(
-              children: [
-                Flexible(
-                  child: Text(
-                    'ReleaseUsbOwnership',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      fontSize: 12,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 2),
-                const InfoDot(
-                  message: '部分 OEM 主板（如部分 H110/B150/B250、联想 Q270）需要释放 USB 控制器所有权，'
-                      '否则可能在启动 macOS 时卡住或键鼠失效。非必要不建议开启。',
-                  size: 13,
-                ),
-              ],
-            ),
-          ),
-          Switch(
-            value: owner,
-            onChanged: (value) {
-              setState(() => uefiQuirks.releaseUsbOwnership = value);
-              widget.onUEFIQuirksChanged?.call(value);
-            },
-          ),
-        ],
+      padding: const EdgeInsets.only(bottom: AppSpacing.sm, top: AppSpacing.sm),
+      child: AppSwitchRow(
+        title: 'ReleaseUsbOwnership',
+        description: '部分 OEM 主板（如部分 H110/B150/B250、联想 Q270）需要释放 USB 控制器所有权，'
+            '否则可能在启动 macOS 时卡住或键鼠失效；非必要不建议开启。',
+        value: uefiQuirks.releaseUsbOwnership,
+        onChanged: (value) {
+          setState(() => uefiQuirks.releaseUsbOwnership = value);
+          widget.onUEFIQuirksChanged?.call(value);
+        },
       ),
     );
   }

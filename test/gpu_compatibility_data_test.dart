@@ -257,4 +257,85 @@ void main() {
       expect(note.text, isNot(contains('device-id')));
     });
   });
+
+  group('third-party GPU drivers', () {
+    Map<String, dynamic> rawInfo() => {
+          'CPU': [
+            {'SIMD Features': 'SSE4 AVX AVX2'},
+          ],
+          'GPU': <String, dynamic>{},
+        };
+
+    test('Turing 及更新由 NullMoth 以有限兼容呈现', () {
+      final record = GpuCompatibilityData.findSync('10DE-1F82');
+      expect(record, isNotNull);
+      expect(record!.groupName, 'turing_plus');
+      expect(record.supportDriver.toLowerCase(), 'nullmoth');
+      expect(record.experimental, isTrue);
+      expect(record.codename, isEmpty);
+
+      final note = gpuEntryCompatibility(
+        rawInfo(),
+        'NVIDIA GeForce GTX 1650',
+        {'Device ID': '10DE-1F82', 'Device Type': '独立显卡'},
+      );
+      expect(note.level, CompatibilityLevel.limited);
+      expect(note.text, contains('NullMoth 支持'));
+      expect(note.text, contains('macOS Sequoia 15 ~ macOS Tahoe 26'));
+      expect(note.text, contains('实验性第三方驱动'));
+    });
+
+    test('RTX 50 系列命中同一分组', () {
+      final record = GpuCompatibilityData.findSync('10DE-2B85');
+      expect(record, isNotNull);
+      expect(record!.groupName, 'turing_plus');
+    });
+
+    test('Pascal 与 Volta 不会被当成 Turing', () {
+      final pascal = GpuCompatibilityData.findSync('10DE-1B80');
+      expect(pascal, isNotNull);
+      expect(pascal!.groupName, 'pascal');
+      expect(pascal.supportDriver, isEmpty);
+      expect(GpuCompatibilityData.findSync('10DE-1D81'), isNull);
+    });
+
+    test('Intel Xe-LP 核显由 WhateverXe 以有限兼容呈现', () {
+      const groups = {
+        '8086-9A49': 'tiger_lake',
+        '8086-4680': 'alder_lake',
+        '8086-A780': 'raptor_lake',
+        '8086-4C8A': 'rocket_lake',
+      };
+      for (final entry in groups.entries) {
+        final record = GpuCompatibilityData.findSync(entry.key);
+        expect(record, isNotNull, reason: entry.key);
+        expect(record!.groupName, entry.value, reason: entry.key);
+        expect(record.supportDriver.toLowerCase(), 'whateverxe');
+      }
+
+      final note = gpuEntryCompatibility(
+        rawInfo(),
+        'Intel(R) Iris(R) Xe Graphics',
+        {'Device ID': '8086-9A49', 'Device Type': '核心显卡'},
+      );
+      expect(note.level, CompatibilityLevel.limited);
+      expect(note.text, contains('WhateverXe 支持'));
+      expect(note.text, contains('macOS BigSur 11 ~ macOS Tahoe 26'));
+    });
+
+    test('Rocket Lake 保留额外支持提示', () {
+      final note = gpuEntryCompatibility(
+        rawInfo(),
+        'Intel(R) UHD Graphics 750',
+        {'Device ID': '8086-4C8A', 'Device Type': '核心显卡'},
+      );
+      expect(note.level, CompatibilityLevel.limited);
+      expect(note.text, contains('Rocket Lake-S 显示输出仍需额外支持'));
+    });
+
+    test('Xe-LPG（Meteor / Arrow Lake）不套用 WhateverXe', () {
+      expect(GpuCompatibilityData.findSync('8086-7D55'), isNull);
+      expect(GpuCompatibilityData.findSync('8086-7D67'), isNull);
+    });
+  });
 }

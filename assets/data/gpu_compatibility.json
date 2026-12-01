@@ -3868,7 +3868,6 @@
           "vendorId": "10DE"
         },
         "turing_plus": {
-          "codename": "Turing / Ampere / Ada / Blackwell",
           "deviceIdMax": "FFFF",
           "deviceIdMin": "1E00",
           "experimental": true,
