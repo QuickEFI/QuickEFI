@@ -57,7 +57,8 @@ void main() {
         bundlePaths,
         contains(ConfigKernel.RealtekCardReaderFriend.bundlePath),
       );
-      expect(BootArgsAccessor.getAlcid(model), 7);
+      // alcid 取 AppleALC 数据里该 codec 的首个可用布局；ALC255 当前为 3。
+      expect(BootArgsAccessor.getAlcid(model), 3);
       expect(model.csrsetting, CsrSetting.partialDisabled);
       expect(model.darwinMajorVersion, 24);
       expect(model.pentiumOrCeleron, isFalse);
