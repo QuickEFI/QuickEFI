@@ -4,6 +4,7 @@ import 'package:oktoast/oktoast.dart';
 import 'package:quickefi/pages/shared/widgets/expander_card.dart';
 import 'package:quickefi/utils/config/models/motherboard/mbconf_model.dart';
 import 'package:quickefi/utils/config/support/mbconf_service.dart';
+import 'package:quickefi/widgets/radio_option_group.dart';
 
 /// 主板型号选择 + 可勾选条目应用 Widget
 /// 外观与 SMBIOS、核显等区块保持一致（ExpanderCard + ComboBox）
@@ -165,19 +166,19 @@ class _MotherboardSelectorWidgetState
               runSpacing: 8,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                // 平台代数
-                _buildComboBox<String>(
-                  label: '平台代数',
-                  width: 300,
-                  value: _selPlatform,
-                  items: _platforms
-                      .map((p) => ComboBoxItem(
-                          value: p.name,
-                          child: Text(p.name,
-                              overflow: TextOverflow.ellipsis)))
-                      .toList(),
-                  onChanged: _onPlatformChanged,
-                ),
+                // 平台类型：分段单选，替代原来的下拉
+                if (_selPlatform != null)
+                  RadioOptionGroup(
+                    groupValue: _selPlatform!,
+                    options: [
+                      for (final platform in _platforms)
+                        RadioOptionData(
+                          value: platform.name,
+                          label: platform.name,
+                        ),
+                    ],
+                    onChanged: _onPlatformChanged,
+                  ),
                 // 品牌
                 _buildComboBox<String>(
                   label: '品牌',

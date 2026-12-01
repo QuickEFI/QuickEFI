@@ -591,7 +591,7 @@ class _DeviceRow extends StatelessWidget {
                     children: [
                       if (meta.isNotEmpty) TextSpan(text: meta),
                       if (meta.isNotEmpty && id.isNotEmpty)
-                        const TextSpan(text: '  ·  '),
+                        const TextSpan(text: ' · '),
                       if (id.isNotEmpty)
                         TextSpan(text: id, style: _mono(context)),
                     ],
@@ -701,74 +701,74 @@ class _HeroCard extends StatelessWidget {
       _HeroFact(
         icon: Icons.window_rounded,
         label: L10n.t('hero.system'),
-        value: _joinDot([
+        parts: [
           os,
           safeStr(system['BuildNumber']).isEmpty
               ? ''
               : 'Build ${safeStr(system['BuildNumber'])}',
-        ]),
+        ],
         accent: palette.accent,
       ),
       _HeroFact(
         icon: Icons.developer_board_rounded,
         label: L10n.t('hero.bios'),
-        value: _joinDot([
+        parts: [
           safeStr(bios['Version'], fallback: safeStr(bios['Name'])),
           safeStr(bios['Release Date']),
           safeStr(bios['Firmware Type']),
-        ]),
+        ],
         accent: palette.info,
       ),
       _HeroFact(
         icon: Icons.memory_rounded,
         label: L10n.t('hero.cpu'),
-        value: cores > 0 ? '$cores 核 / $threads 线程' : '',
+        parts: [cores > 0 ? '$cores 核 / $threads 线程' : ''],
         accent: palette.accent,
       ),
       _HeroFact(
         icon: Icons.dns_rounded,
         label: L10n.t('hero.memory'),
-        value: memory > 0
-            ? _joinDot([
+        parts: memory > 0
+            ? [
                 fmtMem(memory),
                 '${modules.length} 条',
                 memKind == 'Unknown' ? '' : memKind,
                 memSpeed.isEmpty ? '' : '$memSpeed MHz',
-              ])
-            : '',
+              ]
+            : const [],
         accent: palette.info,
       ),
       _HeroFact(
         icon: Icons.display_settings_rounded,
         label: L10n.t('hero.gpu'),
-        value: gpus.isEmpty
-            ? ''
-            : '${gpus.length} 块 · $compatibleGpus 块兼容',
+        parts: gpus.isEmpty
+            ? const []
+            : ['${gpus.length} 块', '$compatibleGpus 块兼容'],
         accent: palette.success,
       ),
       _HeroFact(
         icon: Icons.storage_rounded,
         label: L10n.t('hero.storage'),
-        value: diskBytes > 0
-            ? _joinDot([fmtDisk(diskBytes), '${disks.length} 块'])
-            : '',
+        parts: diskBytes > 0
+            ? [fmtDisk(diskBytes), '${disks.length} 块']
+            : const [],
         accent: palette.warning,
       ),
       _HeroFact(
         icon: Icons.monitor_rounded,
         label: L10n.t('hero.monitor'),
-        value: '$monitorCount 台',
+        parts: ['$monitorCount 台'],
         accent: palette.info,
       ),
       _HeroFact(
         icon: Icons.computer_rounded,
         label: L10n.t('hero.host'),
-        value: _joinDot([
+        parts: [
           safeStr(system['CSName']),
           safeStr(system['OSArchitecture']).isEmpty
               ? ''
               : '${safeStr(system['OSArchitecture'])} 位',
-        ]),
+        ],
         accent: palette.accent,
       ),
     ];
@@ -882,14 +882,21 @@ class _HeroFact {
   const _HeroFact({
     required this.icon,
     required this.label,
-    required this.value,
+    required this.parts,
     required this.accent,
   });
 
   final IconData icon;
   final String label;
-  final String value;
+
+  /// 依次展示的取值片段，片段之间用紧凑的分隔点连接。
+  final List<String> parts;
   final Color accent;
+
+  List<String> get visibleParts =>
+      parts.where((part) => part.trim().isNotEmpty).toList();
+
+  String get value => visibleParts.join(' · ');
 }
 
 /// 身份卡里的紧凑信息表：图标 + 固定宽标签 + 值，按列平铺在一个面板里。
@@ -960,8 +967,8 @@ class _HeroFactRow extends StatelessWidget {
           child: Tooltip(
             message: fact.value,
             waitDuration: const Duration(milliseconds: 600),
-            child: Text(
-              fact.value,
+            child: Text.rich(
+              _dotSeparated(context, fact.visibleParts),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: _text(context, 13, weight: FontWeight.w500),
@@ -971,6 +978,29 @@ class _HeroFactRow extends StatelessWidget {
       ],
     );
   }
+}
+
+/// 把取值片段用紧凑的「·」串起来。
+///
+/// 应用默认字体是等宽字体，普通空格会占一个完整字宽；
+/// 这里改用固定内边距的 [WidgetSpan]，保证换字体后间距也一致。
+TextSpan _dotSeparated(BuildContext context, List<String> parts) {
+  final style = _muted(context, size: 12).copyWith(height: 1);
+  return TextSpan(
+    children: [
+      for (var i = 0; i < parts.length; i++) ...[
+        if (i > 0)
+          WidgetSpan(
+            alignment: PlaceholderAlignment.middle,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: Text('·', style: style),
+            ),
+          ),
+        TextSpan(text: parts[i]),
+      ],
+    ],
+  );
 }
 
 
@@ -1256,7 +1286,7 @@ class _NetworkCard extends StatelessWidget {
         unit: '个适配器',
         sub: entries.isEmpty
             ? null
-            : '有线 $wired  ·  无线 $wireless  ·  $supported 项兼容',
+            : '有线 $wired · 无线 $wireless · $supported 项兼容',
         children: entries.isEmpty
             ? const [_EmptyHint('未检测到网络适配器')]
             : [
@@ -1265,7 +1295,7 @@ class _NetworkCard extends StatelessWidget {
                     name: entry.name,
                     meta: [entry.displayType, entry.kext]
                         .where((item) => item.isNotEmpty)
-                        .join('  ·  '),
+                        .join(' · '),
                     id: entry.deviceId,
                     trailing: _LevelPill(entry.compatibility),
                   ),
@@ -1341,7 +1371,7 @@ class _BluetoothCard extends StatelessWidget {
                     name: entry.name,
                     meta: [entry.busType, entry.supportedType]
                         .where((item) => item.isNotEmpty)
-                        .join('  ·  '),
+                        .join(' · '),
                     id: entry.deviceId,
                     trailing: _LevelPill(entry.compatibility),
                   ),
@@ -1376,7 +1406,7 @@ class _MonitorCard extends StatelessWidget {
       child: _MetricBody(
         metric: '${monitors.length}',
         unit: '台显示器',
-        sub: monitors.isEmpty ? null : '内置 $internal  ·  外接 $external',
+        sub: monitors.isEmpty ? null : '内置 $internal · 外接 $external',
         children: monitors.isEmpty
             ? const [_EmptyHint('未检测到显示器')]
             : [
@@ -1386,7 +1416,7 @@ class _MonitorCard extends StatelessWidget {
                     meta: [
                       safeStr(monitors[i].value['Resolution']),
                       safeStr(monitors[i].value['Connector Type']),
-                    ].where((item) => item.isNotEmpty).join('  ·  '),
+                    ].where((item) => item.isNotEmpty).join(' · '),
                     trailing: AppPill(
                       internalFlags[i] ? '内置' : '外接',
                       tone: internalFlags[i] ? AppTone.accent : AppTone.neutral,
@@ -1559,7 +1589,7 @@ Widget? _usageDonut(double? usage, Color color, AppPalette palette) {
 }
 
 String _joinDot(List<String> parts) {
-  return parts.where((item) => item.trim().isNotEmpty).join('  ·  ');
+  return parts.where((item) => item.trim().isNotEmpty).join(' · ');
 }
 
 List<_BiosSetting> _biosSettings(Map<String, dynamic> bios) {
@@ -1702,7 +1732,7 @@ List<_GpuInfo> _gpuInfos(Map<String, dynamic> data) {
         meta: [
           safeStr(entry.value['Device Type']),
           gpuCodename(entry.value),
-        ].where((item) => item.isNotEmpty).join('  ·  '),
+        ].where((item) => item.isNotEmpty).join(' · '),
         id: safeStr(entry.value['Device ID']),
         note: gpuEntryCompatibility(data, entry.key, entry.value),
       ),
@@ -1852,7 +1882,7 @@ String _statusSummary(List<CompatibilityNote> notes) {
     if (supported > 0) '$supported 项兼容',
     if (limited > 0) '$limited 项有限',
     if (unsupported > 0) '$unsupported 项不兼容',
-  ].join('  ·  ');
+  ].join(' · ');
 }
 
 String _shortNote(CompatibilityNote note) {
@@ -1881,7 +1911,7 @@ String _diskKinds(List<dynamic> disks) {
       if (safeStr(safeMap(item)['BusType']).isNotEmpty)
         safeStr(safeMap(item)['BusType']),
   };
-  return kinds.join('  ·  ');
+  return kinds.join(' · ');
 }
 
 String _memorySpeed(Map<String, dynamic> module) {
