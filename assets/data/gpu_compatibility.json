@@ -3868,7 +3868,7 @@
           "vendorId": "10DE"
         },
         "turing_plus": {
-          "deviceIdMax": "FFFF",
+          "deviceIdMax": "2FFF",
           "deviceIdMin": "1E00",
           "experimental": true,
           "maxDarwin": "25.99.99",

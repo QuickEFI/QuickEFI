@@ -91,8 +91,76 @@ class KextSectionView extends StatelessWidget {
       selector: (_, controller) =>
           controller.normalRevision + controller.platformBaseRevision,
       builder: (context, revision, __) {
-        return OptionalKextWidget(revision: revision);
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _KextGuidance(),
+            Expanded(
+              child: OptionalKextWidget(revision: revision),
+            ),
+          ],
+        );
       },
+    );
+  }
+}
+
+/// KEXT 页顶部的分组说明：用列表说明必选/按平台/按硬件三类。
+class _KextGuidance extends StatelessWidget {
+  const _KextGuidance();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final palette = AppPalette.of(context);
+    const items = [
+      ('必选', 'Lilu、VirtualSMC：几乎所有配置都要，关掉会导致无法启动。'),
+      ('按平台', 'CPU 电源管理、SMC 传感器：按 CPU 代际选，通常由平台页自动勾选。'),
+      ('按硬件', '网卡、声卡、USB、读卡器等：只勾选实际存在的设备，多余的 kext 会拖慢启动。'),
+    ];
+    return Container(
+      margin: const EdgeInsets.fromLTRB(
+        AppSpacing.pageGutter,
+        AppSpacing.xs,
+        AppSpacing.pageGutter,
+        AppSpacing.sm,
+      ),
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surface,
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        border: Border.all(color: palette.hairline),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (var i = 0; i < items.length; i++) ...[
+            if (i > 0) const SizedBox(height: 6),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(
+                  width: 52,
+                  child: Text(
+                    items[i].$1,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+                Expanded(
+                  child: Text(
+                    items[i].$2,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      height: 1.5,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
     );
   }
 }

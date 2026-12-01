@@ -262,6 +262,9 @@ void main() {
       ),
     ));
 
+    expect(find.textContaining('没有直连内屏'), findsNothing);
+  });
+
   testWidgets('Turing 与 Xe 显卡显示第三方驱动兼容性', (tester) async {
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(
