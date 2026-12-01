@@ -1889,6 +1889,8 @@ String _shortNote(CompatibilityNote note) {
   final text = note.text;
   if (text.contains('NootedRed')) return 'NootedRed';
   if (text.contains('NootRX')) return 'NootRX';
+  if (text.contains('NullMoth')) return 'NullMoth';
+  if (text.contains('WhateverXe')) return 'WhateverXe';
   if (text.contains('免驱') || text.contains('原生')) return '原生支持';
   return switch (note.level) {
     CompatibilityLevel.supported => '兼容',
