@@ -8,6 +8,7 @@ import 'package:oktoast/oktoast.dart';
 import 'package:provider/provider.dart';
 import 'package:quickefi/application/guide/guide_session.dart';
 import 'package:quickefi/application/nav_registry.dart';
+import 'package:quickefi/application/title_bar_actions.dart';
 import 'package:quickefi/pages/about/about_page.dart';
 import 'package:quickefi/pages/faq/faq_page.dart';
 import 'package:quickefi/pages/guide/advanced_page.dart';
@@ -107,8 +108,18 @@ class _AppHost extends StatelessWidget {
         GlobalCupertinoLocalizations.delegate,
       ],
       supportedLocales: const [
+        Locale('zh', 'CN'),
+        Locale('zh', 'TW'),
         Locale('en', 'US'),
-        Locale('zh', 'CH'),
+        Locale('ja', 'JP'),
+        Locale('ko', 'KR'),
+        Locale('de', 'DE'),
+        Locale('fr', 'FR'),
+        Locale('it', 'IT'),
+        Locale('es', 'ES'),
+        Locale('pt', 'PT'),
+        Locale('ru', 'RU'),
+        Locale('ar', 'SA'),
       ],
       locale: appTheme.locale,
       builder: (context, child) => _AppChrome(
@@ -174,7 +185,7 @@ class _AppChrome extends StatelessWidget {
         data: NavigationPaneThemeData(
           backgroundColor:
               appTheme.windowEffect != flutter_acrylic.WindowEffect.disabled
-                  ? material.Colors.black
+                  ? material.Colors.transparent
                   : null,
         ),
         child: MediaQuery(
@@ -246,6 +257,8 @@ class _AppState extends State<App> {
   @override
   Widget build(BuildContext context) {
     final appTheme = context.watch<AppTheme>();
+    // 平台切换后核显支持情况会变化，侧栏入口需要同步显示/隐藏。
+    context.watch<GuideSession>();
     final visibleEntries = visibleNavEntries();
 
     return CallbackShortcuts(
@@ -306,7 +319,11 @@ class _AppState extends State<App> {
 
   PaneItemExpander _paneExpander(NavGroup group, {required bool compact}) {
     return PaneItemExpander(
-      key: ValueKey('nav-group-${group.section.name}'),
+      // compact 模式靠 flyout 展示子项：必须初始收起，单击才会弹出菜单。
+      // 同时用 key 区分两种布局，避免折叠/展开切换时复用旧状态。
+      key: ValueKey(
+        'nav-group-${group.section.name}-${compact ? 'compact' : 'expanded'}',
+      ),
       icon: compact
           ? _buildCompactLabelIcon(
               icon: Icon(group.icon),
@@ -314,10 +331,11 @@ class _AppState extends State<App> {
             )
           : Icon(group.icon),
       title: Text(group.title),
-      initiallyExpanded: true,
+      initiallyExpanded: !compact,
       items: [
+        // flyout 自带图标与文字，子项始终用普通图标，避免出现两行标签块。
         for (final entry in group.visibleEntries)
-          _paneItem(entry, compact: compact),
+          _paneItem(entry, compact: false),
       ],
     );
   }
@@ -448,21 +466,14 @@ class _AppState extends State<App> {
   }
 
   Widget _buildWindowActions(BuildContext context, AppTheme appTheme) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Padding(
-          padding: const EdgeInsetsDirectional.only(end: 6.0),
-          child: ToggleSwitch(
-            content: const Text('深色', style: TextStyle(fontSize: 12)),
-            checked: FluentTheme.of(context).brightness == Brightness.dark,
-            onChanged: (value) {
-              appTheme.mode = value ? ThemeMode.dark : ThemeMode.light;
-            },
-          ),
-        ),
-        if (Device.isDesktop) const WindowButtons(),
-      ],
+    return AppTitleBarActions(
+      paneCollapsed: appTheme.paneCollapsed,
+      onTogglePane: () => appTheme.paneCollapsed = !appTheme.paneCollapsed,
+      darkMode: FluentTheme.of(context).brightness == Brightness.dark,
+      onDarkModeChanged: (value) {
+        appTheme.mode = value ? ThemeMode.dark : ThemeMode.light;
+      },
+      windowButtons: Device.isDesktop ? const WindowButtons() : null,
     );
   }
 
@@ -481,47 +492,13 @@ class _AppState extends State<App> {
         openMaxWidth: 200,
         compactWidth: _compactPaneWidth,
       ),
-      header: _buildPaneHeader(context, appTheme),
       displayMode:
           collapsed ? PaneDisplayMode.compact : PaneDisplayMode.expanded,
-      toggleButton: collapsed ? _buildPaneExpandButton(appTheme) : null,
-      toggleButtonPosition: PaneToggleButtonPreferredPosition.pane,
       indicator: _buildNavigationIndicator(appTheme),
       items: _buildPaneItems(
         compact: collapsed,
       ),
       footerItems: _buildFooterItems(compact: collapsed),
-    );
-  }
-
-  Widget _buildPaneExpandButton(AppTheme appTheme) {
-    return SizedBox(
-      width: _compactPaneWidth,
-      height: 40,
-      child: Center(
-        child: Tooltip(
-          message: '展开侧边栏',
-          child: IconButton(
-            onPressed: () => appTheme.paneCollapsed = false,
-            icon: const Icon(FluentIcons.double_chevron_right, size: 12),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildPaneHeader(BuildContext context, AppTheme appTheme) {
-    return Row(
-      children: [
-        const Spacer(),
-        Tooltip(
-          message: '折叠侧边栏',
-          child: IconButton(
-            onPressed: () => appTheme.paneCollapsed = true,
-            icon: const Icon(FluentIcons.double_chevron_left, size: 12),
-          ),
-        ),
-      ],
     );
   }
 
@@ -583,10 +560,16 @@ final GoRouter router = GoRouter(
             routes: [
               GoRoute(
                 path: entry.path,
-                redirect: (context, state) =>
-                    entry.path == '/tools/oclp' && !oclpPageAvailable()
-                        ? '/tools/updates'
-                        : null,
+                redirect: (context, state) {
+                  if (entry.path == '/tools/oclp' && !oclpPageAvailable()) {
+                    return '/tools/updates';
+                  }
+                  if (entry.path == '/guide/edid' &&
+                      !displayInterfacesPageAvailable()) {
+                    return '/guide/usb';
+                  }
+                  return null;
+                },
                 builder: (context, state) => _pageFor(entry.path),
               ),
             ],

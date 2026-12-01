@@ -7,6 +7,7 @@ import 'package:oktoast/oktoast.dart';
 import 'package:path/path.dart' as p;
 import 'package:provider/provider.dart';
 import 'package:quickefi/application/guide/guide_session.dart';
+import 'package:quickefi/pages/guide/widgets/guide_step_footer.dart';
 import 'package:quickefi/pages/shared/widgets/app_ui.dart';
 import 'package:quickefi/utils/app_design.dart';
 import 'package:quickefi/utils/file_util.dart';
@@ -286,13 +287,31 @@ class _ThemePageState extends State<ThemePage>
 
   @override
   Widget build(BuildContext context) {
+    context.watch<AppTheme>();
+    final displayInterfacesAvailable = displayInterfacesPageAvailable();
     return Scaffold(
       backgroundColor: Colors.transparent,
+      bottomNavigationBar: GuideStepFooter(
+        onBack: () => context.go(
+          displayInterfacesAvailable ? '/guide/edid' : '/guide/usb',
+        ),
+        backLabel: '上一步',
+        onNext: () => context.go('/guide/advanced'),
+        nextLabel: '下一步：高级配置',
+        extraSummary: [
+          AppPill(
+            _session.themeId == OcThemeService.builtInId
+                ? '内置主题'
+                : _session.themeVariant,
+            tone: AppTone.neutral,
+            icon: Icons.palette_outlined,
+          ),
+        ],
+      ),
       body: Column(
         children: [
           AppPageHeader(
             title: '主题管理',
-            subtitle: '选择 OpenCore 引导主题，或从主题市场下载、自己制作。',
             leading: const AppIconBadge(icon: Icons.palette_outlined),
             trailing: AppPill(
               _session.themeId == OcThemeService.builtInId

@@ -44,7 +44,6 @@ class _ProcessPageState extends State<ProcessPage> {
         children: [
           AppPageHeader(
             title: '加工 EFI',
-            subtitle: '导入此前生成的 configModel，继续调整选项并重新输出，无需从头配置。',
             leading: const AppIconBadge(icon: Icons.tune_rounded),
             trailing: FilledButton.icon(
               onPressed: _importing ? null : _pickAndImportConfigModel,

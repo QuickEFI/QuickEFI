@@ -339,7 +339,6 @@ class _ImagesPageState extends State<ImagesPage>
         children: [
           AppPageHeader(
             title: '镜像管理',
-            subtitle: '下载安装镜像，或把 DMG / ISO / RDR 写入 U 盘。',
             leading: const AppIconBadge(icon: Icons.usb_rounded),
             trailing: AppPill(
               UsbWriterCapability.label,

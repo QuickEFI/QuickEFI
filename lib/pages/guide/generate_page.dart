@@ -2,11 +2,13 @@ import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:oktoast/oktoast.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:quickefi/application/guide/guide_session.dart';
+import 'package:quickefi/pages/guide/widgets/guide_step_footer.dart';
 import 'package:quickefi/pages/hardware/widgets/efi_build_progress_dialog.dart';
 import 'package:quickefi/pages/shared/widgets/app_ui.dart';
 import 'package:quickefi/utils/app_design.dart';
@@ -102,6 +104,7 @@ class _GeneratePageState extends State<GeneratePage> {
 
   Future<void> _generate() async {
     if (_busy) return;
+    _configService.setConfigModelMode(ConfigModelMode.manual);
     if (_target == _TargetKind.directory &&
         _configService.outputDirectory.trim().isEmpty) {
       await _pickOutputDirectory();
@@ -210,16 +213,35 @@ class _GeneratePageState extends State<GeneratePage> {
   Widget build(BuildContext context) {
     // SSDT / USB / 主题变化后刷新汇总卡。
     context.watch<GuideSession>();
-    final model = _configService.configModel;
+    final model = _configService.configModelFor(ConfigModelMode.manual);
     final edidCount = DevicePropertiesAccessor.getEdidOverrides(model)
         .values
         .where((value) => value.trim().isNotEmpty)
         .length;
     final ssdtCount = _session.ownedFiles.length;
-    final advancedCount = _configService.advancedOverrides.length;
+    final advancedCount = _configService
+        .advancedOverridesFor(ConfigModelMode.manual)
+        .length;
 
     return Scaffold(
       backgroundColor: Colors.transparent,
+      bottomNavigationBar: GuideStepFooter(
+        onBack: () => context.go('/guide/advanced'),
+        backLabel: '上一步',
+        onPrimary: _busy ? null : _generate,
+        primaryLabel: _target == _TargetKind.directory ? '确认生成' : '确认写入 ESP',
+        primaryBusy: _busy,
+        extraSummary: [
+          AppPill(
+            _target == _TargetKind.directory ? '输出到目录' : '写入 ESP',
+            tone: AppTone.neutral,
+            icon: _target == _TargetKind.directory
+                ? Icons.folder_outlined
+                : Icons.storage_rounded,
+          ),
+        ],
+        hint: '生成时会应用平台配置、SSDT、UTBMap、EDID 与主题',
+      ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(
           AppSpacing.pageGutter,
@@ -231,10 +253,9 @@ class _GeneratePageState extends State<GeneratePage> {
           AppPageHeader(
             padding: const EdgeInsets.fromLTRB(0, AppSpacing.xl, 0, 0),
             title: '生成引导',
-            subtitle: '汇总前面各步骤的选择，生成 EFI 并写入目录或 ESP 分区。',
             leading: const AppIconBadge(icon: Icons.install_desktop_rounded),
             trailing: AppPill(
-              _configService.plantformInfo,
+              _configService.platformInfoFor(model),
               tone: AppTone.neutral,
             ),
           ),
@@ -247,7 +268,7 @@ class _GeneratePageState extends State<GeneratePage> {
                 children: [
                   AppSectionLabel('本次选择'),
                   _summaryCard(context, {
-                    '平台': _configService.plantformInfo,
+                    '平台': _configService.platformInfoFor(model),
                     'macOS':
                         model.macOSVersion.isEmpty ? '未选择' : model.macOSVersion,
                     'OpenCore': _configService.ocVersion,
@@ -447,42 +468,6 @@ class _GeneratePageState extends State<GeneratePage> {
                     ],
                   ),
                   const SizedBox(height: AppSpacing.lg),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          '生成时会应用：平台配置、SSDT 计划、UTBMap、EDID 与主题选择。',
-                          style:
-                              Theme.of(context).textTheme.labelSmall?.copyWith(
-                                    color: Theme.of(context)
-                                        .colorScheme
-                                        .onSurfaceVariant,
-                                  ),
-                        ),
-                      ),
-                      FilledButton.icon(
-                        onPressed: _busy ? null : _generate,
-                        icon: _busy
-                            ? const SizedBox(
-                                width: 14,
-                                height: 14,
-                                child:
-                                    CircularProgressIndicator(strokeWidth: 2),
-                              )
-                            : const Icon(Icons.bolt_rounded, size: 18),
-                        label: Text(
-                          _busy
-                              ? '正在生成…'
-                              : _target == _TargetKind.directory
-                                  ? '生成到目录'
-                                  : '生成并写入 ESP',
-                        ),
-                        style: const ButtonStyle(
-                          minimumSize: WidgetStatePropertyAll(Size(160, 40)),
-                        ),
-                      ),
-                    ],
-                  ),
                 ],
               ),
             ),

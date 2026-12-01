@@ -256,7 +256,6 @@ class _BootPageState extends State<BootPage> {
           AppPageHeader(
             padding: const EdgeInsets.fromLTRB(0, AppSpacing.xl, 0, 0),
             title: '引导管理',
-            subtitle: '检视 ESP 内的引导目录，备份或清理 EFI/OC，并管理 UEFI 启动项。',
             leading: const AppIconBadge(icon: Icons.power_settings_new_rounded),
           ),
           const SizedBox(height: AppSpacing.md),

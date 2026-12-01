@@ -26,11 +26,16 @@ class AdvancedConfigView extends StatefulWidget {
   State<AdvancedConfigView> createState() => _AdvancedConfigViewState();
 }
 
-class _AdvancedConfigViewState extends State<AdvancedConfigView> {
+class _AdvancedConfigViewState extends State<AdvancedConfigView>
+    with SingleTickerProviderStateMixin {
+  /// 与设置向导保持一致的内容宽度。
+  static const double _contentMaxWidth = 960;
+
   static const List<_SectionSpec> _sections = [
+    // 分区名统一用中文；ACPI / NVRAM / UEFI 是 OpenCore 文档里的固定缩写，保留原文。
     _SectionSpec('acpi', 'ACPI', Icons.description_outlined,
         'ACPI 表的添加、删除、重命名与补丁，影响电源、USB、EC 等底层行为。'),
-    _SectionSpec('booter', 'Booter', Icons.memory_rounded,
+    _SectionSpec('booter', '引导器', Icons.memory_rounded,
         '引导阶段内存修复与 MMIO 白名单，通常由简化配置自动设置。'),
     _SectionSpec('deviceProperties', '设备属性', Icons.tune_rounded,
         '按 PCI 路径注入显卡、声卡等设备属性。'),
@@ -49,14 +54,27 @@ class _AdvancedConfigViewState extends State<AdvancedConfigView> {
   final TextEditingController _searchController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
   final Set<String> _expanded = <String>{};
+  late final TabController _tabController = TabController(
+    length: _sections.length,
+    vsync: this,
+  );
   String _sectionKey = 'acpi';
   String? _groupKey;
   String _query = '';
+  bool _readingMac = false;
 
   AdvancedConfigDocument get _doc => widget.document;
 
+  _SectionSpec get _activeSection {
+    return _sections.firstWhere(
+      (spec) => spec.key == _sectionKey,
+      orElse: () => _sections.first,
+    );
+  }
+
   @override
   void dispose() {
+    _tabController.dispose();
     _searchController.dispose();
     _scrollController.dispose();
     super.dispose();
@@ -109,53 +127,150 @@ class _AdvancedConfigViewState extends State<AdvancedConfigView> {
       animation: _doc,
       builder: (context, _) {
         final theme = Theme.of(context);
+        final showSmbios = _sectionKey == 'platformInfo' && _query.isEmpty;
         return Padding(
           padding: const EdgeInsets.fromLTRB(
             AppSpacing.pageGutter,
-            AppSpacing.sm,
+            AppSpacing.xs,
             AppSpacing.pageGutter,
             AppSpacing.lg,
           ),
-          child: Column(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: _contentMaxWidth),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (widget.showTitle) ...[
+                    _buildTitleRow(context, theme),
+                    const SizedBox(height: AppSpacing.sm),
+                  ],
+                  _buildNavBar(context, theme),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.xs,
+                      AppSpacing.sm,
+                      0,
+                      AppSpacing.md,
+                    ),
+                    child: Text(
+                      _query.isEmpty
+                          ? _activeSection.description
+                          : '在全部分区中搜索',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                  if (_doc.error != null) ...[
+                    AppInfoBanner(
+                      message: _doc.error!,
+                      tone: AppTone.danger,
+                      icon: Icons.error_outline_rounded,
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                  ],
+                  if (showSmbios) ...[
+                    _buildSmbiosCard(context, theme),
+                    const SizedBox(height: AppSpacing.md),
+                  ],
+                  Expanded(child: _buildContent(context, theme)),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  /// 嵌入其它页面时才显示的标题行（独立页面已有标题）。
+  Widget _buildTitleRow(BuildContext context, ThemeData theme) {
+    return Row(
+      children: [
+        Text(
+          '高级配置',
+          style: theme.textTheme.titleSmall?.copyWith(
+            fontSize: 14,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        const SizedBox(width: 6),
+        const InfoDot(
+          message: '高级模式直接编辑当前配置的每个 OpenCore 字段，修改会自动写回配置；'
+              '简化模式中的平台、SMBIOS、Kext 等推荐逻辑不会自动覆盖这里的手工值。',
+          size: 14,
+        ),
+        const SizedBox(width: AppSpacing.md),
+        const AppPill(
+          '自动写回',
+          tone: AppTone.neutral,
+          icon: Icons.bolt_rounded,
+        ),
+      ],
+    );
+  }
+
+  /// 顶部分区 Tab + 搜索，样式与设置向导的分类 Tab 保持一致。
+  Widget _buildNavBar(BuildContext context, ThemeData theme) {
+    final palette = AppPalette.of(context);
+    final tabBar = SizedBox(
+      height: 46,
+      child: TabBar(
+        controller: _tabController,
+        isScrollable: true,
+        tabAlignment: TabAlignment.start,
+        dividerHeight: 0,
+        indicatorSize: TabBarIndicatorSize.label,
+        indicatorWeight: 2,
+        labelPadding: const EdgeInsets.symmetric(horizontal: 14),
+        labelColor: theme.colorScheme.onSurface,
+        unselectedLabelColor: theme.colorScheme.onSurfaceVariant,
+        labelStyle: theme.textTheme.labelLarge?.copyWith(
+          fontSize: 13.5,
+          fontWeight: FontWeight.w600,
+        ),
+        unselectedLabelStyle: theme.textTheme.labelLarge?.copyWith(
+          fontSize: 13.5,
+          fontWeight: FontWeight.w400,
+        ),
+        splashFactory: NoSplash.splashFactory,
+        overlayColor: WidgetStatePropertyAll(
+          theme.colorScheme.onSurface.withValues(alpha: 0.035),
+        ),
+        onTap: (index) => _selectSection(_sections[index].key),
+        tabs: [
+          for (final spec in _sections) Tab(text: spec.label),
+        ],
+      ),
+    );
+    final underline = BoxDecoration(
+      border: Border(bottom: BorderSide(color: palette.hairline)),
+    );
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // 八个 Tab 约需 560px，加搜索框 248px：不足 840 时搜索框换到下一行，
+        // 避免 Tab 在常见窗口宽度下被挤成需要横向滚动。
+        if (constraints.maxWidth < 840) {
+          return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _buildHeader(context, theme),
-              const SizedBox(height: AppSpacing.sm + 2),
-              if (_doc.error != null) ...[
-                AppInfoBanner(
-                  message: _doc.error!,
-                  tone: AppTone.danger,
-                  icon: Icons.error_outline_rounded,
-                ),
-                const SizedBox(height: AppSpacing.sm),
-              ],
-              Expanded(
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    final wide = constraints.maxWidth >= 940;
-                    return wide
-                        ? Row(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              SizedBox(
-                                width: 212,
-                                child: _buildSectionRail(context, theme),
-                              ),
-                              const SizedBox(width: AppSpacing.lg),
-                              Expanded(child: _buildContent(context, theme)),
-                            ],
-                          )
-                        : Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              _buildSectionChips(context, theme),
-                              const SizedBox(height: AppSpacing.sm),
-                              Expanded(child: _buildContent(context, theme)),
-                            ],
-                          );
-                  },
-                ),
-              ),
+              DecoratedBox(decoration: underline, child: tabBar),
+              const SizedBox(height: AppSpacing.sm),
+              _buildSearchField(theme),
+            ],
+          );
+        }
+        return DecoratedBox(
+          decoration: underline,
+          child: Row(
+            children: [
+              Expanded(child: tabBar),
+              const SizedBox(width: AppSpacing.md),
+              SizedBox(width: 248, child: _buildSearchField(theme)),
             ],
           ),
         );
@@ -163,194 +278,184 @@ class _AdvancedConfigViewState extends State<AdvancedConfigView> {
     );
   }
 
-  Widget _buildHeader(
-    BuildContext context,
-    ThemeData theme,
-  ) {
-    return Row(
-      children: [
-        Expanded(
-          child: widget.showTitle
-              ? Row(
-                  children: [
-                    Text(
-                      '高级配置',
-                      style: theme.textTheme.titleSmall?.copyWith(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    const InfoDot(
-                      message: '高级模式直接编辑当前配置的每个 OpenCore 字段，修改会自动写回配置；'
-                          '简化模式中的平台、SMBIOS、Kext 等推荐逻辑不会自动覆盖这里的手工值。',
-                      size: 14,
-                    ),
-                    const SizedBox(width: AppSpacing.md),
-                    const AppPill(
-                      '自动写回',
-                      tone: AppTone.neutral,
-                      icon: Icons.bolt_rounded,
-                    ),
-                  ],
-                )
-              : const SizedBox.shrink(),
+  Widget _buildSearchField(ThemeData theme) {
+    return SizedBox(
+      height: 36,
+      child: TextField(
+        controller: _searchController,
+        style: theme.textTheme.bodyMedium,
+        decoration: InputDecoration(
+          isDense: true,
+          hintText: '搜索 ${_countAllFields()} 个字段…',
+          prefixIcon: const Icon(Icons.search_rounded, size: 18),
+          prefixIconConstraints:
+              const BoxConstraints(minWidth: 36, minHeight: 36),
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.sm,
+            vertical: 8,
+          ),
+          suffixIcon: _query.isEmpty
+              ? null
+              : InkResponse(
+                  onTap: _clearSearch,
+                  child: const Padding(
+                    padding: EdgeInsets.all(8),
+                    child: Icon(Icons.close_rounded, size: 16),
+                  ),
+                ),
+          suffixIconConstraints:
+              const BoxConstraints(minWidth: 32, minHeight: 32),
         ),
-        SizedBox(
-          width: 260,
-          height: 32,
-          child: TextField(
-            controller: _searchController,
-            style: theme.textTheme.bodySmall,
-            decoration: InputDecoration(
-              isDense: true,
-              hintText: '搜索字段或值…',
-              prefixIcon: const Icon(Icons.search_rounded, size: 16),
-              prefixIconConstraints:
-                  const BoxConstraints(minWidth: 32, minHeight: 32),
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.sm,
-                vertical: 6,
+        onChanged: (value) => setState(() => _query = value.trim()),
+      ),
+    );
+  }
+
+  void _clearSearch() {
+    _searchController.clear();
+    setState(() => _query = '');
+  }
+
+  /// SMBIOS 五码操作卡：随机生成 / 读取本机 MAC，固定在平台信息分区顶部。
+  Widget _buildSmbiosCard(BuildContext context, ThemeData theme) {
+    final palette = AppPalette.of(context);
+    final generic = _doc.valueAt(['platformInfo', 'Generic']);
+    final fields = generic is Map ? generic : const <Object?, Object?>{};
+    String text(String key) => (fields[key] ?? '').toString().trim();
+
+    final codes = <(String, String)>[
+      ('机型', text('SystemProductName')),
+      ('序列号', text('SystemSerialNumber')),
+      ('MLB', text('MLB')),
+      ('UUID', text('SystemUUID')),
+      ('ROM', _formatRom(fields['ROM'])),
+    ];
+
+    final randomButton = FilledButton.icon(
+      onPressed: _randomizeSmbios,
+      icon: const Icon(Icons.casino_rounded, size: 18),
+      label: const Text('随机五码'),
+      style: const ButtonStyle(
+        minimumSize: WidgetStatePropertyAll(Size(132, 40)),
+      ),
+    );
+    final macButton = FilledButton.tonalIcon(
+      onPressed: _readingMac ? null : _readWiredMac,
+      icon: _readingMac
+          ? const SizedBox(
+              width: 16,
+              height: 16,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )
+          : const Icon(Icons.lan_rounded, size: 18),
+      label: Text(_readingMac ? '读取中…' : '读取当前机器 MAC'),
+      style: ButtonStyle(
+        minimumSize: const WidgetStatePropertyAll(Size(0, 40)),
+        side: WidgetStatePropertyAll(
+          BorderSide(color: palette.accent.withValues(alpha: 0.45)),
+        ),
+      ),
+    );
+
+    final title = Row(
+      children: [
+        const AppIconBadge(icon: Icons.fingerprint_rounded, size: 36),
+        const SizedBox(width: AppSpacing.md),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Text(
+                    'SMBIOS 五码',
+                    style: theme.textTheme.titleSmall?.copyWith(fontSize: 14),
+                  ),
+                  const SizedBox(width: 4),
+                  const InfoDot(
+                    message: '随机五码会一次生成机型、序列号、MLB、UUID 与 ROM；'
+                        '「读取当前机器 MAC」读取本机有线网卡的 MAC 并写入 ROM。'
+                        '请勿使用真实 Apple 设备的序列号。',
+                    size: 14,
+                  ),
+                ],
               ),
-              suffixIcon: _query.isEmpty
-                  ? null
-                  : InkResponse(
-                      onTap: () {
-                        _searchController.clear();
-                        setState(() => _query = '');
-                      },
-                      child: const Padding(
-                        padding: EdgeInsets.all(6),
-                        child: Icon(Icons.close_rounded, size: 14),
-                      ),
-                    ),
-              suffixIconConstraints:
-                  const BoxConstraints(minWidth: 28, minHeight: 28),
-            ),
-            onChanged: (value) => setState(() => _query = value.trim()),
+              const SizedBox(height: 2),
+              Text(
+                '一键生成机型与序列号，或把有线网卡 MAC 写入 ROM',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
           ),
         ),
       ],
     );
-  }
 
-  Widget _buildSectionRail(BuildContext context, ThemeData theme) {
-    final palette = AppPalette.of(context);
     return Container(
-      padding: const EdgeInsets.all(AppSpacing.xs),
+      padding: const EdgeInsets.all(AppSpacing.lg),
       decoration: BoxDecoration(
-        color: palette.surfaceMuted,
+        color: palette.soft(palette.accent),
         borderRadius: BorderRadius.circular(AppRadius.md),
-        border: Border.all(color: palette.hairline),
+        border: Border.all(color: palette.accent.withValues(alpha: 0.28)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          for (final spec in _sections)
-            _railItem(context, theme, palette, spec),
-          const Spacer(),
-          Padding(
-            padding: const EdgeInsets.all(AppSpacing.sm),
-            child: Text(
-              '共 ${_countAllFields()} 个可编辑字段',
-              style: monoStyle(context, fontSize: 10).copyWith(
-                color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
-              ),
-            ),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              if (constraints.maxWidth < 700) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    title,
+                    const SizedBox(height: AppSpacing.md),
+                    Wrap(
+                      spacing: AppSpacing.sm,
+                      runSpacing: AppSpacing.sm,
+                      children: [randomButton, macButton],
+                    ),
+                  ],
+                );
+              }
+              return Row(
+                children: [
+                  Expanded(child: title),
+                  const SizedBox(width: AppSpacing.lg),
+                  randomButton,
+                  const SizedBox(width: AppSpacing.sm),
+                  macButton,
+                ],
+              );
+            },
+          ),
+          const SizedBox(height: AppSpacing.md),
+          Wrap(
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.sm,
+            children: [
+              for (final code in codes) _CodeChip(label: code.$1, value: code.$2),
+            ],
           ),
         ],
       ),
     );
   }
 
-  Widget _railItem(
-    BuildContext context,
-    ThemeData theme,
-    AppPalette palette,
-    _SectionSpec spec,
-  ) {
-    final selected = spec.key == _sectionKey;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 2),
-      child: Tooltip(
-        message: spec.description,
-        waitDuration: const Duration(milliseconds: 400),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(AppRadius.sm),
-          onTap: () => _selectSection(spec.key),
-          child: Container(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.sm + 2,
-              vertical: AppSpacing.sm,
-            ),
-            decoration: BoxDecoration(
-              color:
-                  selected ? palette.soft(palette.accent) : Colors.transparent,
-              borderRadius: BorderRadius.circular(AppRadius.sm),
-              border: Border.all(
-                color: selected
-                    ? palette.accent.withValues(alpha: 0.28)
-                    : Colors.transparent,
-              ),
-            ),
-            child: Row(
-              children: [
-                Icon(
-                  spec.icon,
-                  size: 16,
-                  color: selected
-                      ? palette.accentStrong
-                      : theme.colorScheme.onSurfaceVariant,
-                ),
-                const SizedBox(width: AppSpacing.sm),
-                Expanded(
-                  child: Text(
-                    spec.label,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      fontSize: 12.5,
-                      fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-                      color: selected
-                          ? palette.accentStrong
-                          : theme.colorScheme.onSurface,
-                    ),
-                  ),
-                ),
-                Text(
-                  _sectionSummary(spec.key),
-                  style: monoStyle(context, fontSize: 9.5).copyWith(
-                    color: theme.colorScheme.onSurfaceVariant.withValues(
-                      alpha: 0.7,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildSectionChips(BuildContext context, ThemeData theme) {
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: Row(
-        children: [
-          for (final spec in _sections)
-            Padding(
-              padding: const EdgeInsets.only(right: 6),
-              child: _GroupPill(
-                label: spec.label,
-                selected: spec.key == _sectionKey,
-                onTap: () => _selectSection(spec.key),
-              ),
-            ),
-        ],
-      ),
+  /// 平台信息里的 Generic 为空时，先补全结构，避免写入被静默丢弃。
+  void _ensureGeneric() {
+    if (_doc.valueAt(['platformInfo', 'Generic']) is Map) return;
+    _doc.setValueNow(
+      ['platformInfo', 'Generic'],
+      advancedMapSeedFor('Generic'),
     );
   }
 
   void _randomizeSmbios() {
+    _ensureGeneric();
     final value = _doc.valueAt(['platformInfo', 'Generic']);
     final current = value is Map
         ? PlatformInfoGeneric.fromJson(Map<String, dynamic>.from(value))
@@ -374,14 +479,28 @@ class _AdvancedConfigViewState extends State<AdvancedConfigView> {
   }
 
   Future<void> _readWiredMac() async {
+    if (_readingMac) return;
+    setState(() => _readingMac = true);
     final mac = await SmbiosCodeService.readWiredMac();
     if (!mounted) return;
+    setState(() => _readingMac = false);
     if (mac == null) {
       showToast('未读取到有线网卡 MAC');
       return;
     }
+    _ensureGeneric();
     _doc.setValueNow(['platformInfo', 'Generic', 'ROM'], mac);
-    showToast('已写入有线网卡 MAC');
+    showToast('已把有线网卡 MAC 写入 ROM：${_formatRom(mac)}');
+  }
+
+  static String _formatRom(Object? value) {
+    if (value is! List || value.isEmpty) return '';
+    return value
+        .map((byte) => (byte is num ? byte.toInt() : 0)
+            .toRadixString(16)
+            .padLeft(2, '0')
+            .toUpperCase())
+        .join(':');
   }
 
   Widget _buildContent(BuildContext context, ThemeData theme) {
@@ -415,27 +534,26 @@ class _AdvancedConfigViewState extends State<AdvancedConfigView> {
               AppSpacing.sm,
             ),
             child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Expanded(
-                  child: SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      children: [
-                        for (final item in _groups)
-                          Padding(
-                            padding: const EdgeInsets.only(right: 6),
-                            child: _GroupPill(
-                              label: item.label,
-                              badge: _groupBadge(item),
-                              selected: item.key == group.key,
-                              onTap: () => setState(() {
-                                _groupKey = item.key;
-                                _scrollController.jumpTo(0);
-                              }),
-                            ),
-                          ),
-                      ],
-                    ),
+                  child: Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      for (final item in _groups)
+                        _GroupPill(
+                          label: item.label,
+                          badge: _groupBadge(item),
+                          selected: item.key == group.key,
+                          onTap: () => setState(() {
+                            _groupKey = item.key;
+                            if (_scrollController.hasClients) {
+                              _scrollController.jumpTo(0);
+                            }
+                          }),
+                        ),
+                    ],
                   ),
                 ),
                 if (group.value is List)
@@ -450,18 +568,6 @@ class _AdvancedConfigViewState extends State<AdvancedConfigView> {
                     label: '收起全部',
                     onTap: () => _setExpandedForGroup(group, false),
                   ),
-                if (_sectionKey == 'platformInfo' && group.key == 'Generic') ...[
-                  _HeaderAction(
-                    icon: Icons.casino_outlined,
-                    label: '随机五码',
-                    onTap: _randomizeSmbios,
-                  ),
-                  _HeaderAction(
-                    icon: Icons.lan_outlined,
-                    label: '读取有线 MAC',
-                    onTap: _readWiredMac,
-                  ),
-                ],
               ],
             ),
           ),
@@ -582,10 +688,10 @@ class _AdvancedConfigViewState extends State<AdvancedConfigView> {
       onTap: () {
         _searchController.clear();
         setState(() {
-          _sectionKey = hit.sectionKey;
-          _groupKey = hit.groupKey;
           _query = '';
+          _groupKey = hit.groupKey;
         });
+        _selectSection(hit.sectionKey, groupKey: hit.groupKey);
       },
       child: Padding(
         padding: const EdgeInsets.fromLTRB(
@@ -612,7 +718,7 @@ class _AdvancedConfigViewState extends State<AdvancedConfigView> {
                     hit.breadcrumb,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: monoStyle(context, fontSize: 10).copyWith(
+                    style: monoStyle(context, fontSize: 11).copyWith(
                       color: palette.accentStrong.withValues(alpha: 0.8),
                     ),
                   ),
@@ -1051,10 +1157,10 @@ class _AdvancedConfigViewState extends State<AdvancedConfigView> {
               children: [
                 if (map != null)
                   SizedBox(
-                    width: 24,
+                    width: 34,
                     height: 24,
                     child: Transform.scale(
-                      scale: 0.62,
+                      scale: 0.7,
                       child: Switch(
                         value: enabled == true,
                         onChanged: (value) {
@@ -1064,11 +1170,11 @@ class _AdvancedConfigViewState extends State<AdvancedConfigView> {
                     ),
                   )
                 else
-                  const SizedBox(width: 24),
-                const SizedBox(width: 6),
+                  const SizedBox(width: 34),
+                const SizedBox(width: AppSpacing.sm),
                 Text(
                   '${index + 1}'.padLeft(2, '0'),
-                  style: monoStyle(context, fontSize: 10).copyWith(
+                  style: monoStyle(context, fontSize: 11).copyWith(
                     color: theme.colorScheme.onSurfaceVariant.withValues(
                       alpha: 0.7,
                     ),
@@ -1081,7 +1187,7 @@ class _AdvancedConfigViewState extends State<AdvancedConfigView> {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.bodySmall?.copyWith(
-                      fontSize: 12.5,
+                      fontSize: 13,
                       fontWeight: FontWeight.w500,
                       color: enabled == false
                           ? theme.colorScheme.onSurfaceVariant
@@ -1095,7 +1201,7 @@ class _AdvancedConfigViewState extends State<AdvancedConfigView> {
                     child: Text(
                       '已禁用',
                       style: theme.textTheme.labelSmall?.copyWith(
-                        fontSize: 10,
+                        fontSize: 11,
                         color: palette.warning,
                       ),
                     ),
@@ -1215,7 +1321,7 @@ class _AdvancedConfigViewState extends State<AdvancedConfigView> {
           }
           return Row(
             children: [
-              SizedBox(width: 196, child: label),
+              SizedBox(width: 210, child: label),
               const SizedBox(width: AppSpacing.md),
               Expanded(
                 child: Align(
@@ -1241,7 +1347,7 @@ class _AdvancedConfigViewState extends State<AdvancedConfigView> {
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
         style: theme.textTheme.bodySmall?.copyWith(
-          fontSize: 12.5,
+          fontSize: 13,
           color: theme.colorScheme.onSurface,
         ),
       ),
@@ -1268,7 +1374,7 @@ class _AdvancedConfigViewState extends State<AdvancedConfigView> {
           Text(
             advancedKeyLabel(key),
             style: theme.textTheme.labelMedium?.copyWith(
-              fontSize: 12,
+              fontSize: 13,
               fontWeight: FontWeight.w600,
               color: palette.accentStrong,
             ),
@@ -1276,7 +1382,7 @@ class _AdvancedConfigViewState extends State<AdvancedConfigView> {
           const SizedBox(width: 6),
           Text(
             trailing,
-            style: monoStyle(context, fontSize: 10).copyWith(
+            style: monoStyle(context, fontSize: 11).copyWith(
               color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
             ),
           ),
@@ -1395,11 +1501,16 @@ class _AdvancedConfigViewState extends State<AdvancedConfigView> {
     }
   }
 
-  void _selectSection(String key) {
+  void _selectSection(String key, {String? groupKey}) {
+    final index = _sections.indexWhere((spec) => spec.key == key);
+    if (index >= 0 && _tabController.index != index) {
+      _tabController.animateTo(index);
+    }
     setState(() {
       _sectionKey = key;
-      _groupKey = null;
+      _groupKey = groupKey;
     });
+    if (_scrollController.hasClients) _scrollController.jumpTo(0);
   }
 
   void _setExpandedForGroup(_GroupSpec group, bool expand) {
@@ -1418,37 +1529,6 @@ class _AdvancedConfigViewState extends State<AdvancedConfigView> {
         _expanded.removeWhere((item) => item.startsWith('$key/'));
       }
     });
-  }
-
-  String _sectionSummary(String key) {
-    final value = _doc.root[key];
-    if (value is! Map<String, dynamic>) return '';
-    switch (key) {
-      case 'acpi':
-        return '${_len(value['acpiAddItems']) + _len(value['acpiDeleteItems']) + _len(value['acpiPatchItems'])} 项';
-      case 'booter':
-        return '${_len(value['booterMmioWhitelistItems']) + _len(value['booterPatchItems'])} 项';
-      case 'deviceProperties':
-        return '${_len(value['addList'])} 项';
-      case 'kernel':
-        return '${_len(value['kernelKexts'])} Kext';
-      case 'misc':
-        return '${_len(value['MiscToolsItems'])} 工具';
-      case 'nvram':
-        final add = value['Add'];
-        final list = add is Map ? add['addList'] : null;
-        return '${list is Map ? list.length : 0} 组';
-      case 'platformInfo':
-        final generic = value['Generic'];
-        if (generic is Map) {
-          return (generic['SystemProductName'] ?? '').toString();
-        }
-        return '未设置';
-      case 'uefi':
-        return '${_len(value['uefiDriversItems'])} 驱动';
-      default:
-        return '';
-    }
   }
 
   int _groupBadge(_GroupSpec group) {
@@ -1478,8 +1558,6 @@ class _AdvancedConfigViewState extends State<AdvancedConfigView> {
     }
     return 1;
   }
-
-  static int _len(Object? value) => value is List ? value.length : 0;
 
   static bool _isScalar(Object? value) {
     return value == null ||
@@ -1593,6 +1671,55 @@ class _SearchHit {
   final String breadcrumb;
 }
 
+class _CodeChip extends StatelessWidget {
+  const _CodeChip({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final palette = AppPalette.of(context);
+    final empty = value.isEmpty;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: palette.surface.withValues(alpha: palette.isDark ? 0.6 : 0.78),
+        borderRadius: BorderRadius.circular(AppRadius.sm),
+        border: Border.all(color: palette.hairline),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            label,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(width: 8),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 280),
+            child: Text(
+              empty ? '未设置' : value,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: empty
+                  ? theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant.withValues(
+                        alpha: 0.7,
+                      ),
+                    )
+                  : monoStyle(context, fontSize: 12),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _GroupPill extends StatelessWidget {
   const _GroupPill({
     required this.label,
@@ -1614,7 +1741,7 @@ class _GroupPill extends StatelessWidget {
       borderRadius: BorderRadius.circular(AppRadius.sm),
       onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         decoration: BoxDecoration(
           color: selected ? palette.soft(palette.accent) : Colors.transparent,
           borderRadius: BorderRadius.circular(AppRadius.sm),
@@ -1630,7 +1757,7 @@ class _GroupPill extends StatelessWidget {
             Text(
               label,
               style: theme.textTheme.bodySmall?.copyWith(
-                fontSize: 12,
+                fontSize: 13,
                 fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
                 color: selected
                     ? palette.accentStrong
@@ -1642,7 +1769,7 @@ class _GroupPill extends StatelessWidget {
                 padding: const EdgeInsets.only(left: 5),
                 child: Text(
                   '$badge',
-                  style: monoStyle(context, fontSize: 9.5).copyWith(
+                  style: monoStyle(context, fontSize: 11).copyWith(
                     color: theme.colorScheme.onSurfaceVariant.withValues(
                       alpha: 0.7,
                     ),
@@ -1679,7 +1806,7 @@ class _HeaderAction extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 4),
           child: Icon(
             icon,
-            size: 16,
+            size: 18,
             color: theme.colorScheme.onSurfaceVariant,
           ),
         ),
@@ -1706,12 +1833,12 @@ class _MiniIconButton extends StatelessWidget {
       message: tooltip,
       child: InkResponse(
         onTap: onTap,
-        radius: 13,
+        radius: 14,
         child: Padding(
-          padding: const EdgeInsets.all(3),
+          padding: const EdgeInsets.all(4),
           child: Icon(
             icon,
-            size: 15,
+            size: 17,
             color: onTap == null
                 ? theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.25)
                 : theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.8),
@@ -1962,7 +2089,7 @@ class _ConfigTextInputState extends State<_ConfigTextInput> {
           controller: _controller,
           focusNode: _focusNode,
           style: widget.monospace
-              ? monoStyle(context, fontSize: 11.5)
+              ? monoStyle(context, fontSize: 12)
               : Theme.of(context).textTheme.bodySmall,
           decoration: const InputDecoration(
             isDense: true,
@@ -2034,7 +2161,7 @@ class _HexBytesInputState extends State<_HexBytesInput> {
         child: TextField(
           controller: _controller,
           focusNode: _focusNode,
-          style: monoStyle(context, fontSize: 11),
+          style: monoStyle(context, fontSize: 12),
           decoration: const InputDecoration(
             isDense: true,
             hintText: '十六进制字节，空格分隔',
@@ -2123,7 +2250,7 @@ class _PrimitiveListEditorState extends State<_PrimitiveListEditor> {
                         widget.values[i]?.toString() ?? 'null',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: monoStyle(context, fontSize: 10.5),
+                        style: monoStyle(context, fontSize: 11.5),
                       ),
                     ),
                     InkResponse(

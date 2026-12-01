@@ -16,8 +16,9 @@ typedef AdvancedModelApplier = void Function(
 typedef AdvancedPathApplier = void Function(
   List<Object> path,
   Object? value,
-  List<AdvancedListItemAnchor?> anchors,
-);
+  List<AdvancedListItemAnchor?> anchors, {
+  bool structural,
+});
 
 /// 高级编辑器的可变配置树。
 ///
@@ -95,7 +96,7 @@ class AdvancedConfigDocument extends ChangeNotifier {
     final template = _templateFor(listPath, listKey, parentKey, list);
     list.add(template);
     _dirty = true;
-    _markPathEdited(listPath, list, const []);
+    _markPathEdited(listPath, list, const [], structural: true);
     applyNow();
   }
 
@@ -104,7 +105,7 @@ class AdvancedConfigDocument extends ChangeNotifier {
     if (list is! List) return;
     list.add(value);
     _dirty = true;
-    _markPathEdited(listPath, list, const []);
+    _markPathEdited(listPath, list, const [], structural: true);
     applyNow();
   }
 
@@ -113,7 +114,7 @@ class AdvancedConfigDocument extends ChangeNotifier {
     if (list is! List || index < 0 || index >= list.length) return;
     list.removeAt(index);
     _dirty = true;
-    _markPathEdited(listPath, list, const []);
+    _markPathEdited(listPath, list, const [], structural: true);
     applyNow();
   }
 
@@ -126,7 +127,7 @@ class AdvancedConfigDocument extends ChangeNotifier {
     final item = list.removeAt(index);
     list.insert(target, item);
     _dirty = true;
-    _markPathEdited(listPath, list, const []);
+    _markPathEdited(listPath, list, const [], structural: true);
     applyNow();
   }
 
@@ -155,8 +156,9 @@ class AdvancedConfigDocument extends ChangeNotifier {
   void _markPathEdited(
     List<Object> path,
     Object? value,
-    List<AdvancedListItemAnchor?> anchors,
-  ) {
+    List<AdvancedListItemAnchor?> anchors, {
+    bool structural = false,
+  }) {
     if (onPathEdited == null) return;
     final key = jsonEncode(path);
     final index = _pendingPathEdits.indexWhere((edit) => edit.pathKey == key);
@@ -166,10 +168,13 @@ class AdvancedConfigDocument extends ChangeNotifier {
         _pendingPathEdits[index].path,
         value,
         _pendingPathEdits[index].anchors,
+        structural: structural || _pendingPathEdits[index].structural,
       );
       return;
     }
-    _pendingPathEdits.add(_PendingPathEdit(path, value, anchors));
+    _pendingPathEdits.add(
+      _PendingPathEdit(path, value, anchors, structural: structural),
+    );
   }
 
   void _apply({bool notify = false}) {
@@ -183,7 +188,12 @@ class AdvancedConfigDocument extends ChangeNotifier {
         final edits = List<_PendingPathEdit>.from(_pendingPathEdits);
         _pendingPathEdits.clear();
         for (final edit in edits) {
-          onPathEdited!(edit.path, edit.value, edit.anchors);
+          onPathEdited!(
+            edit.path,
+            edit.value,
+            edit.anchors,
+            structural: edit.structural,
+          );
         }
       }
       _error = null;
@@ -261,11 +271,17 @@ class AdvancedConfigDocument extends ChangeNotifier {
 }
 
 class _PendingPathEdit {
-  const _PendingPathEdit(this.path, this.value, this.anchors);
+  const _PendingPathEdit(
+    this.path,
+    this.value,
+    this.anchors, {
+    this.structural = false,
+  });
 
   final List<Object> path;
   final Object? value;
   final List<AdvancedListItemAnchor?> anchors;
+  final bool structural;
 
   String get pathKey => jsonEncode(path);
 }

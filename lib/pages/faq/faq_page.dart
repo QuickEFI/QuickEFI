@@ -119,7 +119,6 @@ class _FaqPageState extends State<FaqPage> {
         children: [
           AppPageHeader(
             title: '常见问题',
-            subtitle: '安装、BIOS、显卡、网卡、USB、SSDT、OCLP 与本软件流程的高频问题。',
             leading: const AppIconBadge(icon: Icons.help_outline_rounded),
             trailing: TextButton.icon(
               onPressed: () => launchUrl(

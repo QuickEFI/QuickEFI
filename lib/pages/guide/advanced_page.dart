@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:quickefi/application/guide/guide_session.dart';
+import 'package:quickefi/pages/guide/widgets/guide_step_footer.dart';
 import 'package:quickefi/pages/manual/advanced/advanced_config_view.dart';
 import 'package:quickefi/pages/shared/widgets/app_ui.dart';
 import 'package:quickefi/utils/app_design.dart';
@@ -25,15 +26,9 @@ class _AdvancedPageState extends State<AdvancedPage> {
   final ConfigService _configService = ConfigService();
 
   AdvancedConfigDocument? _document;
-  int _syncedRevision = -1;
+  String _syncedSignature = '';
   bool _disposed = false;
   GuideSession? _session;
-
-  @override
-  void initState() {
-    super.initState();
-    _configService.setConfigModelMode(ConfigModelMode.manual);
-  }
 
   @override
   void didChangeDependencies() {
@@ -51,44 +46,55 @@ class _AdvancedPageState extends State<AdvancedPage> {
   /// 简化流程整体替换配置后（平台切换、读取本机配置等），
   /// 重新载入最新模型，避免编辑树停留在旧快照上。
   AdvancedConfigDocument _ensureDocument() {
-    final revision = _configService.advancedModelRevision;
+    // 高级配置固定编辑生成引导使用的 manual 配置。
+    const mode = ConfigModelMode.manual;
+    final signature = '${mode.name}:'
+        '${_configService.advancedModelRevisionFor(mode)}';
     final current = _document;
-    if (current != null && revision == _syncedRevision) return current;
+    if (current != null && signature == _syncedSignature) return current;
 
     final next = AdvancedConfigDocument(
-      source: _configService.configModel,
+      source: _configService.configModelFor(mode),
       onPathEdited: _handlePathEdited,
     );
     _document = next;
-    _syncedRevision = revision;
+    _syncedSignature = signature;
     if (current != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) => current.dispose());
     }
     return next;
   }
 
+  void _reloadFromModel() {
+    _document?.flush();
+    setState(() => _syncedSignature = '');
+  }
+
   void _handlePathEdited(
     List<Object> path,
     Object? value,
-    List<AdvancedListItemAnchor?> anchors,
-  ) {
+    List<AdvancedListItemAnchor?> anchors, {
+    bool structural = false,
+  }) {
     _configService.applyAdvancedEdit(
       path: path,
       value: value,
       anchors: anchors,
+      structural: structural,
+      mode: ConfigModelMode.manual,
     );
-    _session?.notifyModelEdited();
-    if (!_disposed && mounted) {
-      setState(() {});
+    if (!_disposed) {
+      _session?.notifyModelEdited();
+      if (mounted) setState(() {});
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final palette = AppPalette.of(context);
     final document = _ensureDocument();
-    final overrideCount = _configService.advancedOverrides.length;
+    final overrideCount = _configService
+        .advancedOverridesFor(ConfigModelMode.manual)
+        .length;
 
     return Scaffold(
       backgroundColor: Colors.transparent,
@@ -96,15 +102,33 @@ class _AdvancedPageState extends State<AdvancedPage> {
         children: [
           AppPageHeader(
             title: '高级配置',
-            subtitle: '直接编辑 OpenCore 的全部字段。这里的修改优先级最高：'
-                '简化流程重新生成配置时不会被覆盖，生成 EFI 时也会写入 config.plist。',
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.pageGutter,
+              AppSpacing.xl,
+              AppSpacing.pageGutter,
+              AppSpacing.sm,
+            ),
             leading: const AppIconBadge(icon: Icons.tune_rounded),
-            trailing: AppPill(
-              overrideCount == 0 ? '尚未手工修改' : '$overrideCount 处高级覆盖',
-              tone: overrideCount == 0 ? AppTone.neutral : AppTone.success,
-              icon: overrideCount == 0
-                  ? Icons.edit_note_rounded
-                  : Icons.verified_user_outlined,
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Tooltip(
+                  message: '重新载入当前配置',
+                  child: IconButton(
+                    onPressed: _reloadFromModel,
+                    visualDensity: VisualDensity.compact,
+                    icon: const Icon(Icons.refresh_rounded, size: 18),
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.xs),
+                AppPill(
+                  overrideCount == 0 ? '尚未手工修改' : '$overrideCount 处高级覆盖',
+                  tone: overrideCount == 0 ? AppTone.neutral : AppTone.success,
+                  icon: overrideCount == 0
+                      ? Icons.edit_note_rounded
+                      : Icons.verified_user_outlined,
+                ),
+              ],
             ),
           ),
           Expanded(
@@ -115,44 +139,22 @@ class _AdvancedPageState extends State<AdvancedPage> {
           ),
         ],
       ),
-      bottomNavigationBar: Material(
-        color: theme.colorScheme.surface,
-        child: Container(
-          decoration: BoxDecoration(
-            border: Border(top: BorderSide(color: palette.hairline)),
+      bottomNavigationBar: GuideStepFooter(
+        onBack: () => context.go('/guide/theme'),
+        backLabel: '上一步',
+        onNext: () {
+          // 先提交尚未落盘的输入，再进入生成页。
+          _document?.flush();
+          context.go('/guide/generate');
+        },
+        nextLabel: '下一步：生成引导',
+        extraSummary: [
+          AppPill(
+            overrideCount == 0 ? '无高级覆盖' : '$overrideCount 处高级覆盖',
+            tone: overrideCount == 0 ? AppTone.neutral : AppTone.success,
+            icon: Icons.edit_note_rounded,
           ),
-          child: SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.pageGutter,
-                AppSpacing.sm + 2,
-                AppSpacing.pageGutter,
-                AppSpacing.sm + 2,
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      '高级修改已写回当前配置，生成 EFI 时会一并写入。',
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ),
-                  FilledButton.icon(
-                    onPressed: () => context.go('/guide/generate'),
-                    icon: const Icon(Icons.bolt_rounded, size: 18),
-                    label: const Text('去生成 EFI'),
-                    style: const ButtonStyle(
-                      minimumSize: WidgetStatePropertyAll(Size(132, 40)),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
+        ],
       ),
     );
   }

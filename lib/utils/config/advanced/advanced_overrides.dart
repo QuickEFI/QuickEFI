@@ -27,6 +27,7 @@ class AdvancedOverrideEntry {
     required List<Object> path,
     required this.value,
     List<AdvancedListItemAnchor?> anchors = const [],
+    this.structural = false,
   })  : path = List<Object>.unmodifiable(path),
         anchors = List<AdvancedListItemAnchor?>.unmodifiable(
           _normalizeAnchors(path, anchors),
@@ -37,6 +38,9 @@ class AdvancedOverrideEntry {
 
   /// 与 [path] 等长，仅当对应位置是列表下标时才可能有值。
   final List<AdvancedListItemAnchor?> anchors;
+
+  /// 是否是对整个列表的结构性修改（增删、排序）。
+  final bool structural;
 
   String get pathKey => jsonEncode(path);
 
@@ -88,11 +92,13 @@ class AdvancedOverrideStore {
     required List<Object> path,
     required Object? value,
     List<AdvancedListItemAnchor?> anchors = const [],
+    bool structural = false,
   }) {
     final entry = AdvancedOverrideEntry(
       path: path,
       value: _clone(value),
       anchors: anchors,
+      structural: structural,
     );
     _entries.removeWhere(
       (existing) =>
@@ -111,8 +117,12 @@ class AdvancedOverrideStore {
     return ConfigModel.fromJson(json);
   }
 
-  void applyToJson(Map<String, dynamic> json) {
+  void applyToJson(
+    Map<String, dynamic> json, {
+    bool includeStructural = true,
+  }) {
     for (final entry in _entries) {
+      if (!includeStructural && entry.structural) continue;
       applyEntryToJson(json, entry);
     }
   }

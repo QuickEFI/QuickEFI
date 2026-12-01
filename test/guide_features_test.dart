@@ -46,6 +46,54 @@ List<int> _sampleEdid() {
   return bytes;
 }
 
+List<int> _sampleDetailedEdid({bool extensions = false}) {
+  final bytes = _sampleEdid();
+  bytes[18] = 1;
+  bytes[19] = 4;
+  bytes[20] = 0xA5; // 数字输入 · 8 bpc · DisplayPort
+  bytes[21] = 60;
+  bytes[22] = 34;
+  bytes[23] = 0x78; // gamma 2.20
+  bytes[24] = 0x06; // sRGB + 首选时序
+  // 1920 × 1080 @ 60 Hz 详细时序
+  bytes[54] = 0x02;
+  bytes[55] = 0x3A;
+  bytes[56] = 0x80;
+  bytes[57] = 0x18;
+  bytes[58] = 0x71;
+  bytes[59] = 0x38;
+  bytes[60] = 0x2D;
+  bytes[61] = 0x40;
+  bytes[71] = 0x1A;
+  // 范围限制：48–144 Hz、30–85 kHz、600 MHz
+  bytes[75] = 0xFD;
+  bytes[77] = 48;
+  bytes[78] = 144;
+  bytes[79] = 30;
+  bytes[80] = 85;
+  bytes[81] = 60;
+  // 标准时序 1280 × 1024 @ 75 Hz（5:4）
+  bytes[38] = 0x81;
+  bytes[39] = 0x8F;
+
+  if (!extensions) return bytes;
+
+  final extended = List<int>.filled(256, 0);
+  for (var i = 0; i < 128; i++) {
+    extended[i] = bytes[i];
+  }
+  extended[126] = 1;
+  extended[128] = 0x02; // CTA-861 扩展块
+  extended[129] = 0x03;
+  extended[130] = 9; // 数据块之后是 DTD 起点
+  extended[132] = 0x41; // Video Data Block，1 项
+  extended[133] = 97; // VIC 97 = 3840 × 2160 @ 60
+  extended[134] = 0xE2; // 扩展 tag 块
+  extended[135] = 0x06; // HDR 静态元数据
+  extended[136] = 0x01;
+  return extended;
+}
+
 void main() {
   group('EdidUtils', () {
     test('解析制造商、分辨率与显示名', () {
@@ -81,6 +129,153 @@ void main() {
     test('头部不合法时解析返回 null', () {
       final bytes = List<int>.filled(128, 0);
       expect(EdidUtils.parse(EdidUtils.fromBytes(bytes)), isNull);
+    });
+
+    test('详细解析读取信号、尺寸、范围与首选时序', () {
+      final details = EdidUtils.parseDetails(
+        EdidUtils.fromBytes(_sampleDetailedEdid()),
+      );
+      expect(details, isNotNull);
+      expect(details!.versionLabel, '1.4');
+      expect(details.digital, isTrue);
+      expect(details.interfaceLabel, 'DisplayPort');
+      expect(details.bitDepth, 8);
+      expect(details.diagonalInch, closeTo(27.0, 0.5));
+      expect(details.gamma, closeTo(2.2, 0.01));
+      expect(details.verticalRangeLabel, '48 – 144 Hz');
+      expect(details.maxPixelClockMhz, 600);
+      expect(
+        details.timings.map((timing) => timing.label),
+        contains('1920 × 1080@60'),
+      );
+      expect(
+        details.timings.map((timing) => timing.label),
+        contains('1280 × 1024@75'),
+      );
+      expect(details.timings.first.preferred, isTrue);
+    });
+
+    test('详细解析合并 CTA-861 扩展的 VIC 与 HDR 标记', () {
+      final details = EdidUtils.parseDetails(
+        EdidUtils.fromBytes(_sampleDetailedEdid(extensions: true)),
+      );
+      expect(details, isNotNull);
+      expect(details!.extensionBlocks, 1);
+      expect(details.ctaExtension, isTrue);
+      expect(details.hdr, isTrue);
+      final labels = details.timings.map((timing) => timing.label).toList();
+      expect(labels, contains('3840 × 2160@60'));
+      expect(
+        details.timings.any((timing) => timing.source.startsWith('CTA VIC')),
+        isTrue,
+      );
+    });
+
+    test('重建时关闭 VIC 模式但保留身份、CTA 与 HDR', () {
+      final raw = EdidUtils.fromBytes(_sampleDetailedEdid(extensions: true));
+      final details = EdidUtils.parseDetails(raw)!;
+      final selected = details.timings
+          .where((timing) => timing.label != '3840 × 2160@60')
+          .toList();
+
+      final result = EdidUtils.rebuild(raw, modes: selected);
+      expect(result, isNotNull);
+      final rebuilt = EdidUtils.parseDetails(result!.hex);
+      expect(rebuilt, isNotNull);
+      expect(rebuilt!.summary.identityKey, details.summary.identityKey);
+      expect(rebuilt.hdr, isTrue);
+      final labels = rebuilt.timings.map((timing) => timing.label);
+      expect(labels, contains('1920 × 1080@60'));
+      expect(labels, contains('1280 × 1024@75'));
+      expect(labels, isNot(contains('3840 × 2160@60')));
+      expect(EdidUtils.hasValidChecksum(result.hex), isTrue);
+    });
+
+    test('重建可新增任意分辨率与刷新率', () {
+      final raw = EdidUtils.fromBytes(_sampleDetailedEdid(extensions: true));
+      final details = EdidUtils.parseDetails(raw)!;
+      final preferred = details.timings.firstWhere(
+        (timing) => timing.label == '1920 × 1080@60',
+      );
+      const custom = EdidTiming(
+        width: 2560,
+        height: 1440,
+        refresh: 120,
+        source: '自定义',
+      );
+
+      final result = EdidUtils.rebuild(
+        raw,
+        modes: [preferred, custom],
+      );
+      expect(result, isNotNull);
+      final rebuilt = EdidUtils.parseDetails(result!.hex)!;
+      final mode = rebuilt.timings.firstWhere(
+        (timing) => timing.width == 2560 && timing.height == 1440,
+      );
+      expect(mode.refresh, closeTo(120, 1));
+      expect(
+        rebuilt.timings.any(
+          (timing) => timing.width == 1920 && timing.height == 1080,
+        ),
+        isTrue,
+      );
+      expect(
+        rebuilt.timings.any((timing) => timing.width == 3840),
+        isFalse,
+      );
+      expect(EdidUtils.hasValidChecksum(result.hex), isTrue);
+    });
+
+    test('删除自定义模式后重建不再包含该模式', () {
+      final raw = EdidUtils.fromBytes(_sampleDetailedEdid(extensions: true));
+      final details = EdidUtils.parseDetails(raw)!;
+      final preferred = details.timings.firstWhere(
+        (timing) => timing.label == '1920 × 1080@60',
+      );
+      const custom = EdidTiming(
+        width: 2560,
+        height: 1440,
+        refresh: 120,
+        source: '自定义',
+      );
+      final added = EdidUtils.rebuild(raw, modes: [preferred, custom])!;
+      final removed = EdidUtils.rebuild(raw, modes: [preferred])!;
+
+      expect(
+        EdidUtils.parseDetails(added.hex)!.timings.any(
+              (timing) => timing.width == 2560 && timing.height == 1440,
+            ),
+        isTrue,
+      );
+      expect(
+        EdidUtils.parseDetails(removed.hex)!.timings.any(
+              (timing) => timing.width == 2560 && timing.height == 1440,
+            ),
+        isFalse,
+      );
+    });
+
+    test('新增可编码为标准的模式', () {
+      final raw = EdidUtils.fromBytes(_sampleDetailedEdid());
+      final details = EdidUtils.parseDetails(raw)!;
+      final preferred = details.timings.firstWhere(
+        (timing) => timing.label == '1920 × 1080@60',
+      );
+      const custom = EdidTiming(
+        width: 1440,
+        height: 900,
+        refresh: 60,
+        source: '自定义',
+      );
+      final result = EdidUtils.rebuild(raw, modes: [preferred, custom]);
+      expect(result, isNotNull);
+      final rebuilt = EdidUtils.parseDetails(result!.hex)!;
+      expect(
+        rebuilt.timings.map((timing) => timing.label),
+        contains('1440 × 900@60'),
+      );
+      expect(EdidUtils.hasValidChecksum(result.hex), isTrue);
     });
   });
 

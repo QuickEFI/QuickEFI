@@ -117,7 +117,6 @@ class _OCLPTabPageState extends State<OCLPTabPage> {
         children: [
           AppPageHeader(
             title: 'OCLP补丁',
-            subtitle: '三种分支与 KDK 下载。补丁需要在 macOS 中运行 OCLP 完成。',
             leading: const AppIconBadge(icon: Icons.healing_outlined),
             trailing: IconButton(
               onPressed: _loadingKdk ? null : _loadKdk,

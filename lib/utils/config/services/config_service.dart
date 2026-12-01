@@ -178,18 +178,25 @@ class ConfigService {
   /// 各模式下用户手工做的高级编辑；重建模型时优先写回。
   final Map<ConfigModelMode, AdvancedOverrideStore> _advancedOverrides = {};
 
-  int _advancedModelRevision = 0;
+  final Map<ConfigModelMode, int> _advancedModelRevisions = {};
 
-  /// 配置被整体替换的次数；高级配置页据此重新载入最新模型。
-  int get advancedModelRevision => _advancedModelRevision;
+  /// 指定模式下配置被整体替换的次数；高级配置页据此重新载入最新模型。
+  int advancedModelRevisionFor(ConfigModelMode mode) =>
+      _advancedModelRevisions[mode] ?? 0;
 
-  /// 当前模式下的高级编辑覆盖表。
-  AdvancedOverrideStore get advancedOverrides => _advancedOverrides.putIfAbsent(
-        _configModelMode,
-        AdvancedOverrideStore.new,
+  AdvancedOverrideStore advancedOverridesFor(ConfigModelMode mode) =>
+      _advancedOverrides.putIfAbsent(mode, AdvancedOverrideStore.new);
+
+  /// 指定模式的当前配置（不存在时创建空配置），避免受页面切换影响。
+  ConfigModel configModelFor(ConfigModelMode mode) =>
+      _sessionFor(mode).current;
+
+  ConfigSession _sessionFor(ConfigModelMode mode) => _configSessions.putIfAbsent(
+        mode,
+        () => ConfigSession.from(ConfigModel()),
       );
 
-  /// 记录一次高级编辑并立即写回当前模型。
+  /// 记录一次高级编辑并立即写回目标模型。
   ///
   /// 覆盖表会在 [setConfigModel] 重建配置时重放，因此简化流程
   /// （切换平台、读取本机配置等）不会覆盖这里的手工值。
@@ -197,13 +204,22 @@ class ConfigService {
     required List<Object> path,
     required Object? value,
     List<AdvancedListItemAnchor?> anchors = const [],
+    bool structural = false,
+    ConfigModelMode? mode,
   }) {
     if (path.isEmpty) return;
-    final store = advancedOverrides;
-    store.record(path: path, value: value, anchors: anchors);
-    final json = configModel.toJson();
+    final targetMode = mode ?? _configModelMode;
+    final store = advancedOverridesFor(targetMode);
+    store.record(
+      path: path,
+      value: value,
+      anchors: anchors,
+      structural: structural,
+    );
+    final session = _sessionFor(targetMode);
+    final json = session.current.toJson();
     store.applyToJson(json);
-    _activeConfigSession.apply(ConfigModel.fromJson(json));
+    session.apply(ConfigModel.fromJson(json));
   }
 
   /// 简化流程改写模型后再把高级覆盖写回（例如平台联动会重设 SMBIOS）。
@@ -248,7 +264,7 @@ class ConfigService {
         : overrides.apply(detachedModel);
     _configSessions[mode] = ConfigSession.from(mergedModel);
     _configModelMode = mode;
-    _advancedModelRevision++;
+    _advancedModelRevisions[mode] = advancedModelRevisionFor(mode) + 1;
     return this;
   }
 
@@ -348,11 +364,14 @@ class ConfigService {
   CpuType get cpuType => configModel.cpuType;
   PlatformType get platformType => configModel.platformType;
 
-  String get plantformInfo {
+  String get plantformInfo => platformInfoFor(configModel);
+
+  /// 指定模型的平台名称，供跨页面汇总使用，避免受当前模式影响。
+  String platformInfoFor(ConfigModel model) {
     final platformInfo = Configs()
             .configsRepository
-            .getPlatformModel(configModel.cpuType, configModel.platformType)!
-            .platforms[configModel.platformCode]
+            .getPlatformModel(model.cpuType, model.platformType)!
+            .platforms[model.platformCode]
             ?.label ??
         '';
     return platformInfo;

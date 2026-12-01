@@ -44,6 +44,18 @@ class IntelConnectorType {
     value: '00020000',
     recommended: false,
   );
+  static const sVideo = IntelConnectorType(
+    id: 's_video',
+    label: 'S 端子',
+    value: '80000000',
+    recommended: false,
+  );
+  static const dummy = IntelConnectorType(
+    id: 'dummy',
+    label: '无物理接口',
+    value: '01000000',
+    recommended: false,
+  );
 
   static const values = [
     dp,
@@ -52,6 +64,8 @@ class IntelConnectorType {
     vga,
     dviDual,
     dviSingle,
+    sVideo,
+    dummy,
   ];
 
   static IntelConnectorType byValue(String value) {
@@ -308,6 +322,31 @@ class IntelConnectorPlatformTemplate {
       pipeHexByConnector: const [],
       supported: false,
       preferExternalConnectors: preferExternalConnectors,
+    );
+  }
+
+  /// 未检测到核显 Framebuffer 时使用的通用模板。
+  ///
+  /// 只用于让“强制模式”下仍可编辑接口参数；实际值需要用户按主板接口调整，
+  /// 尤其是总线 ID，必须逐个尝试。
+  factory IntelConnectorPlatformTemplate.manual({int connectorCount = 3}) {
+    final count = connectorCount.clamp(1, allConnectorIndexes.length).toInt();
+    return IntelConnectorPlatformTemplate(
+      platformCode: '',
+      framebufferId: '',
+      indexHexByConnector: standardPortIndexes.take(count).toList(),
+      busIdHexByConnector: const ['01', '02', '03', '04']
+          .take(count)
+          .toList(),
+      pipeHexByConnector: const ['09', '0A', '08', '0B']
+          .take(count)
+          .toList(),
+      typeByConnector:
+          List<IntelConnectorType>.filled(count, IntelConnectorType.dp),
+      flagsHexByConnector:
+          List<String>.filled(count, 'C7030000'),
+      portIndexes: standardPortIndexes,
+      busIdOptions: standardBusIds,
     );
   }
 

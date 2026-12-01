@@ -83,7 +83,7 @@ void main() {
     final edits = <String>[];
     AdvancedConfigDocument(
       source: source,
-      onPathEdited: (path, value, anchors) {
+      onPathEdited: (path, value, anchors, {structural = false}) {
         edits.add('${path.join('/')}=$value');
         expect(anchors.length, path.length);
       },

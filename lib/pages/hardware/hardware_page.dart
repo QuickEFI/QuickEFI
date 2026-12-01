@@ -1,35 +1,28 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:desktop_drop/desktop_drop.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:oktoast/oktoast.dart';
 import 'package:quickefi/pages/shared/widgets/app_ui.dart';
+import 'package:quickefi/pages/shared/widgets/guide_step_bar.dart';
 import 'package:quickefi/utils/app_design.dart';
-import 'package:quickefi/utils/config/config_model.dart';
-import 'package:quickefi/utils/config/services/config_apply_inbox.dart';
 import 'package:quickefi/utils/file_util.dart';
-import 'package:quickefi/utils/hardware/config/hardware_config_build_context.dart';
-import 'package:quickefi/utils/hardware/config/hardware_config_model_builder.dart';
-import 'package:quickefi/utils/hardware/config/hardware_config_options.dart';
-import 'package:quickefi/utils/hardware/config/hardware_gpu_topology.dart';
-import 'package:quickefi/utils/hardware/config/hardware_platform_recommendation.dart';
-import 'package:quickefi/utils/hardware/config/hardware_platform_resolver.dart';
+import 'package:quickefi/utils/i18n.dart';
+import 'package:quickefi/utils/hardware/analysis/hardware_utils.dart';
 import 'package:quickefi/utils/hardware/hardware_info.dart';
-import 'package:quickefi/utils/hardware/model/allinfo.dart';
-import 'package:quickefi/utils/hardware/ssdt/ssdt_selection.dart';
-import 'widgets/hardware_toolbar.dart';
 import 'widgets/hardware_status_bar.dart';
 import 'widgets/hardware_dashboard.dart';
-import 'widgets/personalized_efi_dialog.dart';
+import 'widgets/hardware_export.dart';
 import 'hardware_page_controller.dart';
+import 'hardware_usage_sampler.dart';
 
 class HardwarePage extends StatefulWidget {
-  const HardwarePage({super.key, this.onApplyConfig});
-
-  /// 把根据硬件生成的推荐配置交给父级，用于填充「创建配置」。
-  final ValueChanged<ConfigModel>? onApplyConfig;
+  const HardwarePage({super.key});
 
   @override
   State<HardwarePage> createState() => _HardwarePageState();
@@ -37,9 +30,8 @@ class HardwarePage extends StatefulWidget {
 
 class _HardwarePageState extends State<HardwarePage> {
   final HardwarePageController _controller = HardwarePageController();
-  bool detailed = false;
-  int? _selectedAlcLayout;
-  PersonalizedEfiResult? _personalizedResult;
+  final HardwareUsageSampler _usageSampler = HardwareUsageSampler();
+  final GlobalKey _captureKey = GlobalKey();
   Map<String, dynamic>? _lastRawInfo;
   bool _lastBodyLoading = false;
   bool _bodyDragging = false;
@@ -51,6 +43,7 @@ class _HardwarePageState extends State<HardwarePage> {
     super.initState();
     _controller.addListener(_onControllerChanged);
     _controller.init();
+    _usageSampler.start();
   }
 
   void _onControllerChanged() {
@@ -80,151 +73,17 @@ class _HardwarePageState extends State<HardwarePage> {
     if (updateRawInfoMarker) {
       _lastRawInfo = null;
     }
-    _selectedAlcLayout = null;
-    _personalizedResult = null;
   }
 
   @override
   void dispose() {
     _controller.removeListener(_onControllerChanged);
     _controller.dispose();
+    _usageSampler.dispose();
     _scrollController.dispose();
     super.dispose();
   }
 
-  Future<void> _applyToManual() async {
-    final info = _controller.allInfo;
-    if (info == null) {
-      showToast('请先扫描或导入硬件信息');
-      return;
-    }
-
-    final ssdtBuildMode = _controller.customSsdtAvailable
-        ? (_personalizedResult?.ssdtBuildMode ?? SsdtBuildMode.custom)
-        : SsdtBuildMode.original;
-    final seed = _personalizedResult ??
-        await _recommendedPersonalizedResult(info, ssdtBuildMode);
-    if (!mounted) return;
-
-    final result = await PersonalizedEfiDialog.show(
-      context,
-      info,
-      _controller.rawInfo,
-      initialAlcLayoutId: seed.alcLayoutId,
-      initialEnableNpci: seed.enableNpci,
-      initialMacOSVersion: seed.macOSVersion,
-      initialPlatformInfoGeneric: seed.platformInfoGeneric,
-      initialCpuType: seed.cpuType,
-      initialPlatformType: seed.platformType,
-      initialPlatformCode: seed.platformCode,
-      initialSsdtBuildMode: ssdtBuildMode,
-      initialSsdtSelection: seed.ssdtSelection,
-      customSsdtAvailable: _controller.customSsdtAvailable,
-      customSsdtUnavailableReason: _controller.customSsdtAvailable
-          ? null
-          : '已导入外部硬件报告，但未提供 ACPI 表目录，不能定制 SSDT。',
-    );
-    if (result == null || !mounted) return;
-
-    showToast('正在生成推荐配置…');
-    final model = await HardwareConfigModelBuilder(
-      hardwareInfo: info,
-      rawInfo: _controller.rawInfo,
-    ).buildAsync(
-      options: HardwareConfigOptions(
-        macOSVersion: result.macOSVersion,
-        alcLayoutId: result.alcLayoutId,
-        enableNpci: result.enableNpci,
-        platformInfoGeneric: result.platformInfoGeneric,
-        cpuType: result.cpuType,
-        platformType: result.platformType,
-        platformCode: result.platformCode,
-      ),
-    );
-    if (!mounted) return;
-
-    setState(() {
-      _personalizedResult = result;
-      _selectedAlcLayout = result.alcLayoutId;
-    });
-
-    final apply = widget.onApplyConfig;
-    if (apply != null) {
-      apply(model);
-      return;
-    }
-    ConfigApplyInbox.push(model);
-    if (mounted) context.go('/guide/wizard');
-  }
-
-  Future<PersonalizedEfiResult> _recommendedPersonalizedResult(
-    HardwareAllInfo info,
-    SsdtBuildMode ssdtBuildMode,
-  ) async {
-    try {
-      final selection = const HardwarePlatformResolver().resolve(
-        HardwareConfigBuildContext(
-          hardwareInfo: info,
-          rawInfo: _controller.rawInfo,
-          options: const HardwareConfigOptions(),
-        ),
-      );
-      final recommendation =
-          await const HardwarePlatformRecommendationResolver().resolve(
-        selection,
-      );
-      return PersonalizedEfiResult(
-        macOSVersion: recommendation.macOSVersion,
-        alcLayoutId: _selectedAlcLayout,
-        enableNpci: HardwareGpuTopology.shouldDefaultEnableNpci(
-          _controller.rawInfo,
-        ),
-        platformInfoGeneric: recommendation.smbios,
-        cpuType: selection.cpuType,
-        platformType: selection.platformType,
-        platformCode: selection.platformCode,
-        ssdtBuildMode: ssdtBuildMode,
-      );
-    } catch (_) {
-      return PersonalizedEfiResult(
-        macOSVersion: MacOSVersions.byDarwinMajor(
-          MacOSVersions.defaultDarwinMajor,
-        ).label,
-        alcLayoutId: _selectedAlcLayout,
-        enableNpci: false,
-        ssdtBuildMode: ssdtBuildMode,
-      );
-    }
-  }
-
-  Future<void> _openPersonalizedEfi() async {
-    final result = await PersonalizedEfiDialog.show(
-      context,
-      _controller.allInfo,
-      _controller.rawInfo,
-      initialAlcLayoutId: _selectedAlcLayout,
-      initialEnableNpci: _personalizedResult?.enableNpci,
-      initialMacOSVersion: _personalizedResult?.macOSVersion,
-      initialPlatformInfoGeneric: _personalizedResult?.platformInfoGeneric,
-      initialCpuType: _personalizedResult?.cpuType,
-      initialPlatformType: _personalizedResult?.platformType,
-      initialPlatformCode: _personalizedResult?.platformCode,
-      initialSsdtBuildMode: _controller.customSsdtAvailable
-          ? (_personalizedResult?.ssdtBuildMode ?? SsdtBuildMode.custom)
-          : SsdtBuildMode.original,
-      initialSsdtSelection: _personalizedResult?.ssdtSelection,
-      customSsdtAvailable: _controller.customSsdtAvailable,
-      customSsdtUnavailableReason: _controller.customSsdtAvailable
-          ? null
-          : '已导入外部硬件报告，但未提供 ACPI 表目录，不能定制 SSDT。',
-    );
-    if (result != null) {
-      setState(() {
-        _personalizedResult = result;
-        _selectedAlcLayout = result.alcLayoutId;
-      });
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -232,7 +91,32 @@ class _HardwarePageState extends State<HardwarePage> {
       _buildPageHeader(),
       Expanded(child: _buildContent()),
       _buildStatusBar(),
+      GuideStepBar(
+        summary: [
+          if (_controller.rawInfo != null)
+            AppPill(
+              _hardwareSummaryLabel(),
+              tone: AppTone.neutral,
+              icon: Icons.developer_board_rounded,
+            ),
+        ],
+        hint: '下一步到设置向导读取本机配置',
+        onNext: () => context.go('/guide/wizard'),
+        nextLabel: L10n.t('hardware.nextWizard'),
+      ),
     ]);
+  }
+
+  String _hardwareSummaryLabel() {
+    final data = _controller.rawInfo ?? const <String, dynamic>{};
+    final cpu = safeList(data['CPU']);
+    final name = cpu.isEmpty ? '' : safeStr(safeMap(cpu.first)['Name']);
+    final board = safeMap(data['Motherboard']);
+    final boardName = safeStr(
+      board['Product'],
+      fallback: safeStr(board['Model']),
+    );
+    return [name, boardName].where((item) => item.isNotEmpty).join('  ·  ');
   }
 
   Widget _buildPageHeader() {
@@ -247,23 +131,173 @@ class _HardwarePageState extends State<HardwarePage> {
                 ? AppTone.success
                 : AppTone.neutral;
         final label = isLoading
-            ? '正在扫描'
+            ? L10n.t('hardware.scanning')
             : hasData
-                ? '硬件已就绪'
-                : '等待扫描';
+                ? L10n.t('hardware.ready')
+                : L10n.t('hardware.waiting');
 
         return AppPageHeader(
-          title: '硬件信息',
-          subtitle: '查看本机硬件与兼容性；生成推荐配置后可直接应用到「创建配置」。',
+          title: L10n.t('hardware.title'),
           leading: const AppIconBadge(icon: Icons.monitor_heart_outlined),
-          trailing: AppPill(
-            label,
-            tone: tone,
-            icon: isLoading
-                ? Icons.hourglass_top_rounded
-                : hasData
-                    ? Icons.check_circle_outline_rounded
-                    : Icons.search_rounded,
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              AppPill(
+                label,
+                tone: tone,
+                icon: isLoading
+                    ? Icons.hourglass_top_rounded
+                    : hasData
+                        ? Icons.check_circle_outline_rounded
+                        : Icons.search_rounded,
+              ),
+              const SizedBox(width: AppSpacing.md),
+              TextButton.icon(
+                onPressed: hasData ? _copyHardwareInfo : null,
+                icon: const Icon(Icons.content_copy_rounded, size: 16),
+                label: Text(L10n.t('common.copy')),
+              ),
+              PopupMenuButton<String>(
+                tooltip: '导出硬件信息',
+                enabled: hasData,
+                onSelected: (value) {
+                  switch (value) {
+                    case 'image':
+                      _exportHardwareImage();
+                      break;
+                    case 'text':
+                      _exportHardwareText();
+                      break;
+                  }
+                },
+                itemBuilder: (context) => [
+                  PopupMenuItem(
+                    value: 'image',
+                    child: _HeaderMenuRow(
+                      icon: Icons.image_outlined,
+                      label: L10n.t('common.exportPng'),
+                    ),
+                  ),
+                  PopupMenuItem(
+                    value: 'text',
+                    child: _HeaderMenuRow(
+                      icon: Icons.text_snippet_outlined,
+                      label: L10n.t('common.exportTxt'),
+                    ),
+                  ),
+                ],
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.sm,
+                    vertical: AppSpacing.xs + 2,
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        '导出',
+                        style: TextStyle(
+                          fontSize: 14,
+                          color: hasData
+                              ? Theme.of(context).colorScheme.primary
+                              : Theme.of(context).disabledColor,
+                        ),
+                      ),
+                      Icon(
+                        Icons.arrow_drop_down_rounded,
+                        size: 18,
+                        color: hasData
+                            ? Theme.of(context).colorScheme.primary
+                            : Theme.of(context).disabledColor,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              SizedBox(width: AppSpacing.xs),
+              OutlinedButton.icon(
+                onPressed: _importHardwareMaterials,
+                icon: const Icon(Icons.file_open_outlined, size: 17),
+                label: Text(L10n.t('hardware.import')),
+              ),
+              if (_controller.hasImportedHardware)
+                Padding(
+                  padding: const EdgeInsets.only(left: AppSpacing.sm),
+                  child: Tooltip(
+                    message: _controller.hasImportedAcpiTables
+                        ? '当前使用导入的硬件报告：${_controller.importedHardwarePath}'
+                        : '当前使用导入的硬件报告：${_controller.importedHardwarePath}\n未导入 ACPI 表，定制 SSDT 不可用。',
+                    child: const AppPill(
+                      '外部报告',
+                      tone: AppTone.warning,
+                      icon: Icons.upload_file_rounded,
+                    ),
+                  ),
+                ),
+              if (Platform.isWindows)
+                IconButton(
+                  tooltip: L10n.t('common.refresh'),
+                  onPressed: isLoading
+                      ? null
+                      : () {
+                          _resetHardwareDerivedOptions();
+                          _controller.refreshHardwareInfo(clearCache: true);
+                        },
+                  icon: isLoading
+                      ? const SizedBox(
+                          width: 14,
+                          height: 14,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.refresh_rounded, size: 18),
+                ),
+              if (Platform.isWindows || Platform.isMacOS || Platform.isLinux)
+                PopupMenuButton<String>(
+                  tooltip: L10n.t('common.more'),
+                  icon: const Icon(Icons.more_horiz_rounded, size: 18),
+                  onSelected: (value) {
+                    switch (value) {
+                      case 'refresh':
+                        _resetHardwareDerivedOptions();
+                        _controller.refreshHardwareInfo(clearCache: true);
+                        break;
+                      case 'export':
+                        _controller.exportHardwareInfo();
+                        break;
+                      case 'exportAcpi':
+                        _exportLocalAcpiTables();
+                        break;
+                    }
+                  },
+                  itemBuilder: (context) => [
+                    if (Platform.isWindows)
+                      const PopupMenuItem(
+                        value: 'refresh',
+                        child: _HeaderMenuRow(
+                          icon: Icons.refresh_rounded,
+                          label: '重新扫描硬件信息',
+                        ),
+                      ),
+                    if (Platform.isWindows &&
+                        _controller.importedHardwarePath.isEmpty)
+                      const PopupMenuItem(
+                        value: 'export',
+                        child: _HeaderMenuRow(
+                          icon: Icons.file_download_outlined,
+                          label: '导出硬件报告',
+                        ),
+                      ),
+                    if (Platform.isMacOS || Platform.isLinux)
+                      const PopupMenuItem(
+                        value: 'exportAcpi',
+                        child: _HeaderMenuRow(
+                          icon: Icons.table_chart_outlined,
+                          label: '导出 ACPI 表',
+                        ),
+                      ),
+                  ],
+                ),
+            ],
           ),
         );
       },
@@ -276,7 +310,6 @@ class _HardwarePageState extends State<HardwarePage> {
         _controller.rawInfo != null;
 
     return Column(children: [
-      _buildToolbar(),
       if (showAcpiWarning)
         Padding(
           padding: const EdgeInsets.fromLTRB(
@@ -294,34 +327,6 @@ class _HardwarePageState extends State<HardwarePage> {
         ),
       Expanded(child: _buildHardwareBody()),
     ]);
-  }
-
-  Widget _buildToolbar() {
-    return AnimatedBuilder(
-      animation: _controller,
-      builder: (context, _) {
-        return HardwareToolbar(
-          isLoading: _controller.isLoading,
-          detailed: detailed,
-          onRefresh: () {
-            setState(() => _resetHardwareDerivedOptions());
-            _controller.refreshHardwareInfo(clearCache: true);
-          },
-          onImport: _importHardwareMaterials,
-          onExport: _controller.exportHardwareInfo,
-          onExportAcpi: _exportLocalAcpiTables,
-          onOutputEfi: _applyToManual,
-          onPersonalizedEfi: _openPersonalizedEfi,
-          onDetailedChanged: (v) => setState(() => detailed = v),
-          importedHardwarePath: _controller.importedHardwarePath,
-          importedAcpiTablesPath: _controller.importedAcpiTablesPath,
-          showHardwareActions: Platform.isWindows,
-          showAcpiExportAction: Platform.isMacOS || Platform.isLinux,
-          hasHardwareInfo: _controller.rawInfo != null,
-          outputDirectory: _controller.outputDirectory,
-        );
-      },
-    );
   }
 
   Future<void> _exportLocalAcpiTables() async {
@@ -502,7 +507,7 @@ class _HardwarePageState extends State<HardwarePage> {
         OutlinedButton.icon(
           onPressed: _importHardwareMaterials,
           icon: const Icon(Icons.folder_open_outlined, size: 17),
-          label: const Text('导入硬件资料'),
+          label: Text(L10n.t('hardware.import')),
         ),
       ],
     );
@@ -512,6 +517,11 @@ class _HardwarePageState extends State<HardwarePage> {
     return AnimatedBuilder(
       animation: _controller,
       builder: (context, _) {
+        // 空闲且用本机扫描时，状态由标题右侧的胶囊表示，不再占一条底栏。
+        final hasImported = _controller.hasImportedHardware;
+        if (!_controller.isLoading && !hasImported) {
+          return const SizedBox.shrink();
+        }
         return HardwareStatusBar(
           status: _controller.loadStatus,
           isLoading: _controller.isLoading,
@@ -555,21 +565,111 @@ class _HardwarePageState extends State<HardwarePage> {
   }
 
   Widget _buildSections(Map<String, dynamic> data) {
-    return SingleChildScrollView(
-      controller: _scrollController,
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.pageGutter,
-        AppSpacing.xs,
-        AppSpacing.pageGutter,
-        AppSpacing.lg,
-      ),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1280),
-          child: HardwareDashboard(data: data, detailed: detailed),
-        ),
-      ),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // 一页展示优先：窗口够高时显示「其他设备」，矮窗口直接不显示，
+        // 免得为了多一行设备把整页顶出屏幕。
+        final showOtherDevices = constraints.maxHeight >= 750;
+        return SingleChildScrollView(
+          controller: _scrollController,
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.pageGutter,
+            AppSpacing.xs,
+            AppSpacing.pageGutter,
+            AppSpacing.lg,
+          ),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 1560),
+              child: RepaintBoundary(
+                key: _captureKey,
+                child: ValueListenableBuilder<HardwareUsage?>(
+                  valueListenable: _usageSampler,
+                  builder: (context, usage, _) => HardwareDashboard(
+                    data: data,
+                    usage: _controller.hasImportedHardware ? null : usage,
+                    showOtherDevices: showOtherDevices,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      },
     );
+  }
+
+  HardwareUsage? get _currentUsage =>
+      _controller.hasImportedHardware ? null : _usageSampler.value;
+
+  Future<void> _copyHardwareInfo() async {
+    final data = _controller.rawInfo;
+    if (data == null) return;
+    final text = buildHardwareText(data, usage: _currentUsage);
+    await Clipboard.setData(ClipboardData(text: text));
+    if (mounted) showToast(L10n.t('hardware.copyDone'));
+  }
+
+  Future<String> _hardwareExportDirectory() async {
+    final base = _controller.outputDirectory.isNotEmpty
+        ? _controller.outputDirectory
+        : await FileUtils.getDefaultOutputDirectory();
+    final target = Directory(
+      '$base${Platform.pathSeparator}QuickEFI-HardwareInfo',
+    );
+    if (!await target.exists()) {
+      await target.create(recursive: true);
+    }
+    return target.path;
+  }
+
+  String _exportFileName(String extension) {
+    final now = DateTime.now();
+    String pad(int value) => value.toString().padLeft(2, '0');
+    final stamp = '${now.year}${pad(now.month)}${pad(now.day)}-'
+        '${pad(now.hour)}${pad(now.minute)}${pad(now.second)}';
+    return 'QuickEFI-硬件信息-$stamp.$extension';
+  }
+
+  Future<void> _exportHardwareText() async {
+    final data = _controller.rawInfo;
+    if (data == null) return;
+    try {
+      final directory = await _hardwareExportDirectory();
+      final fileName = _exportFileName('txt');
+      await FileUtils.saveToFile(
+        content: buildHardwareText(data, usage: _currentUsage),
+        fileName: fileName,
+        directoryPath: directory,
+      );
+      if (!mounted) return;
+      showToast('已导出：$directory${Platform.pathSeparator}$fileName');
+      FileUtils.revealInFileExplorer(directory);
+    } catch (error) {
+      if (mounted) showToast('导出失败：$error');
+    }
+  }
+
+  Future<void> _exportHardwareImage() async {
+    if (_controller.rawInfo == null) return;
+    try {
+      final boundary =
+          _captureKey.currentContext?.findRenderObject() as RenderRepaintBoundary?;
+      final image = await boundary?.toImage(pixelRatio: 2);
+      final bytes = await image?.toByteData(format: ui.ImageByteFormat.png);
+      if (bytes == null) {
+        if (mounted) showToast('截图失败，请重试');
+        return;
+      }
+      final directory = await _hardwareExportDirectory();
+      final path = '$directory${Platform.pathSeparator}${_exportFileName('png')}';
+      await File(path).writeAsBytes(bytes.buffer.asUint8List());
+      if (!mounted) return;
+      showToast('已导出图片：$path');
+      FileUtils.revealInFileExplorer(directory);
+    } catch (error) {
+      if (mounted) showToast('导出图片失败：$error');
+    }
   }
 }
 
@@ -913,5 +1013,28 @@ class _HardwareImportDialogState extends State<_HardwareImportDialog> {
     final path = await FileUtils.openFileExplorer(widget.initialDirectory);
     if (path.isEmpty || !mounted) return;
     setState(() => _acpiTablesPath = path);
+  }
+}
+
+/// 标题栏「更多」菜单里的一行。
+class _HeaderMenuRow extends StatelessWidget {
+  const _HeaderMenuRow({required this.icon, required this.label});
+
+  final IconData icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Icon(
+          icon,
+          size: 16,
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
+        ),
+        const SizedBox(width: AppSpacing.sm),
+        Text(label),
+      ],
+    );
   }
 }

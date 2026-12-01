@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_acrylic/flutter_acrylic.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:quickefi/application/app.dart';
@@ -7,6 +8,8 @@ import 'package:quickefi/utils/app_info.dart';
 import 'package:quickefi/utils/hardware/hardware_info.dart';
 import 'package:quickefi/utils/update/oc_version_notifier.dart';
 import 'package:quickefi/utils/update/runtime_asset_store.dart';
+import 'package:quickefi/utils/window_layout.dart';
+import 'package:screen_retriever/screen_retriever.dart';
 import 'package:sp_util/sp_util.dart';
 import 'package:window_manager/window_manager.dart';
 import 'utils/constant.dart';
@@ -61,12 +64,15 @@ Future<void> _configurePlatformWindow() async {
 
   HardwareInfo.prefetch();
   await windowManager.ensureInitialized();
+  await _initializeWindowEffect();
 
-  const windowOptions = WindowOptions(
+  final size = await _resolveWindowSize();
+
+  final windowOptions = WindowOptions(
     title: Constant.appName,
-    size: Size(1200, 720),
+    size: size,
     center: true,
-    minimumSize: Size(900, 600),
+    minimumSize: computeMinimumWindowSize(size),
     skipTaskbar: false,
     titleBarStyle: TitleBarStyle.hidden,
     windowButtonVisibility: false,
@@ -74,7 +80,43 @@ Future<void> _configurePlatformWindow() async {
   windowManager.waitUntilReadyToShow(windowOptions, () async {
     await windowManager.show();
     await windowManager.focus();
+    await _applySavedWindowEffect();
   });
+}
+
+/// 透明效果需要先初始化 DWM 扩展。
+Future<void> _initializeWindowEffect() async {
+  try {
+    await Window.initialize();
+  } catch (_) {
+    // 平台不支持时忽略。
+  }
+}
+
+/// 启动时按上次保存的「透明效果」开关恢复窗口材质。
+Future<void> _applySavedWindowEffect() async {
+  try {
+    final enabled =
+        SpUtil.getBool(Constant.acrylicEnabled, defValue: false) ?? false;
+    await Window.setEffect(
+      effect: enabled ? WindowEffect.acrylic : WindowEffect.disabled,
+      color: Colors.transparent,
+      dark: false,
+    );
+  } catch (_) {
+    // 忽略不支持的情况。
+  }
+}
+
+/// 优先用主屏工作区（含任务栏位置）计算，取不到时退回设计尺寸。
+Future<Size> _resolveWindowSize() async {
+  try {
+    final display = await screenRetriever.getPrimaryDisplay();
+    final workArea = display.visibleSize ?? display.size;
+    return computeWindowSize(workArea);
+  } catch (_) {
+    return kDesignWindowSize;
+  }
 }
 
 void _configureAndroidSystemUi() {

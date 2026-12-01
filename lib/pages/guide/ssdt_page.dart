@@ -3,10 +3,12 @@ import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
 import 'package:oktoast/oktoast.dart';
 import 'package:path/path.dart' as p;
 import 'package:provider/provider.dart';
 import 'package:quickefi/application/guide/guide_session.dart';
+import 'package:quickefi/pages/guide/widgets/guide_step_footer.dart';
 import 'package:quickefi/pages/shared/widgets/app_ui.dart';
 import 'package:quickefi/pages/ssdt/ssdt_source_editor.dart';
 import 'package:quickefi/utils/app_design.dart';
@@ -349,11 +351,25 @@ class _SsdtPageState extends State<SsdtPage>
 
     return Scaffold(
       backgroundColor: Colors.transparent,
+      bottomNavigationBar: GuideStepFooter(
+        onBack: () => context.go('/guide/wizard'),
+        backLabel: '上一步',
+        onNext: () => context.go('/guide/usb'),
+        nextLabel: '下一步：定制 XHCI',
+        extraSummary: [
+          AppPill(
+            _session.ownedFiles.isEmpty
+                ? '未加入自定义 SSDT'
+                : '${_session.ownedFiles.length} 个 SSDT',
+            tone: _session.ownedFiles.isEmpty ? AppTone.neutral : AppTone.success,
+            icon: Icons.description_outlined,
+          ),
+        ],
+      ),
       body: Column(
         children: [
           AppPageHeader(
             title: '定制SSDT',
-            subtitle: '基础补丁、本机提取与预置表统一汇总，生成 EFI 时一起写入 ACPI。',
             leading: const AppIconBadge(icon: Icons.developer_board_outlined),
             trailing: AppPill(
               '${model.cpuType.name.toUpperCase()} · ${model.platformCode}',

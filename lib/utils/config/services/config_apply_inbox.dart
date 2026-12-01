@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:quickefi/utils/config/config_model.dart';
 
-/// 硬件信息页生成配置后，把模型交给 EFI 编辑器。
+/// 生成推荐配置后，把模型交给设置向导（ManualPage）接管。
 class ConfigApplyInbox {
   const ConfigApplyInbox._();
 

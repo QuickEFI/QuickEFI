@@ -7,6 +7,7 @@ import 'package:quickefi/pages/manual/advanced/advanced_config_view.dart';
 import 'package:quickefi/pages/manual/manual_config_controller.dart';
 import 'package:quickefi/pages/manual/sections/manual_sections.dart';
 import 'package:quickefi/pages/shared/widgets/app_ui.dart';
+import 'package:quickefi/pages/shared/widgets/guide_step_bar.dart';
 import 'package:quickefi/utils/app_design.dart';
 import 'package:quickefi/utils/config/advanced/advanced_config_document.dart';
 import 'package:quickefi/utils/config/build/efi_build_options.dart';
@@ -26,7 +27,10 @@ class ManualPage extends StatefulWidget {
     this.onReady,
     this.guideSession,
     this.onNextStep,
+    this.onPreviousStep,
+    this.nextStepLabel = '下一步',
     this.showAdvancedEditor = true,
+    this.headerBuilder,
   });
 
   final ConfigModel? configModel;
@@ -37,12 +41,24 @@ class ManualPage extends StatefulWidget {
   /// 共享的生成引导计划；为空时按传统方式生成。
   final GuideSession? guideSession;
 
-  /// 向导里的“下一步”；为空表示不显示。
+  /// 引导流程里的「下一步」；为空表示不显示。
   final VoidCallback? onNextStep;
+
+  /// 引导流程里的「上一步」；为空表示不显示。
+  final VoidCallback? onPreviousStep;
+
+  final String nextStepLabel;
 
   /// 是否在页内显示“简化 / 高级”切换。
   /// 生成引导使用独立的“高级配置”页面，向导中关闭此入口。
   final bool showAdvancedEditor;
+
+  /// 由调用方渲染页面头（目前只有设置向导使用）。
+  ///
+  /// 设置后不再渲染页内的编辑模式栏，并把「读取本机配置」动作交给调用方，
+  /// 便于放到标题同一行。
+  final Widget Function(BuildContext context, ManualHeaderActions actions)?
+      headerBuilder;
 
   @override
   State<ManualPage> createState() => _ManualPageState();
@@ -196,13 +212,22 @@ class _ManualPageState extends State<ManualPage> {
         backgroundColor: Colors.transparent,
         body: Column(
           children: [
-            _ConfigModeBar(
-              advanced: _advancedMode,
-              showAdvanced: widget.showAdvancedEditor,
-              resetting: _resetting,
-              onChanged: _setAdvancedMode,
-              onReset: _resetFromHardware,
-            ),
+            if (widget.headerBuilder != null)
+              widget.headerBuilder!(
+                context,
+                ManualHeaderActions(
+                  resetting: _resetting,
+                  onReset: _resetting ? null : _resetFromHardware,
+                ),
+              )
+            else
+              _ConfigModeBar(
+                advanced: _advancedMode,
+                showAdvanced: widget.showAdvancedEditor,
+                resetting: _resetting,
+                onChanged: _setAdvancedMode,
+                onReset: _resetFromHardware,
+              ),
             Expanded(
               child: IndexedStack(
                 index: _advancedMode ? 1 : 0,
@@ -217,17 +242,62 @@ class _ManualPageState extends State<ManualPage> {
             ),
           ],
         ),
-        bottomNavigationBar: _ManualActionBar(
-          exporting: _exporting,
-          pickingDirectory: _pickingDirectory,
-          onGenerate: _generateEfi,
-          onPickDirectory: _pickOutputDirectory,
-          onRevealDirectory: Device.isDesktop ? _revealOutputDirectory : null,
-          onNextStep: widget.onNextStep,
-        ),
+        bottomNavigationBar: widget.headerBuilder != null
+            ? GuideStepBar(
+                summary: _buildStepSummary(context),
+                hint: '下一步到定制 SSDT',
+                onBack: widget.onPreviousStep,
+                backLabel: '上一步',
+                onNext: widget.onNextStep,
+                nextLabel: widget.nextStepLabel,
+              )
+            : _ManualActionBar(
+                exporting: _exporting,
+                pickingDirectory: _pickingDirectory,
+                onGenerate: _generateEfi,
+                onPickDirectory: _pickOutputDirectory,
+                onRevealDirectory: Device.isDesktop ? _revealOutputDirectory : null,
+                onNextStep: widget.onNextStep,
+              ),
       ),
     );
   }
+
+  /// 引导底部栏里的当前配置摘要。
+  List<Widget> _buildStepSummary(BuildContext context) {
+    final model = _controller.model;
+    final macOSVersion = model.macOSVersion.trim();
+    final smbios = model.platformInfo.generic?.systemProductName ?? '';
+    final platform = _controller.configService.platformInfoFor(model);
+    return [
+      if (macOSVersion.isNotEmpty)
+        AppPill(
+          macOSVersion,
+          tone: AppTone.accent,
+          icon: Icons.laptop_mac_rounded,
+        ),
+      if (smbios.isNotEmpty)
+        AppPill(
+          'SMBIOS $smbios',
+          tone: AppTone.neutral,
+          icon: Icons.memory_rounded,
+        ),
+      if (platform.isNotEmpty)
+        AppPill(
+          platform,
+          tone: AppTone.neutral,
+          icon: Icons.developer_board_rounded,
+        ),
+    ];
+  }
+}
+
+/// 交给调用方页面头的动作（读取本机配置）。
+class ManualHeaderActions {
+  const ManualHeaderActions({required this.resetting, required this.onReset});
+
+  final bool resetting;
+  final VoidCallback? onReset;
 }
 
 /// 编辑模式切换：简化（按平台推荐）与高级（完整字段）。
@@ -377,10 +447,18 @@ class _ManualPageBody extends StatefulWidget {
 
 class _ManualPageBodyState extends State<_ManualPageBody>
     with SingleTickerProviderStateMixin {
-  late final TabController _sectionController = TabController(
-    length: ManualSections.tabs.length,
-    vsync: this,
-  );
+  /// 必须在 initState 里创建：惰性初始化时若本组件尚未构建就被卸载，
+  /// dispose() 会先创建 Ticker 再销毁，触发“查找已停用组件祖先”的断言。
+  late final TabController _sectionController;
+
+  @override
+  void initState() {
+    super.initState();
+    _sectionController = TabController(
+      length: ManualSections.tabs.length,
+      vsync: this,
+    );
+  }
 
   @override
   void dispose() {

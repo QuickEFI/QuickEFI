@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart' as material;
+import 'package:flutter/services.dart';
 import 'package:flutter_acrylic/flutter_acrylic.dart';
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:quickefi/extension/color_extension.dart';
+import 'package:quickefi/utils/config/services/config_service.dart';
 import 'package:quickefi/utils/device_util.dart';
+import 'package:quickefi/utils/i18n.dart';
 import 'package:sp_util/sp_util.dart';
 
 import 'constant.dart';
@@ -25,6 +28,32 @@ bool oclpPageAvailable() {
   }
 }
 
+/// 显示接口页是否可见。
+///
+/// 默认只在核显可用时出现；偏好的「允许不支持核显的显示接口定制」打开后
+/// 始终可见，用于在 AMD / 无核显环境测试接口与 EDID。
+bool displayInterfacesPageAvailable() {
+  try {
+    final forced = SpUtil.getBool(
+          Constant.allowUnsupportedDisplayInterfaces,
+          defValue: false,
+        ) ??
+        false;
+    if (forced) return true;
+    // 普通单元测试没有 Flutter binding，ConfigService 的 rootBundle 初始化会失败；
+    // 此时保持入口可见，不把测试环境当作“无核显”。
+    try {
+      ServicesBinding.instance;
+    } catch (_) {
+      return true;
+    }
+    return ConfigService().showIGPU;
+  } catch (_) {
+    // 无法判断时保持可见，避免误隐藏入口。
+    return true;
+  }
+}
+
 Map<String, ThemeMode> get themeModeMap => {
       'system': ThemeMode.system,
       'light': ThemeMode.light,
@@ -38,9 +67,14 @@ Map<String, String> get themeModeCHMap => {
 
 Map<String, String> get appFontFamilyMap => {
       'MapleMono-SC-NF': 'Maple Mono SC NF',
+      'SourceHanSansSC': '思源黑体 Source Han Sans',
+      'IBMPlexSans': 'IBM Plex Sans',
       'msyh': '微软雅黑',
       'Sarasa-Gothic-Mono-Nerd-SC-Regular': '更纱黑体',
       'NotoSerifSC-Regular': '思源宋体',
+      // 下面这些使用系统字体：没安装时由 Flutter 回退到默认字体。
+      'PingFang SC': '苹方 PingFang（macOS）',
+      'Segoe UI': 'Segoe UI（Windows）',
     };
 
 List<String> get themeModeCHList => themeModeCHMap.values.toList();
@@ -133,6 +167,18 @@ class AppTheme extends ChangeNotifier {
 
   bool get showOclpPage => oclpPageAvailable();
 
+  bool get allowUnsupportedDisplayInterfaces =>
+      SpUtil.getBool(
+        Constant.allowUnsupportedDisplayInterfaces,
+        defValue: false,
+      ) ??
+      false;
+
+  set allowUnsupportedDisplayInterfaces(bool value) {
+    SpUtil.putBool(Constant.allowUnsupportedDisplayInterfaces, value);
+    notifyListeners();
+  }
+
   String get themeIndexUrl =>
       SpUtil.getString(Constant.themeIndexUrl, defValue: '') ?? '';
 
@@ -172,10 +218,21 @@ class AppTheme extends ChangeNotifier {
     notifyListeners();
   }
 
-  WindowEffect _windowEffect = WindowEffect.disabled;
-  WindowEffect get windowEffect => _windowEffect;
-  set windowEffect(WindowEffect windowEffect) {
-    _windowEffect = windowEffect;
+  WindowEffect get windowEffect => acrylicEnabled
+      ? WindowEffect.acrylic
+      : WindowEffect.disabled;
+
+  /// 透明（亚克力）效果开关，重启后保持。
+  bool get acrylicEnabled {
+    try {
+      return SpUtil.getBool(Constant.acrylicEnabled, defValue: false) ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  set acrylicEnabled(bool value) {
+    SpUtil.putBool(Constant.acrylicEnabled, value);
     notifyListeners();
   }
 
@@ -192,17 +249,41 @@ class AppTheme extends ChangeNotifier {
     );
   }
 
-  TextDirection _textDirection = TextDirection.ltr;
-  TextDirection get textDirection => _textDirection;
-  set textDirection(TextDirection direction) {
-    _textDirection = direction;
+  /// 按当前设置刷新窗口透明效果，设置页切换时调用。
+  Future<void> applyWindowEffect(BuildContext context) async {
+    try {
+      await Window.setEffect(
+        effect: windowEffect,
+        color: FluentTheme.of(context).micaBackgroundColor.withValues(
+          alpha: 0.05,
+        ),
+        dark: FluentTheme.of(context).brightness == Brightness.dark,
+      );
+    } catch (_) {
+      // 平台不支持亚克力时忽略，界面仍然是纯色。
+    }
+  }
+
+  TextDirection get textDirection => language.textDirection;
+
+  /// 界面语言（持久化在 [Constant.appLocale]）。
+  AppLanguage get language => L10n.current;
+
+  set language(AppLanguage value) {
+    if (value == L10n.current) return;
+    L10n.setLanguage(value);
     notifyListeners();
   }
 
-  Locale? _locale;
-  Locale? get locale => _locale;
+  Locale? get locale => language.locale;
+
   set locale(Locale? locale) {
-    _locale = locale;
-    notifyListeners();
+    final code = locale?.languageCode;
+    if (code == null || code.isEmpty) return;
+    final matched = AppLanguage.values.firstWhere(
+      (item) => item.code == code || item.locale.languageCode == code,
+      orElse: () => L10n.current,
+    );
+    language = matched;
   }
 }

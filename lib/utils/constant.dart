@@ -14,6 +14,12 @@ class Constant {
 
   static const String appFontFamily = 'appFontFamily';
 
+  /// 窗口透明（亚克力/云母）效果
+  static const String acrylicEnabled = 'acrylicEnabled';
+
+  /// 界面语言，如 zh / zh_Hant / en
+  static const String appLocale = 'appLocale';
+
   /// 侧边栏是否折叠
   static const String paneCollapsed = 'paneCollapsed';
 
@@ -27,6 +33,10 @@ class Constant {
 
   /// 非 macOS 系统是否隐藏 OCLP 页面
   static const String hideOclpNonMac = 'hideOclpNonMac';
+
+  /// 是否允许在无核显平台上编辑显示接口（仅用于测试）
+  static const String allowUnsupportedDisplayInterfaces =
+      'allowUnsupportedDisplayInterfaces';
 
   /// OC / KEXT 更新使用的下载镜像
   static const String updateMirrorKey = 'updateMirrorKey';

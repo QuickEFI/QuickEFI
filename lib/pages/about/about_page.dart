@@ -54,7 +54,6 @@ class _AboutPageState extends State<AboutPage> {
         children: [
           const AppPageHeader(
             title: '关于项目',
-            subtitle: 'QuickEFI 是免费、开源、离线的 OpenCore EFI 配置与引导生成工具。',
             leading: AppIconBadge(icon: Icons.info_outline_rounded),
           ),
           Expanded(

@@ -1,59 +1,96 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:quickefi/pages/hardware/hardware_usage_sampler.dart';
 import 'package:quickefi/pages/hardware/widgets/gpu_display_name.dart';
 import 'package:quickefi/pages/shared/widgets/app_ui.dart';
 import 'package:quickefi/utils/app_design.dart';
+import 'package:quickefi/utils/i18n.dart';
 import 'package:quickefi/utils/hardware/analysis/hardware_analysis.dart';
 
-/// 硬件信息仪表盘：Bento 卡片 + 兼容度环/饼图/进度条。
+/// 硬件信息仪表盘：Bento 卡片 + 使用率饼图 + 进度条。
 ///
 /// 排版约定（全页统一，不要再引入 11 以下的字号）：
 /// - 卡片标题 14，设备名/正文 13，辅助说明与数值 12，状态胶囊 11。
 /// - 同一行的卡片等高（由内容撑开，不再写死高度），避免内容被裁切或大片留白。
 /// - 键值行固定标签列、值左对齐，不让值漂在卡片中间。
+/// - 饼图只表示实时使用率，仅处理器、内存、存储、显卡在有采样数据时显示。
 class HardwareDashboard extends StatelessWidget {
   const HardwareDashboard({
     super.key,
     required this.data,
-    this.detailed = false,
+    this.usage,
+    this.showOtherDevices = true,
   });
 
   final Map<String, dynamic> data;
-  final bool detailed;
+
+  /// 本机实时使用率；导入外部报告或采集失败时为 null，此时不画饼图。
+  final HardwareUsage? usage;
+
+  /// 是否显示身份卡里的「其他设备」。窗口矮于一屏时由页面关闭，保证整页放得下。
+  final bool showOtherDevices;
 
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth;
-        final columns = width >= 1180 ? 3 : (width >= 760 ? 2 : 1);
+        // 一屏放得下：宽屏排成 4 列，两行铺满 8 张卡；窄一点时 3 列，卡片内明细改双列。
+        final columns = width >= 1100
+            ? 4
+            : width >= 820
+                ? 3
+                : width >= 600
+                    ? 2
+                    : 1;
+        final gap = AppSpacing.sm;
+        final cardWidth = (width - gap * (columns - 1)) / columns;
+        final compactCard = cardWidth < 420;
         final summary = _compatibilitySummary(data);
 
         final items = <_BentoItem>[
           _BentoItem(
-            span: 2,
+            span: columns,
             child: _HeroCard(
               data: data,
               summary: summary,
               compact: width < 560,
+              showOtherDevices: showOtherDevices,
+              factColumns: width >= 1280
+                  ? 4
+                  : width >= 900
+                      ? 3
+                      : width >= 600
+                          ? 2
+                          : 1,
             ),
           ),
-          _BentoItem(child: _CompatibilityCard(summary: summary)),
-          _BentoItem(child: _CpuCard(data: data, detailed: detailed)),
-          _BentoItem(child: _MemoryCard(data: data)),
-          _BentoItem(child: _GpuCard(data: data)),
-          _BentoItem(child: _StorageCard(data: data)),
+          _BentoItem(
+            child: _CpuCard(
+              data: data,
+              usage: usage?.cpu,
+              compact: compactCard,
+            ),
+          ),
+          _BentoItem(
+            child: _MemoryCard(
+              data: data,
+              usage: usage,
+              dense: cardWidth >= 400,
+            ),
+          ),
+          _BentoItem(child: _GpuCard(data: data, usage: usage?.gpu)),
+          _BentoItem(child: _StorageCard(data: data, usage: usage)),
           _BentoItem(child: _NetworkCard(data: data)),
           _BentoItem(child: _AudioCard(data: data)),
           _BentoItem(child: _BluetoothCard(data: data)),
-          _BentoItem(child: _BiosCard(data: data)),
           _BentoItem(child: _MonitorCard(data: data)),
         ];
 
         return _BentoGrid(
           columns: columns,
-          gap: AppSpacing.md,
+          gap: gap,
           items: items,
         );
       },
@@ -189,7 +226,6 @@ class _DashboardCard extends StatelessWidget {
     required this.accent,
     required this.child,
     this.note,
-    this.info,
   });
 
   final IconData icon;
@@ -197,14 +233,13 @@ class _DashboardCard extends StatelessWidget {
   final Color accent;
   final Widget child;
   final CompatibilityNote? note;
-  final String? info;
 
   @override
   Widget build(BuildContext context) {
     final palette = AppPalette.of(context);
 
     return Container(
-      padding: const EdgeInsets.all(AppSpacing.lg + 2),
+      padding: const EdgeInsets.all(AppSpacing.md + 2),
       decoration: BoxDecoration(
         color: palette.surface,
         borderRadius: BorderRadius.circular(AppRadius.md),
@@ -216,15 +251,15 @@ class _DashboardCard extends StatelessWidget {
           Row(
             children: [
               Container(
-                width: 32,
-                height: 32,
+                width: 28,
+                height: 28,
                 decoration: BoxDecoration(
                   color: palette.soft(accent),
                   borderRadius: BorderRadius.circular(AppRadius.sm),
                 ),
-                child: Icon(icon, size: 18, color: accent),
+                child: Icon(icon, size: 16, color: accent),
               ),
-              const SizedBox(width: AppSpacing.md - 2),
+              const SizedBox(width: AppSpacing.sm + 2),
               Expanded(
                 child: Text(
                   title,
@@ -233,14 +268,13 @@ class _DashboardCard extends StatelessWidget {
                   style: _text(context, 14, weight: FontWeight.w600),
                 ),
               ),
-              if (info != null) InfoDot(message: info!, size: 15),
               if (note != null) ...[
                 const SizedBox(width: AppSpacing.xs),
                 _LevelPill(note!, showIcon: true),
               ],
             ],
           ),
-          const SizedBox(height: AppSpacing.lg),
+          const SizedBox(height: AppSpacing.md),
           child,
         ],
       ),
@@ -272,79 +306,121 @@ class _LevelPill extends StatelessWidget {
   }
 }
 
-/// 环形图 + 主指标：每张指标卡的概览行。
-class _SummaryRow extends StatelessWidget {
-  const _SummaryRow({
-    required this.donut,
+/// 指标卡正文：饼图在左、指标与明细在右；没有饼图时退化为单列。
+///
+/// 这样一张卡只占「饼图高度」或「明细高度」中较高的一边，比上下堆叠更紧凑。
+/// [stacked] 为 true 时把明细放到整行下方，给较长的设备名留出宽度。
+class _MetricBody extends StatelessWidget {
+  const _MetricBody({
+    this.donut,
     required this.metric,
     required this.unit,
     this.sub,
+    this.children = const <Widget>[],
+    this.stacked = false,
   });
 
-  final Widget donut;
+  final Widget? donut;
   final String metric;
   final String unit;
   final String? sub;
 
+  /// 饼图右侧的明细行（进度条、设备行等）。
+  final List<Widget> children;
+
+  final bool stacked;
+
   @override
   Widget build(BuildContext context) {
     final subText = sub;
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.center,
+    final chart = donut;
+
+    final header = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
       children: [
-        donut,
-        const SizedBox(width: AppSpacing.lg),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(
+            metric,
+            maxLines: 1,
+            style: _text(
+              context,
+              22,
+              weight: FontWeight.w700,
+              height: 1.1,
+              letterSpacing: -0.4,
+            ),
+          ),
+        ),
+        const SizedBox(height: 2),
+        Text(unit, maxLines: 1, style: _muted(context, size: 13)),
+        if (subText != null && subText.isNotEmpty) ...[
+          const SizedBox(height: AppSpacing.xxs),
+          Text(
+            subText,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: _muted(context),
+          ),
+        ],
+      ],
+    );
+
+    final details = children.isEmpty
+        ? const SizedBox.shrink()
+        : Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: _spaced(children, AppSpacing.sm),
+          );
+
+    if (chart == null) {
+      if (children.isEmpty) return header;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [header, const SizedBox(height: AppSpacing.md), details],
+      );
+    }
+
+    if (stacked) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              chart,
+              const SizedBox(width: AppSpacing.md),
+              Expanded(child: header),
+            ],
+          ),
+          if (children.isNotEmpty) ...[
+            const SizedBox(height: AppSpacing.sm + 2),
+            details,
+          ],
+        ],
+      );
+    }
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        chart,
+        const SizedBox(width: AppSpacing.md + 2),
         Expanded(
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             mainAxisSize: MainAxisSize.min,
             children: [
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  metric,
-                  maxLines: 1,
-                  style: _text(
-                    context,
-                    30,
-                    weight: FontWeight.w700,
-                    height: 1.1,
-                    letterSpacing: -0.5,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 2),
-              Text(unit, maxLines: 1, style: _muted(context, size: 13)),
-              if (subText != null && subText.isNotEmpty) ...[
-                const SizedBox(height: AppSpacing.xs),
-                Text(
-                  subText,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: _muted(context),
-                ),
+              header,
+              if (children.isNotEmpty) ...[
+                const SizedBox(height: AppSpacing.md),
+                details,
               ],
             ],
           ),
         ),
       ],
-    );
-  }
-}
-
-class _Rule extends StatelessWidget {
-  const _Rule();
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: AppSpacing.md + 2),
-      child: Divider(
-        height: 1,
-        thickness: 1,
-        color: AppPalette.of(context).hairline,
-      ),
     );
   }
 }
@@ -370,26 +446,25 @@ class _MeterRow extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Expanded(
               child: Text(
                 label,
-                maxLines: 2,
+                maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: _text(context, 13, weight: FontWeight.w500),
+                style: _text(context, 12.5, weight: FontWeight.w500),
               ),
             ),
             const SizedBox(width: AppSpacing.sm),
             Text(value, maxLines: 1, style: _mono(context)),
           ],
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: 4),
         _ProgressTrack(
           value: fraction,
           color: color,
           trackColor: palette.surfaceMuted,
-          height: 6,
+          height: 5,
         ),
       ],
     );
@@ -443,11 +518,13 @@ class _KeyValueRow extends StatelessWidget {
     required this.label,
     required this.value,
     this.mono = false,
+    this.color,
   });
 
   final String label;
   final String value;
   final bool mono;
+  final Color? color;
 
   @override
   Widget build(BuildContext context) {
@@ -466,7 +543,12 @@ class _KeyValueRow extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
             style: mono
                 ? _mono(context, color: theme.colorScheme.onSurface)
-                : _text(context, 13),
+                : _text(
+                    context,
+                    13,
+                    color: color,
+                    weight: color == null ? FontWeight.w400 : FontWeight.w600,
+                  ),
           ),
         ),
       ],
@@ -492,7 +574,6 @@ class _DeviceRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final hasDetail = meta.isNotEmpty || id.isNotEmpty;
     return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Expanded(
           child: Column(
@@ -500,27 +581,24 @@ class _DeviceRow extends StatelessWidget {
             children: [
               Text(
                 name,
-                maxLines: 2,
+                maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: _text(context, 13, weight: FontWeight.w600),
               ),
               if (hasDetail)
-                Padding(
-                  padding: const EdgeInsets.only(top: 2),
-                  child: Text.rich(
-                    TextSpan(
-                      children: [
-                        if (meta.isNotEmpty) TextSpan(text: meta),
-                        if (meta.isNotEmpty && id.isNotEmpty)
-                          const TextSpan(text: '  ·  '),
-                        if (id.isNotEmpty)
-                          TextSpan(text: id, style: _mono(context)),
-                      ],
-                    ),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: _muted(context),
+                Text.rich(
+                  TextSpan(
+                    children: [
+                      if (meta.isNotEmpty) TextSpan(text: meta),
+                      if (meta.isNotEmpty && id.isNotEmpty)
+                        const TextSpan(text: '  ·  '),
+                      if (id.isNotEmpty)
+                        TextSpan(text: id, style: _mono(context)),
+                    ],
                   ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: _muted(context, size: 11.5),
                 ),
             ],
           ),
@@ -568,11 +646,15 @@ class _HeroCard extends StatelessWidget {
     required this.data,
     required this.summary,
     required this.compact,
+    required this.factColumns,
+    this.showOtherDevices = true,
   });
 
   final Map<String, dynamic> data;
   final _CompatibilitySummary summary;
   final bool compact;
+  final int factColumns;
+  final bool showOtherDevices;
 
   @override
   Widget build(BuildContext context) {
@@ -607,70 +689,95 @@ class _HeroCard extends StatelessWidget {
         .length;
     final monitorCount = hardwareDevices(data['Monitor']).length;
     final isLaptop = safeStr(board['Platform']).toLowerCase() == 'laptop';
+    final bios = safeMap(data['BIOS']);
+    final firstModule =
+        modules.isEmpty ? <String, dynamic>{} : safeMap(modules.first);
+    final memKind = memType(
+      firstModule['SMBIOSMemoryType'] ?? firstModule['MemoryType'],
+    );
+    final memSpeed = _memorySpeed(firstModule);
 
-    final stats = <Widget>[
-      _HeroStat(
-        icon: Icons.memory_rounded,
-        label: '核心',
-        value: cores > 0 ? '$cores' : '-',
-        sub: threads > 0 ? '$threads 线程' : '',
+    final facts = <_HeroFact>[
+      _HeroFact(
+        icon: Icons.window_rounded,
+        label: L10n.t('hero.system'),
+        value: _joinDot([
+          os,
+          safeStr(system['BuildNumber']).isEmpty
+              ? ''
+              : 'Build ${safeStr(system['BuildNumber'])}',
+        ]),
         accent: palette.accent,
       ),
-      _HeroStat(
-        icon: Icons.dns_rounded,
-        label: '内存',
-        value: memory > 0 ? fmtMem(memory) : '-',
-        sub: modules.isEmpty ? '' : '${modules.length} 条',
+      _HeroFact(
+        icon: Icons.developer_board_rounded,
+        label: L10n.t('hero.bios'),
+        value: _joinDot([
+          safeStr(bios['Version'], fallback: safeStr(bios['Name'])),
+          safeStr(bios['Release Date']),
+          safeStr(bios['Firmware Type']),
+        ]),
         accent: palette.info,
       ),
-      _HeroStat(
+      _HeroFact(
+        icon: Icons.memory_rounded,
+        label: L10n.t('hero.cpu'),
+        value: cores > 0 ? '$cores 核 / $threads 线程' : '',
+        accent: palette.accent,
+      ),
+      _HeroFact(
+        icon: Icons.dns_rounded,
+        label: L10n.t('hero.memory'),
+        value: memory > 0
+            ? _joinDot([
+                fmtMem(memory),
+                '${modules.length} 条',
+                memKind == 'Unknown' ? '' : memKind,
+                memSpeed.isEmpty ? '' : '$memSpeed MHz',
+              ])
+            : '',
+        accent: palette.info,
+      ),
+      _HeroFact(
         icon: Icons.display_settings_rounded,
-        label: '显卡',
-        value: '${gpus.length}',
-        sub: gpus.isEmpty ? '未检测' : '$compatibleGpus 块兼容',
+        label: L10n.t('hero.gpu'),
+        value: gpus.isEmpty
+            ? ''
+            : '${gpus.length} 块 · $compatibleGpus 块兼容',
         accent: palette.success,
       ),
-      _HeroStat(
+      _HeroFact(
         icon: Icons.storage_rounded,
-        label: '存储',
-        value: diskBytes > 0 ? fmtDisk(diskBytes) : '-',
-        sub: disks.isEmpty ? '' : '${disks.length} 块',
+        label: L10n.t('hero.storage'),
+        value: diskBytes > 0
+            ? _joinDot([fmtDisk(diskBytes), '${disks.length} 块'])
+            : '',
         accent: palette.warning,
+      ),
+      _HeroFact(
+        icon: Icons.monitor_rounded,
+        label: L10n.t('hero.monitor'),
+        value: '$monitorCount 台',
+        accent: palette.info,
+      ),
+      _HeroFact(
+        icon: Icons.computer_rounded,
+        label: L10n.t('hero.host'),
+        value: _joinDot([
+          safeStr(system['CSName']),
+          safeStr(system['OSArchitecture']).isEmpty
+              ? ''
+              : '${safeStr(system['OSArchitecture'])} 位',
+        ]),
+        accent: palette.accent,
       ),
     ];
 
-    const statGap = AppSpacing.sm + 2;
-    final Widget statsLayout = compact
-        ? Column(
-            children: [
-              Row(
-                children: [
-                  Expanded(child: stats[0]),
-                  const SizedBox(width: statGap),
-                  Expanded(child: stats[1]),
-                ],
-              ),
-              const SizedBox(height: statGap),
-              Row(
-                children: [
-                  Expanded(child: stats[2]),
-                  const SizedBox(width: statGap),
-                  Expanded(child: stats[3]),
-                ],
-              ),
-            ],
-          )
-        : Row(
-            children: [
-              for (var i = 0; i < stats.length; i++) ...[
-                if (i > 0) const SizedBox(width: statGap),
-                Expanded(child: stats[i]),
-              ],
-            ],
-          );
+    final biosSettings = _biosSettings(bios);
+    final otherDevices = otherDeviceEntries(data);
 
     return Container(
-      padding: const EdgeInsets.all(AppSpacing.xl),
+      padding: const EdgeInsets.all(AppSpacing.lg),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(AppRadius.lg),
         border: Border.all(color: palette.hairline),
@@ -688,11 +795,11 @@ class _HeroCard extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               Container(
-                width: 56,
-                height: 56,
+                width: 46,
+                height: 46,
                 decoration: BoxDecoration(
                   color: palette.soft(palette.accent),
                   borderRadius: BorderRadius.circular(AppRadius.md),
@@ -702,36 +809,29 @@ class _HeroCard extends StatelessWidget {
                   isLaptop
                       ? Icons.laptop_mac_rounded
                       : Icons.desktop_windows_rounded,
-                  size: 28,
+                  size: 24,
                   color: palette.accentStrong,
                 ),
               ),
-              const SizedBox(width: AppSpacing.lg),
+              const SizedBox(width: AppSpacing.md),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      os,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: _muted(context),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
                       cpuName,
-                      maxLines: 2,
+                      maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: _text(
                         context,
-                        compact ? 18 : 22,
+                        compact ? 18 : 21,
                         weight: FontWeight.w700,
-                        height: 1.25,
+                        height: 1.2,
                         letterSpacing: -0.3,
                       ),
                     ),
                     if (boardName.isNotEmpty) ...[
-                      const SizedBox(height: AppSpacing.xs),
+                      const SizedBox(height: AppSpacing.xxs),
                       Text(
                         boardName,
                         maxLines: 1,
@@ -750,54 +850,95 @@ class _HeroCard extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: AppSpacing.lg),
-          statsLayout,
-          const SizedBox(height: AppSpacing.lg),
-          Wrap(
-            spacing: AppSpacing.sm,
-            runSpacing: AppSpacing.sm,
-            children: [
-              _MetaChip(
-                icon: Icons.computer_rounded,
-                text: safeStr(system['CSName'], fallback: '本机'),
-              ),
-              _MetaChip(
-                icon: Icons.monitor_rounded,
-                text: '$monitorCount 台显示器',
-              ),
-              _MetaChip(
-                icon: Icons.architecture_rounded,
-                text: safeStr(system['OSArchitecture'], fallback: 'x64'),
-              ),
-            ],
-          ),
+          const SizedBox(height: AppSpacing.md),
+          _HeroFactGrid(facts: facts, columns: factColumns),
+          if (biosSettings.any((item) => item.known)) ...[
+            const SizedBox(height: AppSpacing.md),
+            Wrap(
+              spacing: AppSpacing.sm,
+              runSpacing: AppSpacing.sm,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(L10n.t('bios.settings'), style: _muted(context)),
+                for (final item in biosSettings)
+                  Tooltip(
+                    message: item.hint,
+                    child: AppPill(
+                      '${item.label} ${item.labelValue}',
+                      tone: _biosTone(item),
+                      icon: _biosIcon(item),
+                    ),
+                  ),
+              ],
+            ),
+          ],
+          if (showOtherDevices && otherDevices.isNotEmpty) ...[
+            const SizedBox(height: AppSpacing.sm + 2),
+            Wrap(
+              spacing: AppSpacing.sm,
+              runSpacing: AppSpacing.sm,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(L10n.t('hero.otherDevices'), style: _muted(context)),
+                for (final device in otherDevices.take(6))
+                  Tooltip(
+                    message: device.note == null
+                        ? device.kind.label
+                        : device.note!.detailText.isEmpty
+                            ? device.note!.text
+                            : device.note!.detailText,
+                    child: AppPill(
+                      device.name,
+                      tone: device.note == null
+                          ? AppTone.neutral
+                          : _levelTone(device.note!.level),
+                      icon: _otherDeviceIcon(device.kind),
+                    ),
+                  ),
+                if (otherDevices.length > 6)
+                  Text('另有 ${otherDevices.length - 6} 项', style: _muted(context)),
+              ],
+            ),
+          ],
         ],
       ),
     );
   }
 }
 
-class _HeroStat extends StatelessWidget {
-  const _HeroStat({
+class _HeroFact {
+  const _HeroFact({
     required this.icon,
     required this.label,
     required this.value,
-    required this.sub,
     required this.accent,
   });
 
   final IconData icon;
   final String label;
   final String value;
-  final String sub;
   final Color accent;
+}
+
+/// 身份卡里的紧凑信息表：图标 + 固定宽标签 + 值，按列平铺在一个面板里。
+class _HeroFactGrid extends StatelessWidget {
+  const _HeroFactGrid({required this.facts, required this.columns});
+
+  final List<_HeroFact> facts;
+  final int columns;
 
   @override
   Widget build(BuildContext context) {
     final palette = AppPalette.of(context);
+    final visible = facts.where((fact) => fact.value.isNotEmpty).toList();
+    final rows = <List<_HeroFact>>[
+      for (var i = 0; i < visible.length; i += columns)
+        visible.sublist(i, math.min(i + columns, visible.length)),
+    ];
+
     return Container(
       padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.md + 2,
+        horizontal: AppSpacing.lg,
         vertical: AppSpacing.md,
       ),
       decoration: BoxDecoration(
@@ -806,209 +947,53 @@ class _HeroStat extends StatelessWidget {
         border: Border.all(color: palette.hairline),
       ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Row(
-            children: [
-              Icon(icon, size: 15, color: accent),
-              const SizedBox(width: 6),
-              Text(label, maxLines: 1, style: _muted(context)),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Text(
-              value,
-              maxLines: 1,
-              style: _text(
-                context,
-                26,
-                weight: FontWeight.w700,
-                height: 1.1,
-                letterSpacing: -0.5,
-              ),
-            ),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            sub.isEmpty ? ' ' : sub,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: _muted(context),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _MetaChip extends StatelessWidget {
-  const _MetaChip({required this.icon, required this.text});
-
-  final IconData icon;
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = AppPalette.of(context);
-    final muted = Theme.of(context).colorScheme.onSurfaceVariant;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      decoration: BoxDecoration(
-        color: palette.surface.withValues(alpha: palette.isDark ? 0.45 : 0.6),
-        borderRadius: BorderRadius.circular(AppRadius.pill),
-        border: Border.all(color: palette.hairline),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 14, color: muted),
-          const SizedBox(width: 6),
-          ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 220),
-            child: Text(
-              text,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: _muted(context),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// 兼容度卡
-// ─────────────────────────────────────────────────────────────────────────────
-
-class _CompatibilityCard extends StatelessWidget {
-  const _CompatibilityCard({required this.summary});
-
-  final _CompatibilitySummary summary;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = AppPalette.of(context);
-    final scoreColor = _summaryColor(summary, palette);
-    final supported = summary.items
-        .where((item) => item.note?.level == CompatibilityLevel.supported)
-        .length;
-
-    return _DashboardCard(
-      icon: Icons.verified_rounded,
-      title: '兼容概览',
-      accent: scoreColor,
-      info: '由 CPU、显卡、存储、网络、音频、蓝牙的检测结论汇总，仅用于快速判断整体状态。',
-      child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              _DonutChart(
-                size: 88,
-                thickness: 10,
-                center: summary.hasData
-                    ? '${(summary.score * 100).round()}%'
-                    : '--',
-                caption: '兼容度',
-                slices: [
-                  _DonutSlice(
-                    value: summary.hasData ? summary.score : 1,
-                    color: scoreColor,
-                  ),
-                  _DonutSlice(
-                    value: summary.hasData ? 1 - summary.score : 0,
-                    color: palette.surfaceMuted,
+        children: _spaced([
+          for (final row in rows)
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (var i = 0; i < columns; i++) ...[
+                  if (i > 0) const SizedBox(width: AppSpacing.xl),
+                  Expanded(
+                    child: i < row.length
+                        ? _HeroFactRow(fact: row[i])
+                        : const SizedBox.shrink(),
                   ),
                 ],
-              ),
-              const SizedBox(width: AppSpacing.lg),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      summary.label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: _text(
-                        context,
-                        18,
-                        weight: FontWeight.w700,
-                        color: scoreColor,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      summary.hasData
-                          ? '$supported/${summary.items.length} 项兼容'
-                          : '等待硬件扫描',
-                      style: _muted(context, size: 13),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const _Rule(),
-          ..._spaced([
-            for (final item in summary.items)
-              _CompatLine(
-                label: item.label,
-                level: item.note?.level,
-                color: _levelColor(item.note?.level, palette),
-              ),
-          ], AppSpacing.md - 2),
-        ],
+              ],
+            ),
+        ], AppSpacing.sm),
       ),
     );
   }
 }
 
-class _CompatLine extends StatelessWidget {
-  const _CompatLine({
-    required this.label,
-    required this.level,
-    required this.color,
-  });
+class _HeroFactRow extends StatelessWidget {
+  const _HeroFactRow({required this.fact});
 
-  final String label;
-  final CompatibilityLevel? level;
-  final Color color;
+  final _HeroFact fact;
 
   @override
   Widget build(BuildContext context) {
-    final palette = AppPalette.of(context);
     return Row(
       children: [
+        Icon(fact.icon, size: 15, color: fact.accent),
+        const SizedBox(width: 6),
         SizedBox(
-          width: 48,
-          child: Text(label, maxLines: 1, style: _text(context, 13)),
+          width: 46,
+          child: Text(fact.label, maxLines: 1, style: _muted(context)),
         ),
         Expanded(
-          child: _ProgressTrack(
-            value: _levelScore(level),
-            color: color,
-            trackColor: palette.surfaceMuted,
-            height: 6,
-          ),
-        ),
-        const SizedBox(width: AppSpacing.md),
-        SizedBox(
-          width: 56,
-          child: Text(
-            level == null ? '未检测' : _levelLabel(level!),
-            maxLines: 1,
-            textAlign: TextAlign.right,
-            style: level == null
-                ? _muted(context)
-                : _text(context, 12, weight: FontWeight.w600, color: color),
+          child: Tooltip(
+            message: fact.value,
+            waitDuration: const Duration(milliseconds: 600),
+            child: Text(
+              fact.value,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: _text(context, 13, weight: FontWeight.w500),
+            ),
           ),
         ),
       ],
@@ -1016,15 +1001,17 @@ class _CompatLine extends StatelessWidget {
   }
 }
 
+
 // ─────────────────────────────────────────────────────────────────────────────
 // 指标卡
 // ─────────────────────────────────────────────────────────────────────────────
 
 class _CpuCard extends StatelessWidget {
-  const _CpuCard({required this.data, required this.detailed});
+  const _CpuCard({required this.data, this.usage, this.compact = false});
 
   final Map<String, dynamic> data;
-  final bool detailed;
+  final double? usage;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -1038,56 +1025,48 @@ class _CpuCard extends StatelessWidget {
     final codename = safeStr(cpu['Codename']);
     final socket = safeStr(cpu['SocketDesignation']);
     final simd = safeStr(cpu['SIMD Features']);
+    final features = cpuSimdFeatures(cpu);
+    final missing = <String>[
+      if (!features.contains('SSE4.2') && !features.contains('SSE42')) 'SSE4.2',
+      if (!features.contains('AVX2')) 'AVX2',
+    ];
     final note = cpuCompatibility(data);
 
     return _DashboardCard(
       icon: Icons.memory_rounded,
-      title: '处理器',
+      title: L10n.t('card.cpu'),
       accent: _levelColor(note?.level, palette),
       note: note,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+      child: _MetricBody(
+        donut: _usageDonut(usage, palette.accent, palette),
+        metric: threads > 0 ? '$threads' : '--',
+        unit: '线程',
+        sub: codename,
         children: [
-          _SummaryRow(
-            donut: _DonutChart(
-              center: cores > 0 ? '$cores' : '--',
-              caption: '物理核心',
-              slices: [
-                _DonutSlice(value: cores.toDouble(), color: palette.accent),
-                _DonutSlice(
-                  value: math.max(0, threads - cores).toDouble(),
-                  color: palette.accent.withValues(alpha: 0.32),
-                ),
-              ],
-            ),
-            metric: threads > 0 ? '$threads' : '--',
-            unit: '线程',
-            sub: codename,
+          _MeterRow(
+            label: '核心 / 线程',
+            value: '$cores / $threads',
+            fraction: threads <= 0 ? 0 : (cores / threads).clamp(0, 1),
+            color: palette.accent,
           ),
-          const _Rule(),
-          ..._spaced([
+          if (clock > 0)
             _MeterRow(
-              label: '核心 / 线程',
-              value: '$cores / $threads',
-              fraction: threads <= 0 ? 0 : (cores / threads).clamp(0, 1),
-              color: palette.accent,
+              label: '最大频率',
+              value: _formatClock(clock),
+              fraction: (clock / 6000).clamp(0, 1),
+              color: palette.info,
             ),
-            if (clock > 0)
-              _MeterRow(
-                label: '最大频率',
-                value: _formatClock(clock),
-                fraction: (clock / 6000).clamp(0, 1),
-                color: palette.info,
-              ),
-          ], AppSpacing.md),
-          const SizedBox(height: AppSpacing.md + 2),
-          ..._spaced([
-            _KeyValueRow(label: '型号', value: name),
-            if (detailed && socket.isNotEmpty)
-              _KeyValueRow(label: '插槽', value: socket),
-            if (detailed && simd.isNotEmpty)
-              _KeyValueRow(label: '指令集', value: simd, mono: true),
-          ], AppSpacing.xs + 2),
+          // 处理器型号在顶部身份卡已突出显示，窄卡片里不再重复。
+          if (!compact) _KeyValueRow(label: '型号', value: name),
+          if (socket.isNotEmpty) _KeyValueRow(label: '插槽', value: socket),
+          if (simd.isNotEmpty)
+            _KeyValueRow(label: '指令集', value: simd, mono: true),
+          if (missing.isNotEmpty)
+            _KeyValueRow(
+              label: '缺少',
+              value: missing.join(' / '),
+              color: palette.warning,
+            ),
         ],
       ),
     );
@@ -1095,9 +1074,13 @@ class _CpuCard extends StatelessWidget {
 }
 
 class _MemoryCard extends StatelessWidget {
-  const _MemoryCard({required this.data});
+  const _MemoryCard({required this.data, this.usage, this.dense = false});
 
   final Map<String, dynamic> data;
+  final HardwareUsage? usage;
+
+  /// 卡片够宽时把内存条排成两列，纵向更省。
+  final bool dense;
 
   @override
   Widget build(BuildContext context) {
@@ -1118,108 +1101,118 @@ class _MemoryCard extends StatelessWidget {
 
     return _DashboardCard(
       icon: Icons.dns_rounded,
-      title: '内存',
+      title: L10n.t('card.memory'),
       accent: palette.info,
-      child: Column(
+      child: _MetricBody(
+        donut: _usageDonut(usage?.memory, palette.info, palette),
+        metric: total > 0 ? fmtMem(total) : '--',
+        unit: '总容量',
+        sub: _joinDot([
+          if (usage?.memoryUsed != null) '已用 ${fmtMem(usage!.memoryUsed)}',
+          speeds.join(' / '),
+        ]),
+        children: modules.isEmpty
+            ? const [_EmptyHint('未检测到内存条')]
+            : [
+                _moduleList(
+                  [
+                    for (var i = 0; i < modules.length && i < 4; i++)
+                      _MeterRow(
+                        label: safeStr(
+                          safeMap(modules[i])['DeviceLocator'],
+                          fallback: '内存 ${i + 1}',
+                        ),
+                        value: fmtMem(capacities[i]),
+                        fraction:
+                            maxCapacity <= 0 ? 0 : capacities[i] / maxCapacity,
+                        color: colors[i % colors.length],
+                      ),
+                  ],
+                ),
+                if (modules.length > 4) _MoreHint(modules.length - 4),
+              ],
+      ),
+    );
+  }
+
+  Widget _moduleList(List<Widget> rows) {
+    if (!dense || rows.length < 3) {
+      return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _SummaryRow(
-            donut: _DonutChart(
-              center: modules.isEmpty ? '--' : '${modules.length}',
-              caption: '内存条',
-              slices: [
-                for (var i = 0; i < modules.length; i++)
-                  _DonutSlice(
-                    value: capacities[i].toDouble(),
-                    color: colors[i % colors.length],
-                  ),
-                if (modules.isEmpty)
-                  _DonutSlice(value: 1, color: palette.surfaceMuted),
+        children: _spaced(rows, AppSpacing.sm),
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (var i = 0; i < rows.length; i += 2)
+          Padding(
+            padding: EdgeInsets.only(
+              bottom: i + 2 < rows.length ? AppSpacing.sm : 0,
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(child: rows[i]),
+                const SizedBox(width: AppSpacing.md),
+                Expanded(
+                  child: i + 1 < rows.length
+                      ? rows[i + 1]
+                      : const SizedBox.shrink(),
+                ),
               ],
             ),
-            metric: total > 0 ? fmtMem(total) : '--',
-            unit: '总容量',
-            sub: speeds.isEmpty ? null : speeds.join(' / '),
           ),
-          const _Rule(),
-          if (modules.isEmpty)
-            const _EmptyHint('未检测到内存条')
-          else
-            ..._spaced([
-              for (var i = 0; i < modules.length && i < 4; i++)
-                _MeterRow(
-                  label: safeStr(
-                    safeMap(modules[i])['DeviceLocator'],
-                    fallback: '内存 ${i + 1}',
-                  ),
-                  value: fmtMem(capacities[i]),
-                  fraction: maxCapacity <= 0 ? 0 : capacities[i] / maxCapacity,
-                  color: colors[i % colors.length],
-                ),
-              if (modules.length > 4) _MoreHint(modules.length - 4),
-            ], AppSpacing.md),
-        ],
-      ),
+      ],
     );
   }
 }
 
 class _GpuCard extends StatelessWidget {
-  const _GpuCard({required this.data});
+  const _GpuCard({required this.data, this.usage});
 
   final Map<String, dynamic> data;
+  final double? usage;
 
   @override
   Widget build(BuildContext context) {
     final palette = AppPalette.of(context);
     final gpus = _gpuInfos(data);
     final notes = gpus.map((gpu) => gpu.note).toList();
-    final supported = notes
-        .where((note) => note.level == CompatibilityLevel.supported)
-        .length;
     final worst = _worst(notes);
 
     return _DashboardCard(
       icon: Icons.display_settings_rounded,
-      title: '显卡',
+      title: L10n.t('card.gpu'),
       accent: worst == null ? palette.surfaceMuted : _levelColor(worst, palette),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _SummaryRow(
-            donut: _DonutChart(
-              center: gpus.isEmpty ? '--' : '$supported/${gpus.length}',
-              caption: '兼容',
-              slices: _statusSlices(notes, palette),
-            ),
-            metric: '${gpus.length}',
-            unit: '个显卡',
-            sub: gpus.isEmpty ? null : _statusSummary(notes),
-          ),
-          const _Rule(),
-          if (gpus.isEmpty)
-            const _EmptyHint('未检测到显卡')
-          else
-            ..._spaced([
-              for (final gpu in gpus.take(4))
-                _DeviceRow(
-                  name: gpu.name,
-                  meta: gpu.meta,
-                  id: gpu.id,
-                  trailing: _LevelPill(gpu.note),
-                ),
-              if (gpus.length > 4) _MoreHint(gpus.length - 4),
-            ], AppSpacing.md + 2),
-        ],
+      child: _MetricBody(
+        donut: _usageDonut(usage, palette.success, palette),
+        metric: '${gpus.length}',
+        unit: '个显卡',
+        sub: gpus.isEmpty ? null : _statusSummary(notes),
+        stacked: true,
+        children: gpus.isEmpty
+            ? const [_EmptyHint('未检测到显卡')]
+            : [
+                for (final gpu in gpus.take(4))
+                  _DeviceRow(
+                    name: gpu.name,
+                    meta: gpu.meta,
+                    id: gpu.id,
+                    trailing: _LevelPill(gpu.note),
+                  ),
+                if (gpus.length > 4) _MoreHint(gpus.length - 4),
+              ],
       ),
     );
   }
 }
 
 class _StorageCard extends StatelessWidget {
-  const _StorageCard({required this.data});
+  const _StorageCard({required this.data, this.usage});
 
   final Map<String, dynamic> data;
+  final HardwareUsage? usage;
 
   @override
   Widget build(BuildContext context) {
@@ -1227,55 +1220,40 @@ class _StorageCard extends StatelessWidget {
     final disks = safeList(data['Disk']);
     final sizes =
         disks.map((item) => _intValue(safeMap(item)['Size'])).toList();
-    final total = sizes.fold<int>(0, (sum, item) => sum + item);
     final maxSize = sizes.isEmpty ? 0 : sizes.reduce((a, b) => a > b ? a : b);
     final colors = _seriesColors(palette);
     final note = diskCompatibility(data);
 
     return _DashboardCard(
       icon: Icons.storage_rounded,
-      title: '存储',
+      title: L10n.t('card.storage'),
       accent: _levelColor(note?.level, palette),
       note: note,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _SummaryRow(
-            donut: _DonutChart(
-              center: total > 0 ? fmtDisk(total) : '--',
-              caption: '总容量',
-              slices: [
-                for (var i = 0; i < disks.length; i++)
-                  _DonutSlice(
-                    value: sizes[i].toDouble(),
+      child: _MetricBody(
+        donut: _usageDonut(usage?.disk, palette.warning, palette),
+        metric: '${disks.length}',
+        unit: '块硬盘',
+        sub: _joinDot([
+          if (usage?.diskUsed != null && usage?.diskTotal != null)
+            '已用 ${fmtDisk(usage!.diskUsed)} / ${fmtDisk(usage!.diskTotal)}',
+          _diskKinds(disks),
+        ]),
+        stacked: true,
+        children: disks.isEmpty
+            ? const [_EmptyHint('未检测到硬盘')]
+            : [
+                for (var i = 0; i < disks.length && i < 4; i++)
+                  _MeterRow(
+                    label: safeStr(
+                      safeMap(disks[i])['Model'],
+                      fallback: '硬盘 ${i + 1}',
+                    ),
+                    value: fmtDiskCap(safeMap(disks[i])),
+                    fraction: maxSize <= 0 ? 0 : sizes[i] / maxSize,
                     color: colors[i % colors.length],
                   ),
-                if (disks.isEmpty)
-                  _DonutSlice(value: 1, color: palette.surfaceMuted),
+                if (disks.length > 4) _MoreHint(disks.length - 4),
               ],
-            ),
-            metric: '${disks.length}',
-            unit: '块硬盘',
-            sub: _diskKinds(disks),
-          ),
-          const _Rule(),
-          if (disks.isEmpty)
-            const _EmptyHint('未检测到硬盘')
-          else
-            ..._spaced([
-              for (var i = 0; i < disks.length && i < 4; i++)
-                _MeterRow(
-                  label: safeStr(
-                    safeMap(disks[i])['Model'],
-                    fallback: '硬盘 ${i + 1}',
-                  ),
-                  value: fmtDiskCap(safeMap(disks[i])),
-                  fraction: maxSize <= 0 ? 0 : sizes[i] / maxSize,
-                  color: colors[i % colors.length],
-                ),
-              if (disks.length > 4) _MoreHint(disks.length - 4),
-            ], AppSpacing.md),
-        ],
       ),
     );
   }
@@ -1299,38 +1277,28 @@ class _NetworkCard extends StatelessWidget {
 
     return _DashboardCard(
       icon: Icons.lan_rounded,
-      title: '网络',
+      title: L10n.t('card.network'),
       accent: _levelColor(_bestEntry(notes)?.level, palette),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _SummaryRow(
-            donut: _DonutChart(
-              center: entries.isEmpty ? '--' : '$supported/${entries.length}',
-              caption: '兼容',
-              slices: _statusSlices(notes, palette),
-            ),
-            metric: '${entries.length}',
-            unit: '个适配器',
-            sub: entries.isEmpty ? null : '有线 $wired  ·  无线 $wireless',
-          ),
-          const _Rule(),
-          if (entries.isEmpty)
-            const _EmptyHint('未检测到网络适配器')
-          else
-            ..._spaced([
-              for (final entry in entries.take(4))
-                _DeviceRow(
-                  name: entry.name,
-                  meta: [entry.displayType, entry.kext]
-                      .where((item) => item.isNotEmpty)
-                      .join('  ·  '),
-                  id: entry.deviceId,
-                  trailing: _LevelPill(entry.compatibility),
-                ),
-              if (entries.length > 4) _MoreHint(entries.length - 4),
-            ], AppSpacing.md + 2),
-        ],
+      child: _MetricBody(
+        metric: '${entries.length}',
+        unit: '个适配器',
+        sub: entries.isEmpty
+            ? null
+            : '有线 $wired  ·  无线 $wireless  ·  $supported 项兼容',
+        children: entries.isEmpty
+            ? const [_EmptyHint('未检测到网络适配器')]
+            : [
+                for (final entry in entries.take(4))
+                  _DeviceRow(
+                    name: entry.name,
+                    meta: [entry.displayType, entry.kext]
+                        .where((item) => item.isNotEmpty)
+                        .join('  ·  '),
+                    id: entry.deviceId,
+                    trailing: _LevelPill(entry.compatibility),
+                  ),
+                if (entries.length > 4) _MoreHint(entries.length - 4),
+              ],
       ),
     );
   }
@@ -1346,44 +1314,29 @@ class _AudioCard extends StatelessWidget {
     final palette = AppPalette.of(context);
     final entries = audioEntries(data);
     final notes = entries.map(audioEntryCompatibility).toList();
-    final supported = notes
-        .where((note) => note.level == CompatibilityLevel.supported)
-        .length;
 
     return _DashboardCard(
       icon: Icons.graphic_eq_rounded,
-      title: '音频',
+      title: L10n.t('card.audio'),
       accent: _levelColor(_bestEntry(notes)?.level, palette),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _SummaryRow(
-            donut: _DonutChart(
-              center: entries.isEmpty ? '--' : '$supported/${entries.length}',
-              caption: '兼容',
-              slices: _statusSlices(notes, palette),
-            ),
-            metric: '${entries.length}',
-            unit: '个设备',
-            sub: entries.isEmpty ? null : _statusSummary(notes),
-          ),
-          const _Rule(),
-          if (entries.isEmpty)
-            const _EmptyHint('未检测到音频设备')
-          else
-            ..._spaced([
-              for (var i = 0; i < entries.length && i < 4; i++)
-                _DeviceRow(
-                  name: entries[i].name,
-                  meta: entries[i].model.isEmpty
-                      ? 'Codec 未识别'
-                      : 'Codec ${entries[i].model}',
-                  id: entries[i].deviceId,
-                  trailing: _LevelPill(notes[i]),
-                ),
-              if (entries.length > 4) _MoreHint(entries.length - 4),
-            ], AppSpacing.md + 2),
-        ],
+      child: _MetricBody(
+        metric: '${entries.length}',
+        unit: '个设备',
+        sub: entries.isEmpty ? null : _statusSummary(notes),
+        children: entries.isEmpty
+            ? const [_EmptyHint('未检测到音频设备')]
+            : [
+                for (var i = 0; i < entries.length && i < 4; i++)
+                  _DeviceRow(
+                    name: entries[i].name,
+                    meta: entries[i].model.isEmpty
+                        ? 'Codec 未识别'
+                        : 'Codec ${entries[i].model}',
+                    id: entries[i].deviceId,
+                    trailing: _LevelPill(notes[i]),
+                  ),
+                if (entries.length > 4) _MoreHint(entries.length - 4),
+              ],
       ),
     );
   }
@@ -1399,144 +1352,30 @@ class _BluetoothCard extends StatelessWidget {
     final palette = AppPalette.of(context);
     final entries = bluetoothEntries(data);
     final notes = entries.map((entry) => entry.compatibility).toList();
-    final supported = notes
-        .where((note) => note.level == CompatibilityLevel.supported)
-        .length;
 
     return _DashboardCard(
       icon: Icons.bluetooth_rounded,
-      title: '蓝牙',
+      title: L10n.t('card.bluetooth'),
       accent: _levelColor(_bestEntry(notes)?.level, palette),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _SummaryRow(
-            donut: _DonutChart(
-              center: entries.isEmpty ? '--' : '$supported/${entries.length}',
-              caption: '兼容',
-              slices: _statusSlices(notes, palette),
-            ),
-            metric: '${entries.length}',
-            unit: '个设备',
-            sub: entries.isEmpty ? null : _statusSummary(notes),
-          ),
-          const _Rule(),
-          if (entries.isEmpty)
-            const _EmptyHint('未检测到蓝牙设备')
-          else
-            ..._spaced([
-              for (final entry in entries.take(4))
-                _DeviceRow(
-                  name: entry.name,
-                  meta: [entry.busType, entry.supportedType]
-                      .where((item) => item.isNotEmpty)
-                      .join('  ·  '),
-                  id: entry.deviceId,
-                  trailing: _LevelPill(entry.compatibility),
-                ),
-              if (entries.length > 4) _MoreHint(entries.length - 4),
-            ], AppSpacing.md + 2),
-        ],
-      ),
-    );
-  }
-}
-
-class _BiosCard extends StatelessWidget {
-  const _BiosCard({required this.data});
-
-  final Map<String, dynamic> data;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = AppPalette.of(context);
-    final bios = safeMap(data['BIOS']);
-    final settings = <_BiosSetting>[
-      _BiosSetting('安全启动', bios['Secure Boot'], goodWhen: false),
-      _BiosSetting('CSM', bios['CSM'], goodWhen: false),
-      _BiosSetting('AHCI', bios['AHCI'], goodWhen: true),
-      _BiosSetting('Resizable BAR', bios['Resizable BAR'], goodWhen: false),
-      _BiosSetting('Above 4G', bios['Above 4G Decoding'], goodWhen: true),
-    ];
-    final good = settings.where((item) => item.ok).length;
-    final bad = settings.where((item) => item.known && !item.ok).length;
-    final unknown = settings.length - good - bad;
-    final barColor = bad > 0 ? palette.warning : palette.success;
-
-    return _DashboardCard(
-      icon: Icons.tune_rounded,
-      title: 'BIOS 设置',
-      accent: barColor,
-      info: '绿色为推荐设置，红色需要在 BIOS 中调整。',
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              _DonutChart(
-                center: '$good/${settings.length}',
-                caption: '推荐',
-                slices: [
-                  _DonutSlice(value: good.toDouble(), color: palette.success),
-                  _DonutSlice(value: bad.toDouble(), color: palette.danger),
-                  _DonutSlice(
-                    value: unknown.toDouble(),
-                    color: palette.surfaceMuted,
+      child: _MetricBody(
+        metric: '${entries.length}',
+        unit: '个设备',
+        sub: entries.isEmpty ? null : _statusSummary(notes),
+        children: entries.isEmpty
+            ? const [_EmptyHint('未检测到蓝牙设备')]
+            : [
+                for (final entry in entries.take(4))
+                  _DeviceRow(
+                    name: entry.name,
+                    meta: [entry.busType, entry.supportedType]
+                        .where((item) => item.isNotEmpty)
+                        .join('  ·  '),
+                    id: entry.deviceId,
+                    trailing: _LevelPill(entry.compatibility),
                   ),
-                ],
-              ),
-              const SizedBox(width: AppSpacing.lg),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: _spaced([
-                    for (final item in settings) _BiosRow(setting: item),
-                  ], AppSpacing.sm),
-                ),
-              ),
-            ],
-          ),
-          const _Rule(),
-          _MeterRow(
-            label: '推荐达成',
-            value: '$good/${settings.length}',
-            fraction: settings.isEmpty ? 0 : good / settings.length,
-            color: barColor,
-          ),
-        ],
+                if (entries.length > 4) _MoreHint(entries.length - 4),
+              ],
       ),
-    );
-  }
-}
-
-class _BiosRow extends StatelessWidget {
-  const _BiosRow({required this.setting});
-
-  final _BiosSetting setting;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Expanded(
-          child: Text(
-            setting.label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: _text(context, 13),
-          ),
-        ),
-        const SizedBox(width: AppSpacing.sm),
-        AppPill(
-          setting.labelValue,
-          tone: !setting.known
-              ? AppTone.neutral
-              : setting.ok
-                  ? AppTone.success
-                  : AppTone.danger,
-        ),
-      ],
     );
   }
 }
@@ -1560,46 +1399,29 @@ class _MonitorCard extends StatelessWidget {
 
     return _DashboardCard(
       icon: Icons.monitor_rounded,
-      title: '显示器',
+      title: L10n.t('card.monitor'),
       accent: palette.info,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _SummaryRow(
-            donut: _DonutChart(
-              center: '${monitors.length}',
-              caption: '台',
-              slices: [
-                _DonutSlice(value: internal.toDouble(), color: palette.accent),
-                _DonutSlice(value: external.toDouble(), color: palette.info),
-                if (monitors.isEmpty)
-                  _DonutSlice(value: 1, color: palette.surfaceMuted),
-              ],
-            ),
-            metric: '${monitors.length}',
-            unit: '台显示器',
-            sub: monitors.isEmpty ? null : '内置 $internal  ·  外接 $external',
-          ),
-          const _Rule(),
-          if (monitors.isEmpty)
-            const _EmptyHint('未检测到显示器')
-          else
-            ..._spaced([
-              for (var i = 0; i < monitors.length && i < 4; i++)
-                _DeviceRow(
-                  name: monitors[i].key,
-                  meta: [
-                    safeStr(monitors[i].value['Resolution']),
-                    safeStr(monitors[i].value['Connector Type']),
-                  ].where((item) => item.isNotEmpty).join('  ·  '),
-                  trailing: AppPill(
-                    internalFlags[i] ? '内置' : '外接',
-                    tone: internalFlags[i] ? AppTone.accent : AppTone.neutral,
+      child: _MetricBody(
+        metric: '${monitors.length}',
+        unit: '台显示器',
+        sub: monitors.isEmpty ? null : '内置 $internal  ·  外接 $external',
+        children: monitors.isEmpty
+            ? const [_EmptyHint('未检测到显示器')]
+            : [
+                for (var i = 0; i < monitors.length && i < 4; i++)
+                  _DeviceRow(
+                    name: monitors[i].key,
+                    meta: [
+                      safeStr(monitors[i].value['Resolution']),
+                      safeStr(monitors[i].value['Connector Type']),
+                    ].where((item) => item.isNotEmpty).join('  ·  '),
+                    trailing: AppPill(
+                      internalFlags[i] ? '内置' : '外接',
+                      tone: internalFlags[i] ? AppTone.accent : AppTone.neutral,
+                    ),
                   ),
-                ),
-              if (monitors.length > 4) _MoreHint(monitors.length - 4),
-            ], AppSpacing.md + 2),
-        ],
+                if (monitors.length > 4) _MoreHint(monitors.length - 4),
+              ],
       ),
     );
   }
@@ -1614,15 +1436,14 @@ class _DonutChart extends StatelessWidget {
     required this.slices,
     required this.center,
     required this.caption,
-    this.size = 88,
-    this.thickness = 10,
   });
 
   final List<_DonutSlice> slices;
   final String center;
   final String caption;
-  final double size;
-  final double thickness;
+
+  static const double size = 64;
+  static const double thickness = 7;
 
   @override
   Widget build(BuildContext context) {
@@ -1742,29 +1563,89 @@ class _DonutPainter extends CustomPainter {
   }
 }
 
-List<_DonutSlice> _statusSlices(
-  List<CompatibilityNote> notes,
-  AppPalette palette,
-) {
-  if (notes.isEmpty) {
-    return [_DonutSlice(value: 1, color: palette.surfaceMuted)];
-  }
-  final supported = notes
-      .where((note) => note.level == CompatibilityLevel.supported)
-      .length;
-  final limited = notes
-      .where((note) => note.level == CompatibilityLevel.limited)
-      .length;
-  final unsupported = notes.length - supported - limited;
+List<Color> _seriesColors(AppPalette palette) {
+  return [palette.accent, palette.info, palette.success, palette.warning];
+}
+
+/// 使用率饼图；没有采样数据时返回 null，卡片就不画饼图。
+Widget? _usageDonut(double? usage, Color color, AppPalette palette) {
+  if (usage == null || usage.isNaN) return null;
+  final value = usage.clamp(0.0, 1.0);
+  final tint = value >= 0.9
+      ? palette.danger
+      : value >= 0.75
+          ? palette.warning
+          : color;
+  return _DonutChart(
+    center: '${(value * 100).round()}%',
+    caption: L10n.t('metric.usage'),
+    slices: [
+      _DonutSlice(value: value, color: tint),
+      _DonutSlice(value: 1 - value, color: palette.surfaceMuted),
+    ],
+  );
+}
+
+String _joinDot(List<String> parts) {
+  return parts.where((item) => item.trim().isNotEmpty).join('  ·  ');
+}
+
+List<_BiosSetting> _biosSettings(Map<String, dynamic> bios) {
   return [
-    _DonutSlice(value: supported.toDouble(), color: palette.success),
-    _DonutSlice(value: limited.toDouble(), color: palette.warning),
-    _DonutSlice(value: unsupported.toDouble(), color: palette.danger),
+    _BiosSetting(
+      '安全启动',
+      bios['Secure Boot'],
+      goodWhen: false,
+      hint: '必须关闭，否则无法启动未签名的 OpenCore 引导。',
+    ),
+    _BiosSetting(
+      'CSM',
+      bios['CSM'],
+      goodWhen: false,
+      hint: '大多数机器建议关闭；少数老平台或显卡需要开启。',
+    ),
+    _BiosSetting(
+      'AHCI',
+      bios['AHCI'],
+      goodWhen: true,
+      hint: '必须开启，否则可能识别不到硬盘。',
+    ),
+    _BiosSetting(
+      'Resizable BAR',
+      bios['Resizable BAR'],
+      goodWhen: false,
+      hint: '建议关闭；未关闭时需将 ResizeAppleGpuBars 设为 0。',
+    ),
+    _BiosSetting(
+      'Above 4G',
+      bios['Above 4G Decoding'],
+      goodWhen: true,
+      hint: '建议开启；BIOS 没有此项时改用 npci=0x2000 启动参数。',
+    ),
   ];
 }
 
-List<Color> _seriesColors(AppPalette palette) {
-  return [palette.accent, palette.info, palette.success, palette.warning];
+AppTone _biosTone(_BiosSetting setting) {
+  if (!setting.known) return AppTone.neutral;
+  return setting.ok ? AppTone.success : AppTone.danger;
+}
+
+IconData _biosIcon(_BiosSetting setting) {
+  if (!setting.known) return Icons.help_outline_rounded;
+  return setting.ok
+      ? Icons.check_circle_outline_rounded
+      : Icons.cancel_outlined;
+}
+
+IconData _otherDeviceIcon(OtherDeviceKind kind) {
+  return switch (kind) {
+    OtherDeviceKind.touchpad => Icons.touch_app_rounded,
+    OtherDeviceKind.touchscreen => Icons.tablet_mac_rounded,
+    OtherDeviceKind.microphone => Icons.mic_none_rounded,
+    OtherDeviceKind.camera => Icons.videocam_outlined,
+    OtherDeviceKind.input => Icons.keyboard_rounded,
+    OtherDeviceKind.other => Icons.devices_other_rounded,
+  };
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -1799,11 +1680,13 @@ class _BiosSetting {
     this.label,
     this.rawValue, {
     required this.goodWhen,
+    required this.hint,
   });
 
   final String label;
   final Object? rawValue;
   final bool goodWhen;
+  final String hint;
 
   bool get known => _biosBool(rawValue) != null;
 
@@ -1975,14 +1858,6 @@ IconData _levelIcon(CompatibilityLevel level) {
   };
 }
 
-String _levelLabel(CompatibilityLevel level) {
-  return switch (level) {
-    CompatibilityLevel.supported => '兼容',
-    CompatibilityLevel.limited => '有限',
-    CompatibilityLevel.unsupported => '不兼容',
-  };
-}
-
 AppTone _summaryTone(_CompatibilitySummary summary) {
   if (!summary.hasData) return AppTone.neutral;
   if (summary.worst == CompatibilityLevel.unsupported) {
@@ -2000,15 +1875,6 @@ IconData _summaryIcon(_CompatibilitySummary summary) {
     AppTone.warning => Icons.error_outline_rounded,
     AppTone.danger => Icons.cancel_outlined,
     _ => Icons.hourglass_empty_rounded,
-  };
-}
-
-Color _summaryColor(_CompatibilitySummary summary, AppPalette palette) {
-  return switch (_summaryTone(summary)) {
-    AppTone.success => palette.success,
-    AppTone.warning => palette.warning,
-    AppTone.danger => palette.danger,
-    _ => palette.surfaceMuted,
   };
 }
 

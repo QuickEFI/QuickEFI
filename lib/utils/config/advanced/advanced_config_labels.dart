@@ -7,7 +7,7 @@ library;
 const Map<String, String> _keyLabels = {
   // 顶层分区
   'acpi': 'ACPI',
-  'booter': 'Booter',
+  'booter': '引导器',
   'deviceProperties': '设备属性',
   'kernel': '内核',
   'misc': '杂项',
@@ -22,7 +22,7 @@ const Map<String, String> _keyLabels = {
   // Booter
   'booterMmioWhitelistItems': 'MMIO 白名单',
   'booterPatchItems': '内存补丁',
-  'booterQuirks': 'Booter 开关',
+  'booterQuirks': '引导器开关',
   // DeviceProperties
   'addList': '条目',
   'deleteList': '条目',

@@ -376,7 +376,6 @@ class _UpdateCenterPageState extends State<UpdateCenterPage> {
         children: [
           const AppPageHeader(
             title: '资源更新',
-            subtitle: '下载 OpenCore 与 Kext 最新版本，下一次生成 EFI 时自动使用。',
             leading: AppIconBadge(icon: Icons.cloud_download_outlined),
             padding: EdgeInsets.fromLTRB(
               AppSpacing.pageGutter,

@@ -97,15 +97,16 @@ const NavGroup guideNavGroup = NavGroup(
     ),
     NavEntry(
       path: '/guide/usb',
-      title: '定制USB',
+      title: '定制XHCI',
       icon: FluentIcons.usb,
       section: NavSection.guide,
     ),
     NavEntry(
       path: '/guide/edid',
-      title: '定制EDID',
+      title: '显示接口',
       icon: FluentIcons.photo,
       section: NavSection.guide,
+      visible: displayInterfacesPageAvailable,
     ),
     NavEntry(
       path: '/guide/theme',

@@ -7,26 +7,60 @@ import 'package:quickefi/utils/hardware/data/alc_data.dart';
 import 'package:quickefi/utils/hardware/data/hardware_device_data.dart';
 import 'package:quickefi/utils/hardware/data/manufacturer_data.dart';
 
+/// CPU 指令集兼容性。
+///
+/// 判定依据（Intel 版 macOS）：
+/// - SSE3：所有 Intel 版 OS X / macOS 的基础要求；
+/// - SSSE3：所有 64 位 OS X / macOS 的要求；
+/// - SSE4.1：macOS 10.12+ 需要；
+/// - SSE4.2：macOS 10.14+ 需要；
+/// - AVX2：macOS 13 (Ventura)+ 需要，一般对应 Haswell 4 代及更新平台。
 CompatibilityNote? cpuCompatibility(Map<String, dynamic> data) {
   final cpus = safeList(data['CPU']);
   if (cpus.isEmpty) return null;
 
   final cpu = safeMap(cpus.first);
-  final simd = safeStr(cpu['SIMD Features']).toUpperCase();
+  final features = cpuSimdFeatures(cpu);
 
-  if (simd.contains('AVX2')) {
+  if (features.contains('AVX2')) {
     return CompatibilityNote.supported('兼容');
   }
-
-  if (simd.contains('SSE4')) {
+  if (features.contains('SSE4.2') || features.contains('SSE42')) {
     return CompatibilityNote.limited(
-      '有限兼容\n最高支持 macOS Tahoe 26\n缺少 AVX2',
+      '有限兼容\n最高支持 macOS 12 Monterey\n缺少 AVX2（macOS 13 起要求）',
     );
   }
-
+  if (features.contains('SSE4.1') ||
+      features.contains('SSE41') ||
+      features.contains('SSE4')) {
+    return CompatibilityNote.limited(
+      '有限兼容\n最高支持 macOS 10.13 High Sierra\n缺少 SSE4.2（macOS 10.14 起要求）与 AVX2',
+    );
+  }
+  if (features.contains('SSSE3')) {
+    return CompatibilityNote.unsupported(
+      '不兼容\n最高支持 OS X 10.11 El Capitan\n缺少 SSE4 与 AVX2',
+    );
+  }
+  if (features.contains('SSE3')) {
+    return CompatibilityNote.unsupported(
+      '不兼容\n仅支持 32 位版 OS X（最高 10.7）\n缺少 SSSE3',
+    );
+  }
   return CompatibilityNote.unsupported(
-    '不兼容\n最高支持 macOS El Capitan 10.11\n缺少 SSE4',
+    '不兼容\n缺少 SSE3，无法运行 Intel 版 macOS',
   );
+}
+
+/// 解析 `SIMD Features`：`SSE3, SSSE3, SSE4.1, SSE4.2, AVX, AVX2`。
+Set<String> cpuSimdFeatures(Map<String, dynamic> cpu) {
+  final raw = safeStr(cpu['SIMD Features']).toUpperCase();
+  if (raw.isEmpty) return const <String>{};
+  return raw
+      .split(RegExp(r'[,\s;|]+'))
+      .map((item) => item.trim())
+      .where((item) => item.isNotEmpty)
+      .toSet();
 }
 
 String cpuCodename(Map<String, dynamic> cpu) => safeStr(cpu['Codename']);

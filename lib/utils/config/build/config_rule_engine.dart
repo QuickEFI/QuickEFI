@@ -65,7 +65,17 @@ class ConfigRuleEngine {
       efiName = options.efiNameOverride!.trim();
     }
 
-    final patchModel = configService.buildPatchModel(configService.configModel);
+    var patchModel = configService.buildPatchModel(configService.configModel);
+    // 规则引擎会重新合并自动项，这里再把高级编辑的字段值写回一次，
+    // 保证禁用/改值等手工修改真正进入 config.plist。
+    final advancedOverrides = configService.advancedOverridesFor(
+      configService.configModelMode,
+    );
+    if (advancedOverrides.isNotEmpty) {
+      final patchJson = patchModel.toJson();
+      advancedOverrides.applyToJson(patchJson, includeStructural: false);
+      patchModel = ConfigModel.fromJson(patchJson);
+    }
     final persistedModel =
         configService.buildPersistedConfigModel(configService.configModel);
     _removeExcludedAcpiItems(

@@ -74,12 +74,13 @@ class InfoDot extends StatelessWidget {
   }
 }
 
-/// 页面标题区：标题 + 说明 + 左侧图标徽标 / 右侧操作。
+/// 页面标题区：标题 + 左侧图标徽标 / 右侧操作。
+///
+/// 标题下不再放说明文字：解释性内容改用 [InfoDot] 或页面内卡片承载。
 class AppPageHeader extends StatelessWidget {
   const AppPageHeader({
     super.key,
     required this.title,
-    this.subtitle,
     this.leading,
     this.trailing,
     this.padding = const EdgeInsets.fromLTRB(
@@ -91,7 +92,6 @@ class AppPageHeader extends StatelessWidget {
   });
 
   final String title;
-  final String? subtitle;
   final Widget? leading;
   final Widget? trailing;
   final EdgeInsetsGeometry padding;
@@ -103,33 +103,18 @@ class AppPageHeader extends StatelessWidget {
     return Padding(
       padding: padding,
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           if (leading != null) ...[
             leading!,
             const SizedBox(width: AppSpacing.md),
           ],
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: theme.textTheme.titleLarge?.copyWith(
-                    color: theme.colorScheme.onSurface,
-                  ),
-                ),
-                if (subtitle != null && subtitle!.trim().isNotEmpty) ...[
-                  const SizedBox(height: 4),
-                  Text(
-                    subtitle!,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                      height: 1.5,
-                    ),
-                  ),
-                ],
-              ],
+            child: Text(
+              title,
+              style: theme.textTheme.titleLarge?.copyWith(
+                color: theme.colorScheme.onSurface,
+              ),
             ),
           ),
           if (trailing != null) ...[

@@ -320,7 +320,6 @@ class HistoryPageState extends State<HistoryPage> {
         children: [
           AppPageHeader(
             title: '历史记录',
-            subtitle: '每次成功生成的 EFI 都会自动备份，可随时回到任一版本继续调整。',
             leading: const AppIconBadge(icon: Icons.history_rounded),
             trailing: _buildClearAllAction(),
           ),
@@ -595,7 +594,6 @@ class _HistoryManualPage extends StatelessWidget {
               icon: const Icon(Icons.arrow_back_rounded, size: 18),
             ),
             title: '编辑 EFI 配置',
-            subtitle: '来自历史记录。修改后重新生成即可，原记录不会被覆盖。',
             trailing: const AppPill(
               '历史版本',
               tone: AppTone.neutral,

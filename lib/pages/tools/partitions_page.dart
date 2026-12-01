@@ -87,7 +87,6 @@ class _PartitionsPageState extends State<PartitionsPage> {
           AppPageHeader(
             padding: const EdgeInsets.fromLTRB(0, AppSpacing.xl, 0, 0),
             title: '分区挂载',
-            subtitle: '列出本机 ESP/EFI 分区，按需挂载或在资源管理器中打开。',
             leading: const AppIconBadge(icon: Icons.storage_rounded),
             trailing: TextButton.icon(
               onPressed: _loading ? null : _load,

@@ -14,8 +14,8 @@ void main() {
 
   test('宽度计算符合约定', () {
     expect(navTitleWidth('定制SSDT'), 8);
-    expect(navTitleWidth('定制EDID'), 8);
-    expect(navTitleWidth('定制USB'), 7);
+    expect(navTitleWidth('显示接口'), 8);
+    expect(navTitleWidth('定制XHCI'), 8);
     expect(navTitleWidth('OCLP补丁'), 8);
     expect(navTitleWidth('设置向导'), 8);
   });

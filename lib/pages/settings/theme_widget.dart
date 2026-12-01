@@ -42,13 +42,21 @@ class _ThemeWidgetState extends State<ThemeWidget> {
   final _colorsArr = <MaterialColor>[
     Colors.red,
     Colors.pink,
-    Colors.deepOrange,
     Colors.purple,
     Colors.deepPurple,
     Colors.indigo,
     Colors.blue,
+    Colors.lightBlue,
+    Colors.cyan,
     Colors.teal,
     Colors.green,
+    Colors.lightGreen,
+    Colors.lime,
+    Colors.amber,
+    Colors.orange,
+    Colors.deepOrange,
+    Colors.brown,
+    Colors.blueGrey,
   ];
   void _changeThemeColor(MaterialColor color, {bool radom = false}) {
     if (radom) {

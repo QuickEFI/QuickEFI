@@ -10,6 +10,7 @@ import 'package:quickefi/pages/shared/widgets/settings_choice_card.dart';
 import 'package:quickefi/pages/shared/widgets/title_card.dart';
 import 'package:quickefi/utils/app_design.dart';
 import 'package:quickefi/utils/constant.dart';
+import 'package:quickefi/utils/i18n.dart';
 import 'package:quickefi/utils/remote/remote_index_service.dart';
 import 'package:quickefi/utils/theme.dart';
 import 'package:quickefi/pages/settings/theme_widget.dart';
@@ -51,6 +52,19 @@ class _SettingPageState extends State<SettingPage> {
   List<Widget> get appearanceChildren {
     return [
       SettingsChoiceCard<String>(
+          title: L10n.t('settings.language'),
+          choices: [for (final language in AppLanguage.values) language.nativeName],
+          selectedChoices: [appTheme.language.nativeName],
+          onChanged: (List<String> value) {
+            final selected = value.firstOrNull;
+            if (selected == null) return;
+            final language = AppLanguage.values.firstWhere(
+              (item) => item.nativeName == selected,
+              orElse: () => appTheme.language,
+            );
+            setState(() => appTheme.language = language);
+          }),
+      SettingsChoiceCard<String>(
           title: '深色模式',
           choices: themeModeCHMap.values.toList(),
           selectedChoices: [themeModeCHMap[appTheme.themeMode.name] ?? ''],
@@ -87,13 +101,25 @@ class _SettingPageState extends State<SettingPage> {
               defaultCustomPrimary:
                   Theme.of(context).colorScheme.primary.toMaterialColor())),
       TitleCard(
+        title: '透明效果（亚克力）',
+        content: Switch(
+          value: appTheme.acrylicEnabled,
+          onChanged: (value) async {
+            setState(() => appTheme.acrylicEnabled = value);
+            await appTheme.applyWindowEffect(context);
+          },
+        ),
+        snippet: '开启后窗口使用系统亚克力材质，页面背景变为半透明；'
+            'Windows 10/11 生效，其它平台或关闭系统透明效果时不显示。',
+      ),
+      TitleCard(
         title: '应用字体',
         content: Row(
           children: [
             const SizedBox(
               width: 15,
             ),
-            Text(appFontFamilyMap[appTheme.appFontFamily]!),
+            Text(appFontFamilyMap[appTheme.appFontFamily] ?? appTheme.appFontFamily ?? ''),
           ],
         ),
         expander: ChoiceList(
@@ -111,7 +137,11 @@ class _SettingPageState extends State<SettingPage> {
             }
           },
           choices: appFontFamilyMap.values.toList(),
-          selectedChoices: [appFontFamilyMap[appTheme.appFontFamily]!],
+          selectedChoices: [
+            appFontFamilyMap[appTheme.appFontFamily] ??
+                appTheme.appFontFamily ??
+                '',
+          ],
         ),
       ),
     ];
@@ -238,6 +268,19 @@ class _SettingPageState extends State<SettingPage> {
         ),
         snippet: '默认开启。关闭后可在 Windows 调试 OCLP 页面（启动按钮仍仅 macOS 可用）。',
       ),
+      TitleCard(
+        title: '允许不支持核显的显示接口定制',
+        content: Switch(
+          value: appTheme.allowUnsupportedDisplayInterfaces,
+          onChanged: (value) {
+            setState(
+              () => appTheme.allowUnsupportedDisplayInterfaces = value,
+            );
+          },
+        ),
+        snippet: '默认关闭。关闭且当前平台无核显时隐藏「显示接口」；'
+            '开启后可在 AMD / 无核显环境测试 EDID 与接口定制。',
+      ),
     ];
   }
 
@@ -256,7 +299,6 @@ class _SettingPageState extends State<SettingPage> {
           AppPageHeader(
             padding: const EdgeInsets.fromLTRB(0, AppSpacing.xl, 0, 0),
             title: '偏好设置',
-            subtitle: '外观与输出设置会立即生效，并保存在本机。',
             leading: const AppIconBadge(icon: Icons.settings_rounded),
           ),
           const AppSectionLabel('外观'),

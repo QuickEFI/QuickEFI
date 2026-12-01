@@ -30,7 +30,7 @@ QuickEFI 是一个面向普通用户的 OpenCore 引导配置工具：从硬件�
 它是 [RapidEFI](https://github.com/JeoJay127/RapidEFI-Tool) 的 fork，沿用其配置规则与 OpenCore/Dortania 推荐流程，并把原本并列的功能页重组为三个栏目：
 
 - **硬件信息**：CPU、主板、显卡、声卡、网卡、WiFi、蓝牙、磁盘、USB 控制器与显示器；
-- **生成引导**：设置向导、定制 SSDT、定制 USB、定制 EDID、生成引导、主题管理、历史记录；
+- **生成引导**：设置向导、定制 SSDT、定制 USB、显示接口、生成引导、主题管理、历史记录；
 - **实用工具**：镜像管理、OCLP 补丁、资源更新、分区挂载、引导管理、常见问题。
 
 QuickEFI 免费、离线、无广告，核心能力全部在本地完成。
@@ -45,7 +45,7 @@ QuickEFI 免费、离线、无广告，核心能力全部在本地完成。
 | **设置向导** | 简化/高级两种模式；平台、SMBIOS、核显、独显、声卡、网卡、WiFi/OCLP、启动参数、UEFI 驱动 |
 | **定制 SSDT** | 基础（按平台自动选择）、提取（本机 ACPI 表）、可用（内置预置表与本地导入）三个 TAB |
 | **定制 USB** | 页面内嵌端口列表：扫描控制器、勾选端口、设置 USB2/USB3/Type-C/内置、识别新设备、生成 UTBMap.kext |
-| **定制 EDID** | 读取显示器列表，把 EDID 注入 AAPL00/01/02 三个核显接口，支持按连接类型自动分配、导入与粘贴 |
+| **显示接口** | 左侧三个核显接口、右侧显示器列表；绑定 EDID、查看完整 EDID、开关/新增分辨率与刷新率；接口可设置接口 ID、总线 ID 与类型（WhateverGreen `framebuffer-conX-*`） |
 | **生成引导** | 汇总前面所有选择，输出到目录或直接写入 ESP；可备份后覆盖或合并，只覆盖 EFI/BOOT 与 EFI/OC |
 | **主题管理** | 选择已下载主题、主题市场（JSON 索引 + sha256 + 镜像回退）、以 GoldenGate 为模板制作主题 |
 | **镜像管理** | 下载 DMG/ISO/RDR/CDR 并按类型筛选；把镜像写入 U 盘，写入前强确认并排除系统盘 |
@@ -57,7 +57,7 @@ QuickEFI 免费、离线、无广告，核心能力全部在本地完成。
 - 平台、平台代号或 macOS 版本变化后，基础 SSDT 列表会自动重算，保留仍可用的勾选并补上该平台的新默认项。
 - SSDT 生成/提取/导入的文件统一落在应用数据目录的 `guide_staging/ACPI`，生成 EFI 时作为唯一 ACPI 源目录。
 - USB 勾选后生成 `UTBMap.kext` 并写入配置，自动启用 USBToolBox + UTBMap。
-- EDID 写入 `DeviceProperties` 的 `AAPL0x,override-no-connect`，与配置 EFI 时选中的接口一致。
+- EDID 写入 `DeviceProperties` 的 `AAPL0x,override-no-connect`；接口 ID/类型写入 `framebuffer-conX-alldata` 并自动打开 `framebuffer-patch-enable`。
 - 主题会把 `PickerVariant` 写入 `config.plist`，并在导出时把主题 `Resources` 叠加到 `EFI/OC/Resources`。
 - 向导里的「生成 EFI」与生成引导页共用同一个出口，避免两套流程产生不同结果。
 
@@ -69,7 +69,7 @@ QuickEFI 免费、离线、无广告，核心能力全部在本地完成。
 2. **设置向导**：确认 CPU 平台、平台代号、macOS 版本与机型，按需调整显卡、声卡、网络与启动参数。
 3. **定制 SSDT**：确认基础补丁；需要时提取本机 ACPI 表，或加入内置预置表/本地 AML。
 4. **定制 USB**：扫描端口，勾选实际使用的接口并设置类型，生成 UTBMap.kext。
-5. **定制 EDID**（可选）：把显示器 EDID 分配到核显接口，修复 HDMI/DP 黑屏。
+5. **显示接口**（可选）：左侧接口选择右侧显示器，查看完整 EDID；点亮/关闭已有分辨率与刷新率，或新增自定义模式；按需设置接口 ID、总线 ID 与类型，修复 HDMI/DP 黑屏。
 6. **主题管理**（可选）：选择或制作 OpenCore 引导主题。
 7. **生成引导**：检查汇总，输出到目录或写入 ESP；首次建议先输出到目录并用备用 U 盘验证。
 

@@ -15,6 +15,7 @@ class DevicePropertiesAccessor {
   static const deviceIdKey = 'device-id';
   static const builtInKey = 'built-in';
   static const modelKey = 'model';
+  static const framebufferPatchEnableKey = 'framebuffer-patch-enable';
   static const int maxIntelConnectorIndex = 3;
 
   static Set<DevicePropertyItem> selectableIGPUProperties() =>
@@ -343,6 +344,18 @@ class DevicePropertiesAccessor {
     );
 
     if (normalizedValue.isNotEmpty) {
+      // WhateverGreen 只在 framebuffer-patch-enable 打开时才读取 conX-*，
+      // 连接器定制必须与总开关一起写入。
+      setProperty(
+        model,
+        ConfigDp.pciPath,
+        DevicePropertyItem(
+          key: framebufferPatchEnableKey,
+          dataType: 'data',
+          value: '01000000',
+          comment: '启用 WhateverGreen Framebuffer 补丁（接口定制依赖）',
+        ),
+      );
       igpuModel.propertyItems.add(
         DevicePropertyItem(
           key: _connectorEnableKey(connectorIndex),

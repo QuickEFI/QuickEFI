@@ -1,7 +1,10 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:oktoast/oktoast.dart';
+import 'package:provider/provider.dart';
+import 'package:quickefi/pages/guide/widgets/guide_step_footer.dart';
 import 'package:quickefi/pages/manual/widgets/connectivity/usb_widget.dart';
 import 'package:quickefi/pages/manual/widgets/usb/usb_mapping_dialog.dart';
 import 'package:quickefi/pages/shared/widgets/app_ui.dart';
@@ -11,9 +14,10 @@ import 'package:quickefi/utils/config/services/config_apply_inbox.dart';
 import 'package:quickefi/utils/config/services/config_model_editor.dart';
 import 'package:quickefi/utils/config/services/config_service.dart';
 import 'package:quickefi/utils/file_util.dart';
+import 'package:quickefi/utils/theme.dart';
 import 'package:quickefi/utils/usb/usb_mapping_service.dart';
 
-/// 定制 USB：列表直接内嵌，勾选端口后生成 UTBMap.kext 并写入当前配置。
+/// 定制 XHCI：列表直接内嵌，勾选端口后生成 UTBMap.kext 并写入当前配置。
 class UsbPage extends StatefulWidget {
   const UsbPage({super.key});
 
@@ -26,17 +30,36 @@ class _UsbPageState extends State<UsbPage> {
 
   @override
   Widget build(BuildContext context) {
+    // 强制模式开关会影响「下一步」是否跳过显示接口页。
+    context.watch<AppTheme>();
     final theme = Theme.of(context);
     final palette = AppPalette.of(context);
     final canScan = UsbMappingService.canScan;
+    final displayInterfacesAvailable = displayInterfacesPageAvailable();
 
     return Scaffold(
       backgroundColor: Colors.transparent,
+      bottomNavigationBar: GuideStepFooter(
+        onBack: () => context.go('/guide/ssdt'),
+        backLabel: '上一步',
+        onNext: () => context.go(
+          displayInterfacesAvailable ? '/guide/edid' : '/guide/theme',
+        ),
+        nextLabel: displayInterfacesAvailable ? '下一步：显示接口' : '下一步：主题管理',
+        extraSummary: [
+          AppPill(
+            (_utbMapPath ?? '').trim().isEmpty ? 'USB 未定制' : '已应用 UTBMap',
+            tone: (_utbMapPath ?? '').trim().isEmpty
+                ? AppTone.neutral
+                : AppTone.success,
+            icon: Icons.usb_rounded,
+          ),
+        ],
+      ),
       body: Column(
         children: [
           AppPageHeader(
-            title: '定制USB',
-            subtitle: '扫描本机端口并勾选要启用的接口，生成 UTBMap.kext 后自动随 EFI 输出。',
+            title: '定制XHCI',
             leading: const AppIconBadge(icon: Icons.usb_rounded),
             trailing: AppPill(
               canScan ? '支持本机扫描' : '需手动添加端口',
