@@ -174,9 +174,9 @@ class _MotherboardSelectorWidgetState
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 // 平台类型：分段单选，替代原来的下拉
-                if (_selPlatform != null)
+                if (_platforms.isNotEmpty)
                   RadioOptionGroup(
-                    groupValue: _selPlatform!,
+                    groupValue: _selPlatform ?? '',
                     options: [
                       for (final platform in _platforms)
                         RadioOptionData(
@@ -187,9 +187,9 @@ class _MotherboardSelectorWidgetState
                     onChanged: _onPlatformChanged,
                   ),
                 // 品牌：分段单选，随平台类型切换
-                if (_selVendor != null && vendorList.isNotEmpty)
+                if (vendorList.isNotEmpty)
                   RadioOptionGroup(
-                    groupValue: _selVendor!,
+                    groupValue: _selVendor ?? '',
                     options: [
                       for (final vendor in vendorList)
                         RadioOptionData(
