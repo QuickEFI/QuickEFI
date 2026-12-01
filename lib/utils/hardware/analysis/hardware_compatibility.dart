@@ -282,7 +282,8 @@ _GpuSupportDecision _decideGpuSupport(
   );
 
   if (supportsLatest && !hasAvx2Limit) {
-    if (record.experimental) {
+    // 需要 device-id 仿冒的型号（identity override）不算完全兼容。
+    if (record.experimental || (record.spoofId ?? '').isNotEmpty) {
       return _GpuSupportDecision(
         level: CompatibilityLevel.limited,
         message: detail,
@@ -386,6 +387,9 @@ bool _isNootedRedSupportedIntegratedGpu(
   String _,
   Map<String, dynamic> gpu,
 ) {
+  // NootedRed 只针对 AMD 核显；独显（Discrete / 独立显卡）不能判成核显支持。
+  final type = safeStr(gpu['Device Type']).toLowerCase();
+  if (type.contains('discrete') || type.contains('独立')) return false;
   return HardwareDeviceData.isNootedRedSupportedDeviceId(
     safeStr(gpu['Device ID']),
   );
