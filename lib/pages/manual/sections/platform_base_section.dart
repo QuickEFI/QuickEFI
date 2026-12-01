@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:quickefi/pages/manual/manual_config_controller.dart';
+import 'package:quickefi/pages/manual/widgets/options/brand.dart';
+import 'package:quickefi/pages/manual/widgets/options/special_motherboard.dart';
 import 'package:quickefi/pages/manual/widgets/platform/amd.dart';
 import 'package:quickefi/pages/manual/widgets/platform/cpu.dart';
 import 'package:quickefi/pages/manual/widgets/platform/laptop.dart';
@@ -162,6 +164,22 @@ class PlatformBaseSectionView extends StatelessWidget {
                       });
                     },
                   ),
+                BrandWidget(
+                  brand: model.brand,
+                  onChanged: (brand) {
+                    controller.updatePlatformBase((editor) {
+                      editor.updateBrand(brand);
+                    });
+                  },
+                ),
+                SpecialMotherBoardWidget(
+                  specialMotherBoard: model.specialMotherboard,
+                  onChanged: (specialMotherBoard) {
+                    controller.update((editor) {
+                      editor.updateSpecialMotherBoard(specialMotherBoard);
+                    });
+                  },
+                ),
               ],
             ),
             const SizedBox(height: AppSpacing.xxl),

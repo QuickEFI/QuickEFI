@@ -5,12 +5,10 @@ import 'package:quickefi/pages/shared/widgets/categorized_tab_view.dart';
 import 'package:quickefi/pages/manual/widgets/options/acpi_ssdt_widget.dart';
 import 'package:quickefi/pages/manual/widgets/options/boot_args.dart';
 import 'package:quickefi/pages/manual/widgets/options/booter_widget.dart';
-import 'package:quickefi/pages/manual/widgets/options/brand.dart';
 import 'package:quickefi/pages/manual/widgets/options/csr_setting.dart';
 import 'package:quickefi/pages/manual/widgets/options/kernel_widget.dart';
 import 'package:quickefi/pages/manual/widgets/options/optional_kext.dart';
 import 'package:quickefi/pages/manual/widgets/options/rename_cpu_name.dart';
-import 'package:quickefi/pages/manual/widgets/options/special_motherboard.dart';
 import 'package:quickefi/pages/manual/widgets/options/uefi_widget.dart';
 import 'package:quickefi/pages/manual/widgets/options/uiscale.dart';
 import 'package:quickefi/utils/app_design.dart';
@@ -143,22 +141,6 @@ class MiscSectionView extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: AppSpacing.md,
           children: [
-            BrandWidget(
-              brand: model.brand,
-              onChanged: (brand) {
-                controller.updatePlatformBase((editor) {
-                  editor.updateBrand(brand);
-                });
-              },
-            ),
-            SpecialMotherBoardWidget(
-              specialMotherBoard: model.specialMotherboard,
-              onChanged: (specialMotherBoard) {
-                controller.update((editor) {
-                  editor.updateSpecialMotherBoard(specialMotherBoard);
-                });
-              },
-            ),
             CSRWidget(
               csrsetting: NvramSettingsAccessor.getCsrSetting(model),
               onChanged: (csrsetting) {
