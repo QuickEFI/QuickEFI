@@ -691,7 +691,38 @@ List<IgpuDevicePropertyOption> selectableIGPUDevicePropertyOptions() {
 List<IgpuDevicePropertyOption> selectableIGPUDevicePropertyOptionsForPlatform(
   String platformCode,
 ) {
-  return selectableIGPUDevicePropertyOptions();
+  final code = platformCode.toLowerCase();
+  final platformCategories = <String>{};
+  if (code.contains('haswell') || code.contains('broadwell')) {
+    platformCategories.add(igpuCategoryHaswell);
+  }
+  if (code.contains('ivy')) platformCategories.add(igpuCategoryIvyBridge);
+  if (code.contains('sandy')) platformCategories.add(igpuCategorySandyBridge);
+  if (code.contains('arrandale') || code.contains('clarkdale')) {
+    platformCategories.add(igpuCategoryArrandale);
+  }
+  if (code.contains('ice_lake') || code.contains('icelake')) {
+    platformCategories.add(igpuCategoryIceLake);
+  }
+
+  // 平台代号为空时（未知环境）不裁剪，避免把选项藏没了。
+  if (code.isEmpty) {
+    return selectableIGPUDevicePropertyOptions();
+  }
+
+  final alwaysVisible = {
+    igpuCategoryMemory,
+    igpuCategoryCommon,
+    igpuCategoryHdmi,
+  };
+
+  return selectableIGPUDevicePropertyOptions()
+      .where(
+        (option) =>
+            alwaysVisible.contains(option.category) ||
+            platformCategories.contains(option.category),
+      )
+      .toList();
 }
 
 Set<DevicePropertyItem> selectableIGPUDeviceProperties() {

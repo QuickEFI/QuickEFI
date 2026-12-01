@@ -23,8 +23,6 @@ void main() {
             child: IgpuWidget(
               igpuModels: const [],
               platformCode: 'test',
-              igPlatformId: '',
-              preferExternalConnectors: true,
               onChanged: (_) {},
             ),
           ),
@@ -36,12 +34,10 @@ void main() {
     expect(find.text('核显方案'), findsOneWidget);
     expect(find.text('高级属性'), findsOneWidget);
     expect(find.text('获取修改版 OCLP'), findsNothing);
-    expect(tester.takeException(), isNull);
-
-    await tester.tap(find.text('高级属性'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 200));
-    expect(find.byType(Dialog), findsOneWidget);
+    // 高级属性已内嵌，不再是弹窗；接口定制与 EDID 已移到独立页面。
+    expect(find.byType(Dialog), findsNothing);
+    expect(find.text('接口定制'), findsNothing);
+    expect(find.text('显示器 EDID'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 

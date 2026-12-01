@@ -9,7 +9,6 @@ import 'package:quickefi/utils/app_design.dart';
 import 'package:quickefi/utils/hardware/analysis/hardware_analysis.dart';
 import 'package:quickefi/utils/hardware/hardware_info.dart';
 import 'package:quickefi/utils/config/config_model.dart';
-import 'package:quickefi/utils/config/models/enums/platform_type_enum.dart';
 import 'package:quickefi/utils/config/models/kernel/kernel_kext.dart';
 import 'package:quickefi/utils/config/presets/sections/config_kext_groups.dart';
 import 'package:quickefi/utils/config/presets/sections/config_kernel.dart';
@@ -110,12 +109,7 @@ class _IgpuSectionViewState extends State<IgpuSectionView> {
     return IgpuWidget(
       embedded: widget.embedded,
       platformCode: model.platformCode,
-      igPlatformId: DevicePropertiesAccessor.getIntelIgPlatformId(model),
-      preferExternalConnectors: model.platformType != PlatformType.laptop,
       igpuModels: platformModel.platforms[model.platformCode]?.igpuModes ?? [],
-      edid: model.edid,
-      connectorAllData:
-          DevicePropertiesAccessor.getIntelConnectorAllData(model),
       selectedigpuModel: model.deviceProperties.addList,
       selectedDevicePropertyItems:
           controller.editor.selectedIGPUDeviceProperties(),
@@ -127,18 +121,8 @@ class _IgpuSectionViewState extends State<IgpuSectionView> {
           }
         });
       },
-      onConnectorAllDataChanged: (connectorIndex, value) {
-        controller.updateIgpu((editor) {
-          editor.updateIntelConnectorAllData(connectorIndex, value);
-        });
-      },
       onChanged: (value) {
         controller.selectIgpuMode(value);
-      },
-      onEdidChanged: (value) {
-        controller.updateIgpu((editor) {
-          editor.setEdid(value);
-        });
       },
     );
   }
