@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:quickefi/utils/config/models/enums/csr_setting_enum.dart';
-import 'package:quickefi/pages/shared/widgets/choice_list.dart';
+import 'package:quickefi/pages/shared/widgets/setting_controls.dart';
 
 class CSRWidget extends StatefulWidget {
   final ValueChanged onChanged;
@@ -26,35 +26,22 @@ class _CSRWidgetState extends State<CSRWidget> {
 
   @override
   Widget build(BuildContext context) {
-    final choices = CsrSetting.values
-        .where((element) => element != CsrSetting.none)
-        .map((e) => e.value)
-        .toList();
-    final tips = CsrSetting.values
-        .where((element) => element != CsrSetting.none)
-        .map((e) => 'csr-active-config: ${e.nvramValue} ')
-        .toList();
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      SizedBox(
-        height: 10,
-      ),
-      ChoiceList(
-        tips: tips,
-        choices: choices,
-        selectedChoices: [csrsetting.value],
-        isMultipleSelection: false,
-        allowToggle: true,
-        subTitle: "可选项-根据需求设置,默认关闭SIP",
-        onChanged: (List<String> value) {
-          String? selectedValue = value.firstOrNull;
-          csrsetting = CsrSetting.values.firstWhere(
-            (type) => type.value == selectedValue,
-            orElse: () => CsrSetting.none,
-          );
+    final options =
+        CsrSetting.values.where((element) => element != CsrSetting.none).toList();
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: AppSettingDropdown<CsrSetting>(
+        label: 'SIP',
+        value: csrsetting == CsrSetting.none ? null : csrsetting,
+        items: options,
+        labelBuilder: (item) => '${item.value}（${item.nvramValue}）',
+        description: '系统完整性保护；默认关闭 SIP，装好系统后可按需收紧。',
+        onChanged: (value) {
+          csrsetting = value ?? CsrSetting.none;
           setState(() {});
           widget.onChanged.call(csrsetting);
         },
       ),
-    ]);
+    );
   }
 }

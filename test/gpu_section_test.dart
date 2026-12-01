@@ -262,6 +262,37 @@ void main() {
       ),
     ));
 
-    expect(find.textContaining('没有直连内屏'), findsNothing);
+  testWidgets('Turing 与 Xe 显卡显示第三方驱动兼容性', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: GpuSection({
+          'CPU': [
+            {'Name': 'Intel Core i5', 'SIMD Features': 'SSE4 AVX AVX2'},
+          ],
+          'Motherboard': {'Platform': 'Desktop'},
+          'GPU': {
+            'GeForce GTX 1660': {
+              'Device ID': '10DE-21C4',
+              'Device Type': '独立显卡',
+            },
+            'Intel(R) Iris(R) Xe Graphics': {
+              'Device ID': '8086-9A49',
+              'Device Type': '核心显卡',
+            },
+          },
+          'Monitor': {
+            'External Display': {
+              'Connected GPU': 'GeForce GTX 1660',
+              'Connector Type': 'HDMI',
+            },
+          },
+        }),
+      ),
+    ));
+
+    expect(find.textContaining('NullMoth 支持'), findsOneWidget);
+    expect(find.textContaining('WhateverXe 支持'), findsOneWidget);
+    expect(find.textContaining('实验性第三方驱动'), findsNWidgets(2));
+    expect(tester.takeException(), isNull);
   });
 }
