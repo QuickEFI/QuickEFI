@@ -237,10 +237,14 @@ class Log {
     try {
       while (_operationQueue.isNotEmpty) {
         final op = _operationQueue.removeFirst();
-        if (op.type == _LogOperationType.add) {
-          await _performAdd(op);
-        } else if (op.type == _LogOperationType.clear) {
-          await _performClear();
+        try {
+          if (op.type == _LogOperationType.add) {
+            await _performAdd(op);
+          } else if (op.type == _LogOperationType.clear) {
+            await _performClear();
+          }
+        } catch (_) {
+          // 落盘失败（例如缺少 path_provider 插件）不能影响主流程。
         }
       }
     } finally {

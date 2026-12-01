@@ -346,6 +346,8 @@ class HardwareInfo {
     _renameKey(source, 'MotherBoard', 'Motherboard');
     source['Motherboard'] = _asStringKeyMap(source['Motherboard']);
     source['USB Controllers'] = _asStringKeyMap(source['USB Controllers']);
+    // 旧版 sysInfo 的 `USB` 键已废弃，统一用 `USB Controllers`。
+    source.remove('USB');
     final cpuList = _normalizeCpuList(source['CPU']);
     source['CPU'] = cpuList;
     final cpuCodename = _extractCpuCodename(cpuList);

@@ -52,9 +52,9 @@ class GpuCodenameData {
     final deviceName = _pciIds?.deviceNameByFullId(normalized);
     if (deviceName == null || deviceName.isEmpty) return null;
 
-    if (isIntelGpu(normalized)) {
-      return extractIntelCodenameFromDeviceName(deviceName);
-    }
+    // Intel 核显的代号由平台表/CPU 代号决定，这里不直接返回，
+    // 避免把 "CometLake-S GT2 [UHD Graphics 630]" 这类整串当成代号。
+    if (isIntelGpu(normalized)) return null;
 
     return IdsParser.extractCodenameFromDeviceName(deviceName);
   }

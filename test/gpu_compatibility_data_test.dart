@@ -133,12 +133,14 @@ void main() {
       final polarisIndex = firstIndexWhere((record) =>
           record.groupName.contains('polaris') ||
           record.codename.contains('Polaris'));
-      final gcnIndex =
-          firstIndexWhere((record) => record.codename.contains('GCN'));
-      final terascale2Index =
-          firstIndexWhere((record) => record.codename.contains('TeraScale 2'));
-      final terascale1Index =
-          firstIndexWhere((record) => record.codename.contains('TeraScale 1'));
+      final gcnIndex = firstIndexWhere((record) =>
+          record.groupName.contains('gcn') || record.codename.contains('GCN'));
+      final terascale2Index = firstIndexWhere((record) =>
+          record.groupName.contains('terascale_2') ||
+          record.codename.contains('TeraScale 2'));
+      final terascale1Index = firstIndexWhere((record) =>
+          record.groupName.contains('terascale_1') ||
+          record.codename.contains('TeraScale 1'));
 
       expect(naviIndex, lessThan(polarisIndex));
       expect(polarisIndex, lessThan(gcnIndex));

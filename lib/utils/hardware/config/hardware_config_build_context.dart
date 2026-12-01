@@ -143,6 +143,8 @@ class HardwareConfigBuildContext {
           'SDCard',
           'SD Card',
           'Card Reader',
+          'SD Controller',
+          'SD Controllers',
         ],
       );
 }

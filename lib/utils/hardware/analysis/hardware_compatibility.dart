@@ -407,10 +407,7 @@ String _gpuSupportDetail({
   }
 
   final driverLabel = _supportDriverLabel(record.supportDriver);
-  var supportPrefix = driverLabel.isEmpty ? '原生支持' : driverLabel;
-  if (driverLabel.isEmpty && record.requiresSpoof) {
-    supportPrefix = '仿冒支持';
-  }
+  final supportPrefix = driverLabel.isEmpty ? '原生支持' : driverLabel;
 
   details.add(
     '$supportPrefix ${_macOSRangeFromDarwin(record.minDarwin, effectiveMaxDarwin)}',
@@ -1075,8 +1072,14 @@ CompatibilityNote? storageCompatibility(Map<String, dynamic> data) {
 
 List<MapEntry<String, dynamic>> qtSdEntries(Map<String, dynamic> data) {
   final seen = <String>{};
+  // 不同版本的 sysInfo 对读卡器分组命名不一致，按优先级取第一个存在的。
+  final raw = data['SD Controllers'] ??
+      data['SD Controller'] ??
+      data['SDCard'] ??
+      data['SD Card'] ??
+      data['Card Reader'];
 
-  return hardwareDevices(data['SD Controllers']).where((entry) {
+  return hardwareDevices(raw).where((entry) {
     final device = safeMap(entry.value);
     final id =
         '${entry.key}|${safeStr(device['Device ID'])}|${safeStr(device['PCI Path'])}';
