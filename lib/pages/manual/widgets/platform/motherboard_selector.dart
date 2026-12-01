@@ -179,17 +179,19 @@ class _MotherboardSelectorWidgetState
                     ],
                     onChanged: _onPlatformChanged,
                   ),
-                // 品牌
-                _buildComboBox<String>(
-                  label: '品牌',
-                  width: 150,
-                  value: _selVendor,
-                  items: vendorList
-                      .map((v) => ComboBoxItem(
-                          value: v.name, child: Text(v.name)))
-                      .toList(),
-                  onChanged: vendorList.isEmpty ? null : _onVendorChanged,
-                ),
+                // 品牌：分段单选，随平台类型切换
+                if (_selVendor != null && vendorList.isNotEmpty)
+                  RadioOptionGroup(
+                    groupValue: _selVendor!,
+                    options: [
+                      for (final vendor in vendorList)
+                        RadioOptionData(
+                          value: vendor.name,
+                          label: vendor.name,
+                        ),
+                    ],
+                    onChanged: _onVendorChanged,
+                  ),
                 // 主板型号
                 _buildComboBox<String>(
                   label: '主板型号',
