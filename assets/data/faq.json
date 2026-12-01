@@ -221,6 +221,89 @@
           "a": "正常。安装镜像使用 APFS/HFS+ 分区，Windows 无法识别；需要恢复时用磁盘管理重新初始化即可。"
         }
       ]
+    },
+    {
+      "title": "排错与修复",
+      "items": [
+        {
+          "q": "安装卡在一排加号（+++++）怎么办？",
+          "a": "多半是内存修复驱动的问题。OpenCore 优先确认 Booter → Quirks 中 DevirtualiseMmio、EnableWriteUnprotector、RebuildAppleMemoryMap、SyncRuntimePermissions 的搭配是否符合你的平台（300 系及以后通常用后三个），不要同时开启互相冲突的 Quirks；Clover 时代则是换用 AptioMemoryFix，其次 OsxAptioFixDrv，最后才考虑 OsxAptioFix2Drv + slide。"
+        },
+        {
+          "q": "怎么查看卡住的代码（跑码）？",
+          "a": "启动参数加 -v 打开啰嗦模式，OpenCore 也可在引导界面按 Command+V 临时开启。排错时使用 debug 版 Lilu 能拿到更多日志。"
+        },
+        {
+          "q": "进入安装界面后键盘、鼠标不能用？",
+          "a": "EFI 里缺少 USB 驱动，或他人的 USB 定制与你的主板不匹配。删掉 USBPorts.kext / SSDT-UIAC.aml 等他人定制文件，临时放 USBInjectAll.kext 进入系统后再用本工具「定制XHCI」重新定制。笔记本内置键盘走 PS/2 时需要 VoodooPS2Controller。"
+        },
+        {
+          "q": "装完显存只有 7MB，界面很卡？",
+          "a": "核显没有正确驱动。需要注入正确的 platform-id 与 Framebuffer 参数（可用本工具的「设置向导 → 核显」或参考教程里的 platform-id 对照表）。"
+        },
+        {
+          "q": "Windows 与 macOS 时间相差 8 小时？",
+          "a": "Windows 把 RTC 当本地时间，macOS 当 UTC。可在 Windows 注册表把 RealTimeIsUniversal 设为 1，或在 macOS 侧用同步脚本修正。"
+        },
+        {
+          "q": "睡眠秒醒或睡死怎么办？",
+          "a": "先解决内存修复（Quirks 是否匹配），再检查 USB 唤醒设备（可用 SSDT-GPRW / 禁用 XHCI 唤醒），最后确认电源管理 SSDT（plugin-type=1）与核显/独显的电源参数。"
+        },
+        {
+          "q": "非 4K 屏幕字体发虚？",
+          "a": "macOS 使用 HiDPI 缩放。1080p 屏可开启 1920×1080 HiDPI 或使用 RDM / SwitchResX 生成缩放分辨率，观感会好很多。"
+        },
+        {
+          "q": "触控板设置是空白的？",
+          "a": "PS/2 触控板需要较新的 VoodooPS2Controller（1.8.25+）；I2C 触控板需要 VoodooI2C 与对应插件（如 VoodooI2CHID），并确认 ACPI 里有正确的 I2C HID 设备。"
+        },
+        {
+          "q": "AMD 处理器可以装吗？",
+          "a": "可以，需要内核补丁（AMD Vanilla）。但 Adobe 全家桶、部分虚拟机与 Final Cut 功能会受限，系统升级也依赖补丁更新，生产力场景仍建议 Intel 平台。"
+        },
+        {
+          "q": "笔记本为什么驱动不了独立显卡？",
+          "a": "macOS 要求独显能提供 VBIOS 且拥有直通输出通道，同时芯片本身要免驱。绝大多数 NVIDIA Optimus 笔记本不满足条件，可用 -wegnoegpu 屏蔽独显以省电。"
+        },
+        {
+          "q": "修改 config.plist 后进不去系统？",
+          "a": "先备份再改。进不去时可用 OpenCore 引导菜单选择备份的 config，或在 Windows 挂载 ESP 后还原 config.plist；重装系统并不能解决引导错误。"
+        },
+        {
+          "q": "App Store / iMessage 无法登录？",
+          "a": "多为三码（序列号、MLB、SystemUUID）问题。用本工具生成匹配机型的 SMBIOS 三码并保证 NVRAM 正常，登录前先在 macOS 里退出其他 Apple ID。"
+        }
+      ]
+    },
+    {
+      "title": "教程与延伸阅读",
+      "items": [
+        {
+          "q": "国光的黑苹果安装教程（系统化、适合新手）",
+          "a": "从名词解释、U 盘制作、OC 配置到实战与排错，章节完整，配套 B 站视频。",
+          "url": "https://apple.sqlsec.com/"
+        },
+        {
+          "q": "黑苹果星球：新手指导 · 名词解释 · 常见问题",
+          "a": "长期更新的入门长文，解释 kext / ACPI / OpenCore 等概念，并整理了安装篇、使用篇、进阶篇常见问题。",
+          "url": "https://heipg.cn/tutorial/faq-for-beginners.html"
+        },
+        {
+          "q": "黑果小兵：黑苹果常见问题（持续更新）",
+          "a": "偏驱动与补丁向的 FAQ，例如核显 platform-id、HD4400/4600 视频崩溃、8 个苹果第二阶段花屏补丁等。",
+          "url": "https://blog.daliansky.net/Updated-Frequently-Asked-Questions-in-Sierra-or-high-sierra.html"
+        },
+        {
+          "q": "B 站专栏：黑苹果入门合集",
+          "a": "面向新手的图文合集，适合先建立整体流程概念，再回到本工具逐步配置。",
+          "url": "https://www.bilibili.com/opus/1084466318720106519"
+        },
+        {
+          "q": "OpenCore 官方配置文档",
+          "a": "所有 Quirks、Kernel 补丁与 NVRAM 参数的权威说明，遇到不确定的选项以官方文档为准。",
+          "url": "https://dortania.github.io/OpenCore-Install-Guide/"
+        }
+      ]
     }
   ]
 }

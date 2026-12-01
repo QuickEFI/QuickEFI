@@ -180,21 +180,6 @@ String buildHardwareText(
     ],
   );
 
-  _multiLine(
-    buffer,
-    '其他设备',
-    [
-      for (final device in otherDeviceEntries(data))
-        _joinDot([
-          device.name,
-          device.kind.label,
-          device.busType,
-          device.deviceId,
-          _noteText(device.note),
-        ]),
-    ],
-  );
-
   final biosSettings = <String>[
     for (final item in _biosItems(bios))
       if (item.known) '${item.label} ${item.labelValue}${item.ok ? '' : '（需调整）'}',

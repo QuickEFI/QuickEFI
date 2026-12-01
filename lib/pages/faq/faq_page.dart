@@ -8,10 +8,13 @@ import 'package:quickefi/utils/app_design.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 class _FaqItem {
-  const _FaqItem({required this.question, required this.answer});
+  const _FaqItem({required this.question, required this.answer, this.url});
 
   final String question;
   final String answer;
+
+  /// 可选：延伸阅读 / 教程链接。
+  final String? url;
 }
 
 class _FaqSection {
@@ -21,7 +24,7 @@ class _FaqSection {
   final List<_FaqItem> items;
 }
 
-/// 常见问题：从 assets/data/faq.json 读取，支持搜索与全部展开。
+/// 常见问题：按分类 Tab 展示，支持搜索、全部展开与外部教程链接。
 class FaqPage extends StatefulWidget {
   const FaqPage({super.key});
 
@@ -29,11 +32,12 @@ class FaqPage extends StatefulWidget {
   State<FaqPage> createState() => _FaqPageState();
 }
 
-class _FaqPageState extends State<FaqPage> {
+class _FaqPageState extends State<FaqPage> with SingleTickerProviderStateMixin {
   static const _fullFaqUrl =
       'https://coding.pika.net.cn/index.php/archives/531/';
 
   List<_FaqSection> _sections = const [];
+  TabController? _tabs;
   String _query = '';
   bool _loading = true;
   bool _expandAll = false;
@@ -43,6 +47,12 @@ class _FaqPageState extends State<FaqPage> {
   void initState() {
     super.initState();
     _load();
+  }
+
+  @override
+  void dispose() {
+    _tabs?.dispose();
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -62,6 +72,7 @@ class _FaqPageState extends State<FaqPage> {
                 _FaqItem(
                   question: item['q']?.toString() ?? '',
                   answer: item['a']?.toString() ?? '',
+                  url: item['url']?.toString(),
                 ),
               );
             }
@@ -78,6 +89,8 @@ class _FaqPageState extends State<FaqPage> {
       setState(() {
         _sections = sections;
         _loading = false;
+        _tabs?.dispose();
+        _tabs = TabController(length: sections.length, vsync: this);
       });
     } catch (error) {
       if (!mounted) return;
@@ -110,6 +123,7 @@ class _FaqPageState extends State<FaqPage> {
     final theme = Theme.of(context);
     final palette = AppPalette.of(context);
     final sections = _filtered;
+    final searching = _query.trim().isNotEmpty;
     final total =
         sections.fold<int>(0, (sum, section) => sum + section.items.length);
 
@@ -174,103 +188,218 @@ class _FaqPageState extends State<FaqPage> {
               ),
             ),
           ),
+          if (!_loading && !searching) _buildTabs(context, palette),
           Expanded(
             child: _loading
                 ? const Center(child: CircularProgressIndicator())
-                : SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(
-                      AppSpacing.pageGutter,
-                      AppSpacing.sm,
-                      AppSpacing.pageGutter,
-                      AppSpacing.xxl,
-                    ),
-                    child: Center(
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 960),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            if (sections.isEmpty)
-                              AppEmptyState(
-                                icon: Icons.search_off_rounded,
-                                title: '没有匹配的问答',
-                                message: '换个关键词试试，或点右上角查看完整 FAQ。',
-                              )
-                            else
-                              for (final section in sections) ...[
-                                AppSectionLabel(
-                                  '${section.title}（${section.items.length}）',
-                                ),
-                                Container(
-                                  decoration: BoxDecoration(
-                                    color: theme.colorScheme.surface,
-                                    borderRadius:
-                                        BorderRadius.circular(AppRadius.md),
-                                    border: Border.all(color: palette.hairline),
-                                  ),
-                                  clipBehavior: Clip.antiAlias,
-                                  child: Column(
-                                    children: [
-                                      for (var i = 0;
-                                          i < section.items.length;
-                                          i++) ...[
-                                        if (i > 0)
-                                          Divider(
-                                            height: 1,
-                                            color: palette.hairline,
-                                          ),
-                                        ExpansionTile(
-                                          key: ValueKey(
-                                            'faq-$_revision-${section.title}-$i',
-                                          ),
-                                          initiallyExpanded: _expandAll,
-                                          tilePadding:
-                                              const EdgeInsets.symmetric(
-                                            horizontal: AppSpacing.md,
-                                            vertical: 2,
-                                          ),
-                                          childrenPadding:
-                                              const EdgeInsets.fromLTRB(
-                                            AppSpacing.md,
-                                            0,
-                                            AppSpacing.md,
-                                            AppSpacing.md,
-                                          ),
-                                          title: Text(
-                                            section.items[i].question,
-                                            style: theme.textTheme.bodyMedium
-                                                ?.copyWith(
-                                              fontWeight: FontWeight.w600,
-                                            ),
-                                          ),
-                                          children: [
-                                            Align(
-                                              alignment: Alignment.centerLeft,
-                                              child: SelectableText(
-                                                section.items[i].answer,
-                                                style: theme.textTheme.bodySmall
-                                                    ?.copyWith(
-                                                  color: theme.colorScheme
-                                                      .onSurfaceVariant,
-                                                  height: 1.7,
-                                                ),
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ],
-                                    ],
-                                  ),
-                                ),
-                                const SizedBox(height: AppSpacing.md),
-                              ],
-                          ],
-                        ),
+                : searching || _tabs == null
+                    ? _buildSearchResult(context, theme, palette, sections)
+                    : TabBarView(
+                        controller: _tabs,
+                        children: [
+                          for (final section in _sections)
+                            _FaqList(
+                              section: section,
+                              expandAll: _expandAll,
+                              revision: _revision,
+                            ),
+                        ],
                       ),
-                    ),
-                  ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildTabs(BuildContext context, AppPalette palette) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.pageGutter),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 960),
+          child: SizedBox(
+            height: 44,
+            child: TabBar(
+              controller: _tabs,
+              isScrollable: true,
+              tabAlignment: TabAlignment.start,
+              dividerHeight: 1,
+              dividerColor: palette.hairline,
+              indicatorSize: TabBarIndicatorSize.label,
+              indicatorWeight: 2,
+              labelPadding: const EdgeInsets.symmetric(horizontal: 14),
+              labelColor: theme.colorScheme.onSurface,
+              unselectedLabelColor: theme.colorScheme.onSurfaceVariant,
+              labelStyle: theme.textTheme.labelLarge?.copyWith(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w600,
+              ),
+              unselectedLabelStyle: theme.textTheme.labelLarge?.copyWith(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w400,
+              ),
+              splashFactory: NoSplash.splashFactory,
+              tabs: [
+                for (final section in _sections)
+                  Tab(text: '${section.title} ${section.items.length}'),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSearchResult(
+    BuildContext context,
+    ThemeData theme,
+    AppPalette palette,
+    List<_FaqSection> sections,
+  ) {
+    if (sections.isEmpty) {
+      return const Center(
+        child: AppEmptyState(
+          icon: Icons.search_off_rounded,
+          title: '没有匹配的问答',
+          message: '换个关键词试试，或点右上角查看完整 FAQ。',
+        ),
+      );
+    }
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.pageGutter,
+        AppSpacing.sm,
+        AppSpacing.pageGutter,
+        AppSpacing.xxl,
+      ),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 960),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final section in sections) ...[
+                AppSectionLabel('${section.title}（${section.items.length}）'),
+                _FaqList(
+                  section: section,
+                  expandAll: _expandAll,
+                  revision: _revision,
+                  showTitle: false,
+                ),
+                const SizedBox(height: AppSpacing.md),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 单个分类的问答列表。
+class _FaqList extends StatelessWidget {
+  const _FaqList({
+    required this.section,
+    required this.expandAll,
+    required this.revision,
+    this.showTitle = false,
+  });
+
+  final _FaqSection section;
+  final bool expandAll;
+  final int revision;
+  final bool showTitle;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final palette = AppPalette.of(context);
+
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.pageGutter,
+        AppSpacing.sm,
+        AppSpacing.pageGutter,
+        AppSpacing.xxl,
+      ),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 960),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (showTitle) AppSectionLabel(section.title),
+              Container(
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.surface,
+                  borderRadius: BorderRadius.circular(AppRadius.md),
+                  border: Border.all(color: palette.hairline),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: Column(
+                  children: [
+                    for (var i = 0; i < section.items.length; i++) ...[
+                      if (i > 0)
+                        Divider(height: 1, color: palette.hairline),
+                      ExpansionTile(
+                        key: ValueKey(
+                          'faq-$revision-${section.title}-$i',
+                        ),
+                        initiallyExpanded: expandAll,
+                        tilePadding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.md,
+                          vertical: 2,
+                        ),
+                        childrenPadding: const EdgeInsets.fromLTRB(
+                          AppSpacing.md,
+                          0,
+                          AppSpacing.md,
+                          AppSpacing.md,
+                        ),
+                        title: Text(
+                          section.items[i].question,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        children: [
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: SelectableText(
+                              section.items[i].answer,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: theme.colorScheme.onSurfaceVariant,
+                                height: 1.7,
+                              ),
+                            ),
+                          ),
+                          if ((section.items[i].url ?? '').isNotEmpty) ...[
+                            const SizedBox(height: AppSpacing.sm),
+                            Align(
+                              alignment: Alignment.centerLeft,
+                              child: TextButton.icon(
+                                onPressed: () => launchUrl(
+                                  Uri.parse(section.items[i].url!),
+                                  mode: LaunchMode.externalApplication,
+                                ),
+                                icon: const Icon(
+                                  Icons.open_in_new_rounded,
+                                  size: 15,
+                                ),
+                                label: const Text('打开链接'),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

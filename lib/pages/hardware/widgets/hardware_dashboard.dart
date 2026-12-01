@@ -20,7 +20,7 @@ class HardwareDashboard extends StatelessWidget {
     super.key,
     required this.data,
     this.usage,
-    this.showOtherDevices = true,
+
   });
 
   final Map<String, dynamic> data;
@@ -29,7 +29,7 @@ class HardwareDashboard extends StatelessWidget {
   final HardwareUsage? usage;
 
   /// 是否显示身份卡里的「其他设备」。窗口矮于一屏时由页面关闭，保证整页放得下。
-  final bool showOtherDevices;
+
 
   @override
   Widget build(BuildContext context) {
@@ -56,7 +56,7 @@ class HardwareDashboard extends StatelessWidget {
               data: data,
               summary: summary,
               compact: width < 560,
-              showOtherDevices: showOtherDevices,
+
               factColumns: width >= 1280
                   ? 4
                   : width >= 900
@@ -647,14 +647,14 @@ class _HeroCard extends StatelessWidget {
     required this.summary,
     required this.compact,
     required this.factColumns,
-    this.showOtherDevices = true,
+
   });
 
   final Map<String, dynamic> data;
   final _CompatibilitySummary summary;
   final bool compact;
   final int factColumns;
-  final bool showOtherDevices;
+
 
   @override
   Widget build(BuildContext context) {
@@ -774,7 +774,7 @@ class _HeroCard extends StatelessWidget {
     ];
 
     final biosSettings = _biosSettings(bios);
-    final otherDevices = otherDeviceEntries(data);
+
 
     return Container(
       padding: const EdgeInsets.all(AppSpacing.lg),
@@ -869,34 +869,6 @@ class _HeroCard extends StatelessWidget {
                       icon: _biosIcon(item),
                     ),
                   ),
-              ],
-            ),
-          ],
-          if (showOtherDevices && otherDevices.isNotEmpty) ...[
-            const SizedBox(height: AppSpacing.sm + 2),
-            Wrap(
-              spacing: AppSpacing.sm,
-              runSpacing: AppSpacing.sm,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                Text(L10n.t('hero.otherDevices'), style: _muted(context)),
-                for (final device in otherDevices.take(6))
-                  Tooltip(
-                    message: device.note == null
-                        ? device.kind.label
-                        : device.note!.detailText.isEmpty
-                            ? device.note!.text
-                            : device.note!.detailText,
-                    child: AppPill(
-                      device.name,
-                      tone: device.note == null
-                          ? AppTone.neutral
-                          : _levelTone(device.note!.level),
-                      icon: _otherDeviceIcon(device.kind),
-                    ),
-                  ),
-                if (otherDevices.length > 6)
-                  Text('另有 ${otherDevices.length - 6} 项', style: _muted(context)),
               ],
             ),
           ],
@@ -1635,17 +1607,6 @@ IconData _biosIcon(_BiosSetting setting) {
   return setting.ok
       ? Icons.check_circle_outline_rounded
       : Icons.cancel_outlined;
-}
-
-IconData _otherDeviceIcon(OtherDeviceKind kind) {
-  return switch (kind) {
-    OtherDeviceKind.touchpad => Icons.touch_app_rounded,
-    OtherDeviceKind.touchscreen => Icons.tablet_mac_rounded,
-    OtherDeviceKind.microphone => Icons.mic_none_rounded,
-    OtherDeviceKind.camera => Icons.videocam_outlined,
-    OtherDeviceKind.input => Icons.keyboard_rounded,
-    OtherDeviceKind.other => Icons.devices_other_rounded,
-  };
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

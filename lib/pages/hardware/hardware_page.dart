@@ -565,37 +565,29 @@ class _HardwarePageState extends State<HardwarePage> {
   }
 
   Widget _buildSections(Map<String, dynamic> data) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        // 一页展示优先：窗口够高时显示「其他设备」，矮窗口直接不显示，
-        // 免得为了多一行设备把整页顶出屏幕。
-        final showOtherDevices = constraints.maxHeight >= 750;
-        return SingleChildScrollView(
-          controller: _scrollController,
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.pageGutter,
-            AppSpacing.xs,
-            AppSpacing.pageGutter,
-            AppSpacing.lg,
-          ),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 1560),
-              child: RepaintBoundary(
-                key: _captureKey,
-                child: ValueListenableBuilder<HardwareUsage?>(
-                  valueListenable: _usageSampler,
-                  builder: (context, usage, _) => HardwareDashboard(
-                    data: data,
-                    usage: _controller.hasImportedHardware ? null : usage,
-                    showOtherDevices: showOtherDevices,
-                  ),
-                ),
+    return SingleChildScrollView(
+      controller: _scrollController,
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.pageGutter,
+        AppSpacing.xs,
+        AppSpacing.pageGutter,
+        AppSpacing.lg,
+      ),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1560),
+          child: RepaintBoundary(
+            key: _captureKey,
+            child: ValueListenableBuilder<HardwareUsage?>(
+              valueListenable: _usageSampler,
+              builder: (context, usage, _) => HardwareDashboard(
+                data: data,
+                usage: _controller.hasImportedHardware ? null : usage,
               ),
             ),
           ),
-        );
-      },
+        ),
+      ),
     );
   }
 

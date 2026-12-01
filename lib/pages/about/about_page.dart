@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:quickefi/pages/shared/widgets/app_ui.dart';
 import 'package:quickefi/pages/update_check.dart';
 import 'package:quickefi/utils/app_design.dart';
@@ -208,23 +209,15 @@ class _AboutPageState extends State<AboutPage> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Row(
-                                    children: [
-                                      _panelTitle(theme, '支持项目'),
-                                      const SizedBox(width: 4),
-                                      const InfoDot(
-                                        message: '整理规则、适配新硬件、测试与修复都需要持续的业余时间。'
-                                            '金额不重要，认可本身就能让项目继续。',
-                                        size: 13,
-                                      ),
-                                    ],
-                                  ),
+                                  _panelTitle(theme, '帮助支持'),
                                   const SizedBox(height: AppSpacing.sm),
                                   Text(
-                                    '如果 QuickEFI 帮到了你，可以请原作者喝杯奶茶。',
+                                    '遇到问题可以先看「常见问题」；仍未解决时进 QQ 群交流，'
+                                    '提问请附上硬件信息（可直接在硬件信息页点「复制」）。',
                                     style: theme.textTheme.bodySmall?.copyWith(
                                       color:
                                           theme.colorScheme.onSurfaceVariant,
+                                      height: 1.6,
                                     ),
                                   ),
                                   const SizedBox(height: AppSpacing.md),
@@ -234,59 +227,58 @@ class _AboutPageState extends State<AboutPage> {
                                     children: [
                                       _contactChip(
                                         context,
-                                        Icons.chat_bubble_outline_rounded,
-                                        'QQ 766264141',
+                                        Icons.groups_rounded,
+                                        'QQ 群 773762093（一群）',
                                       ),
                                       _contactChip(
                                         context,
-                                        Icons.wechat_rounded,
-                                        '微信 JeoJay127',
-                                      ),
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 8,
-                                          vertical: 5,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          borderRadius: BorderRadius.circular(
-                                            AppRadius.pill,
-                                          ),
-                                          border: Border.all(
-                                            color: palette.hairline,
-                                          ),
-                                        ),
-                                        child: Row(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            Icon(
-                                              Icons.warning_amber_rounded,
-                                              size: 13,
-                                              color: palette.warning,
-                                            ),
-                                            const SizedBox(width: 4),
-                                            Text(
-                                              '仅以上两种收款方式',
-                                              style: theme.textTheme.labelSmall
-                                                  ?.copyWith(
-                                                color: theme.colorScheme
-                                                    .onSurfaceVariant,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
+                                        Icons.groups_rounded,
+                                        'QQ 群 747320154（二群）',
                                       ),
                                     ],
                                   ),
                                 ],
                               ),
                             ),
-                            const SizedBox(width: AppSpacing.xl),
-                            Row(
-                              children: [
-                                _qr(context, 'donate_alipay', '支付宝'),
-                                const SizedBox(width: AppSpacing.md),
-                                _qr(context, 'donate_wechat', '微信'),
-                              ],
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.md),
+                      _panel(
+                        theme,
+                        palette,
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: [
+                            Icon(
+                              Icons.gavel_rounded,
+                              size: 18,
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                            const SizedBox(width: AppSpacing.sm),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  _panelTitle(theme, '许可证'),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    'GNU Affero 通用公共许可证第 3 版（AGPL-3.0）',
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                      color:
+                                          theme.colorScheme.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            OutlinedButton.icon(
+                              onPressed: () => _showLicense(context),
+                              icon: const Icon(
+                                Icons.article_outlined,
+                                size: 16,
+                              ),
+                              label: const Text('查看许可证'),
                             ),
                           ],
                         ),
@@ -369,33 +361,44 @@ class _AboutPageState extends State<AboutPage> {
     );
   }
 
-  Widget _qr(BuildContext context, String asset, String label) {
-    final theme = Theme.of(context);
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          padding: const EdgeInsets.all(6),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(AppRadius.sm),
-            border: Border.all(color: AppPalette.of(context).hairline),
+  /// 弹出完整 AGPL-3.0 许可证正文（来自 assets/licenses/AGPL-3.0.txt）。
+  Future<void> _showLicense(BuildContext context) async {
+    var text = '';
+    try {
+      text = await rootBundle.loadString('assets/licenses/AGPL-3.0.txt');
+    } catch (_) {
+      text = '许可证文件缺失，请查看仓库根目录的 LICENSE 文件。';
+    }
+    if (!context.mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) {
+        final theme = Theme.of(dialogContext);
+        return AlertDialog(
+          title: const Text('GNU AGPL-3.0 许可证'),
+          content: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 720, maxHeight: 520),
+            child: Scrollbar(
+              thumbVisibility: true,
+              child: SingleChildScrollView(
+                child: SelectableText(
+                  text,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    height: 1.6,
+                    fontFamily: 'MapleMono-SC-NF',
+                  ),
+                ),
+              ),
+            ),
           ),
-          child: LoadAssetsImage(
-            asset,
-            format: ImageFormat.png,
-            width: 118,
-            height: 156,
-          ),
-        ),
-        const SizedBox(height: 5),
-        Text(
-          label,
-          style: theme.textTheme.labelSmall?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
-        ),
-      ],
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('关闭'),
+            ),
+          ],
+        );
+      },
     );
   }
 }
