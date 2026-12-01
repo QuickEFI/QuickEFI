@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:quickefi/pages/manual/manual_config_controller.dart';
-import 'package:quickefi/pages/manual/sections/motherboard_section.dart';
 import 'package:quickefi/pages/manual/widgets/platform/amd.dart';
 import 'package:quickefi/pages/manual/widgets/platform/cpu.dart';
 import 'package:quickefi/pages/manual/widgets/platform/laptop.dart';
@@ -166,14 +165,6 @@ class PlatformBaseSectionView extends StatelessWidget {
               ],
             ),
             const SizedBox(height: AppSpacing.xxl),
-            // ── 主板型号配置（独立分组，最后应用，不被平台预设覆盖）─
-            const ConfigDeck(
-              index: '02',
-              title: '主板预设',
-              children: [
-                MotherboardSectionView(),
-              ],
-            ),
           ],
         );
       },

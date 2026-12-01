@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:quickefi/pages/manual/sections/connectivity_section.dart';
 import 'package:quickefi/pages/manual/sections/graphics_section.dart';
+import 'package:quickefi/pages/manual/sections/motherboard_section.dart';
 import 'package:quickefi/pages/manual/sections/other_section.dart';
 import 'package:quickefi/pages/manual/sections/platform_base_section.dart';
 
@@ -22,6 +23,10 @@ class ManualSections {
     ManualSectionTab(
       label: '平台',
       content: PlatformBaseSectionView(),
+    ),
+    ManualSectionTab(
+      label: '预设',
+      content: MotherboardSectionView(),
     ),
     ManualSectionTab(
       label: '核显',
