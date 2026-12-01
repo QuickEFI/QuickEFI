@@ -48,7 +48,9 @@ class _BootSectionViewState extends State<BootSectionView>
         final controller = context.read<ManualConfigController>();
         final model = controller.model;
 
-        return CategorizedTabView(
+        return SizedBox(
+          height: 560,
+          child: CategorizedTabView(
           controller: _tabs,
           tabs: const [
             Tab(text: '启动参数'),
@@ -75,6 +77,7 @@ class _BootSectionViewState extends State<BootSectionView>
               ),
             ),
           ],
+          ),
         );
       },
     );
@@ -95,7 +98,8 @@ class KextSectionView extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             _KextGuidance(),
-            Expanded(
+            SizedBox(
+              height: 520,
               child: OptionalKextWidget(revision: revision),
             ),
           ],
@@ -198,9 +202,23 @@ void applyKernelChange(ManualConfigController controller, Object? value) {
   }
 }
 
-/// 其它：品牌、特殊主板、SIP、CPU 改名、UI 缩放、ACPI 与 UEFI。
-class MiscSectionView extends StatelessWidget {
+/// 其它：SIP/显示、电源与存储、ACPI 与 UEFI 三个子页。
+class MiscSectionView extends StatefulWidget {
   const MiscSectionView({super.key});
+
+  @override
+  State<MiscSectionView> createState() => _MiscSectionViewState();
+}
+
+class _MiscSectionViewState extends State<MiscSectionView>
+    with SingleTickerProviderStateMixin {
+  late final TabController _tabs = TabController(length: 3, vsync: this);
+
+  @override
+  void dispose() {
+    _tabs.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -211,77 +229,124 @@ class MiscSectionView extends StatelessWidget {
         final controller = context.read<ManualConfigController>();
         final model = controller.model;
 
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: AppSpacing.md,
-          children: [
-            CSRWidget(
-              csrsetting: NvramSettingsAccessor.getCsrSetting(model),
-              onChanged: (csrsetting) {
-                controller.update((editor) {
-                  editor.updateCSRSetting(csrsetting);
-                });
-              },
+        return SizedBox(
+          height: 620,
+          child: CategorizedTabView(
+            controller: _tabs,
+            tabs: const [
+              Tab(text: '系统'),
+              Tab(text: '电源与存储'),
+              Tab(text: 'ACPI 与 UEFI'),
+            ],
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.pageGutter,
+              AppSpacing.xs,
+              AppSpacing.pageGutter,
+              AppSpacing.sm,
             ),
-            RenameCPUNameWidget(
-              processorType: model.processorType,
-              cpuName: NvramSettingsAccessor.getCustomCpuName(model),
-              onChanged: (processorType, cpuName) {
-                controller.update((editor) {
-                  editor.updateProcessorType(processorType, cpuName ?? "");
-                });
-              },
-            ),
-            UIScaleWidget(
-              uiScale: NvramSettingsAccessor.getUiScale(model),
-              onChanged: (uiScale) {
-                controller.update((editor) {
-                  editor.updateUIScale(uiScale);
-                });
-              },
-            ),
-            // 电源管理与 SSD Trim 策略：从 KEXT 页移到这里。
-            KernelWidget(
-              kernel: model.kernel,
-              section: KernelSection.powerTrimOnly,
-              onChanged: (value) => applyKernelChange(controller, value),
-            ),
-            AcpiSsdtWidget(
-              acpi: model.acpi,
-              onChanged: (value) {
-                if (value is List<AcpiAddItem>) {
-                  controller.update(
-                    (editor) => editor.updateExtraSSDTs(value),
-                  );
-                } else if (value is List<AcpiPatchItem>) {
-                  controller.update(
-                    (editor) => editor.updateAcpiPatchItems(value),
-                  );
-                }
-              },
-            ),
-            UEFIWidget(
-              uefi: model.uefi,
-              efiDriverOptions: controller.configService.efiDriverCatalog,
-              onChanged: (value) {
-                if (value is String) {
-                  controller.update(
-                    (editor) => editor.updateHfsDriverByPath(value),
-                  );
-                } else if (value is UefiOutput) {
-                  controller.update(
-                    (editor) => editor.updateUEFIOutput(value),
-                  );
-                } else if (value is UefiQuirks) {
-                  controller.update(
-                    (editor) => editor.updateUEFIQuirks(value),
-                  );
-                }
-              },
-            ),
-          ],
+            children: [
+              _MiscPage(
+                children: [
+                  CSRWidget(
+                    csrsetting: NvramSettingsAccessor.getCsrSetting(model),
+                    onChanged: (csrsetting) {
+                      controller.update((editor) {
+                        editor.updateCSRSetting(csrsetting);
+                      });
+                    },
+                  ),
+                  RenameCPUNameWidget(
+                    processorType: model.processorType,
+                    cpuName: NvramSettingsAccessor.getCustomCpuName(model),
+                    onChanged: (processorType, cpuName) {
+                      controller.update((editor) {
+                        editor.updateProcessorType(
+                          processorType,
+                          cpuName ?? '',
+                        );
+                      });
+                    },
+                  ),
+                  UIScaleWidget(
+                    uiScale: NvramSettingsAccessor.getUiScale(model),
+                    onChanged: (uiScale) {
+                      controller.update((editor) {
+                        editor.updateUIScale(uiScale);
+                      });
+                    },
+                  ),
+                ],
+              ),
+              _MiscPage(
+                children: [
+                  KernelWidget(
+                    kernel: model.kernel,
+                    section: KernelSection.powerTrimOnly,
+                    onChanged: (value) =>
+                        applyKernelChange(controller, value),
+                  ),
+                ],
+              ),
+              _MiscPage(
+                children: [
+                  AcpiSsdtWidget(
+                    acpi: model.acpi,
+                    onChanged: (value) {
+                      if (value is List<AcpiAddItem>) {
+                        controller.update(
+                          (editor) => editor.updateExtraSSDTs(value),
+                        );
+                      } else if (value is List<AcpiPatchItem>) {
+                        controller.update(
+                          (editor) => editor.updateAcpiPatchItems(value),
+                        );
+                      }
+                    },
+                  ),
+                  UEFIWidget(
+                    uefi: model.uefi,
+                    efiDriverOptions: controller.configService.efiDriverCatalog,
+                    onChanged: (value) {
+                      if (value is String) {
+                        controller.update(
+                          (editor) => editor.updateHfsDriverByPath(value),
+                        );
+                      } else if (value is UefiOutput) {
+                        controller.update(
+                          (editor) => editor.updateUEFIOutput(value),
+                        );
+                      } else if (value is UefiQuirks) {
+                        controller.update(
+                          (editor) => editor.updateUEFIQuirks(value),
+                        );
+                      }
+                    },
+                  ),
+                ],
+              ),
+            ],
+          ),
         );
       },
+    );
+  }
+}
+
+/// 子页容器：内容过多时自身滚动。
+class _MiscPage extends StatelessWidget {
+  const _MiscPage({required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.only(bottom: AppSpacing.lg),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: AppSpacing.md,
+        children: children,
+      ),
     );
   }
 }
