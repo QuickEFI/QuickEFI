@@ -1,10 +1,9 @@
-import 'package:fluent_ui/fluent_ui.dart' hide Checkbox, FilledButton;
+import 'package:fluent_ui/fluent_ui.dart' hide Checkbox, FilledButton, Tab;
 import 'package:flutter/material.dart' hide Colors, Tooltip;
 import 'package:oktoast/oktoast.dart';
 import 'package:quickefi/pages/shared/widgets/expander_card.dart';
 import 'package:quickefi/utils/config/models/motherboard/mbconf_model.dart';
 import 'package:quickefi/utils/config/support/mbconf_service.dart';
-import 'package:quickefi/widgets/radio_option_group.dart';
 
 /// 主板型号选择 + 可勾选条目应用 Widget
 /// 外观与 SMBIOS、核显等区块保持一致（ExpanderCard + ComboBox）
@@ -23,6 +22,7 @@ class _MotherboardSelectorWidgetState
   List<MbConfPlatform> _platforms = [];
   bool _navLoading = true;
 
+  String? _cpuVendor;
   String? _selPlatform;
   String? _selVendor;
   String? _selModel;
@@ -60,6 +60,24 @@ class _MotherboardSelectorWidgetState
             List.generate(entry?.items.length ?? 0, (i) => i));
       });
     }
+  }
+
+  List<MbConfPlatform> get filteredPlatforms => _cpuVendor == null
+      ? _platforms
+      : _platforms
+          .where((p) => p.name.toLowerCase().startsWith(
+              _cpuVendor == 'AMD' ? 'amd' : 'intel'))
+          .toList();
+
+  void _onCpuVendorChanged(String? v) {
+    setState(() {
+      _cpuVendor = v;
+      _selPlatform = null;
+      _selVendor = null;
+      _selModel = null;
+      _entry = null;
+      _checked = {};
+    });
   }
 
   void _onPlatformChanged(String? v) {
@@ -164,7 +182,7 @@ class _MotherboardSelectorWidgetState
             ],
           ),
           const SizedBox(height: 12),
-          // ── 三级 ComboBox ────────────────────────────────────
+          // ── 厂商 → 平台 → 品牌 → 型号 ─────────────────────────
           if (_navLoading)
             const Center(child: ProgressRing())
           else
@@ -173,36 +191,47 @@ class _MotherboardSelectorWidgetState
               runSpacing: 8,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                // 平台类型：分段单选，替代原来的下拉
-                if (_platforms.isNotEmpty)
-                  RadioOptionGroup(
-                    groupValue: _selPlatform ?? '',
-                    options: [
-                      for (final platform in _platforms)
-                        RadioOptionData(
-                          value: platform.name,
-                          label: platform.name,
-                        ),
-                    ],
-                    onChanged: _onPlatformChanged,
-                  ),
-                // 品牌：分段单选，随平台类型切换
-                if (vendorList.isNotEmpty)
-                  RadioOptionGroup(
-                    groupValue: _selVendor ?? '',
-                    options: [
-                      for (final vendor in vendorList)
-                        RadioOptionData(
-                          value: vendor.name,
-                          label: vendor.name,
-                        ),
-                    ],
-                    onChanged: _onVendorChanged,
-                  ),
+                // CPU 厂商：先过滤 Intel / AMD
+                _buildComboBox<String>(
+                  label: 'CPU 厂商',
+                  width: 120,
+                  value: _cpuVendor,
+                  items: const [
+                    ComboBoxItem(value: 'Intel', child: Text('Intel')),
+                    ComboBoxItem(value: 'AMD', child: Text('AMD')),
+                  ],
+                  onChanged: _onCpuVendorChanged,
+                ),
+                // 平台代数：按厂商过滤
+                _buildComboBox<String>(
+                  label: '平台代数',
+                  width: 260,
+                  value: _selPlatform,
+                  items: filteredPlatforms
+                      .map((p) => ComboBoxItem(
+                          value: p.name,
+                          child: Text(p.name,
+                              overflow: TextOverflow.ellipsis)))
+                      .toList(),
+                  onChanged: filteredPlatforms.isEmpty
+                      ? null
+                      : _onPlatformChanged,
+                ),
+                // 品牌
+                _buildComboBox<String>(
+                  label: '品牌',
+                  width: 140,
+                  value: _selVendor,
+                  items: vendorList
+                      .map((v) =>
+                          ComboBoxItem(value: v.name, child: Text(v.name)))
+                      .toList(),
+                  onChanged: vendorList.isEmpty ? null : _onVendorChanged,
+                ),
                 // 主板型号
                 _buildComboBox<String>(
                   label: '主板型号',
-                  width: 320,
+                  width: 300,
                   value: _selModel,
                   items: modelList
                       .map((m) => ComboBoxItem(
@@ -278,10 +307,41 @@ class _MotherboardSelectorWidgetState
         children: [
           // 全选行
           _buildSelectAllRow(allSel, noneSel, items.length),
-          const SizedBox(height: 4),
-          // 各分组
-          ...grouped.entries
-              .map((e) => _buildGroup(e.key, e.value, items)),
+          const SizedBox(height: 6),
+          // 各分组：改用 Tab，避免长列表被挤出可视区
+          SizedBox(
+            height: 260,
+            child: DefaultTabController(
+              length: grouped.entries.length,
+              child: Column(
+                children: [
+                  TabBar(
+                    isScrollable: true,
+                    tabAlignment: TabAlignment.start,
+                    dividerHeight: 1,
+                    labelPadding:
+                        const EdgeInsets.symmetric(horizontal: 10),
+                    tabs: [
+                      for (final e in grouped.entries)
+                        Tab(
+                          text: '${_catLabel(e.key)} ${e.value.length}',
+                        ),
+                    ],
+                  ),
+                  Expanded(
+                    child: TabBarView(
+                      children: [
+                        for (final e in grouped.entries)
+                          SingleChildScrollView(
+                            child: _buildGroup(e.key, e.value, items),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
           const SizedBox(height: 8),
           // 应用按钮
           _buildApplyBar(),
