@@ -6,6 +6,8 @@ import 'package:quickefi/pages/manual/widgets/graphics/igpu.dart';
 import 'package:quickefi/pages/shared/widgets/kext_group_choice_list.dart';
 import 'package:quickefi/pages/shared/widgets/title_card.dart';
 import 'package:quickefi/utils/app_design.dart';
+import 'package:quickefi/utils/hardware/analysis/hardware_analysis.dart';
+import 'package:quickefi/utils/hardware/hardware_info.dart';
 import 'package:quickefi/utils/config/config_model.dart';
 import 'package:quickefi/utils/config/models/enums/platform_type_enum.dart';
 import 'package:quickefi/utils/config/models/kernel/kernel_kext.dart';
@@ -203,10 +205,18 @@ class _MissingDeviceNotice extends StatelessWidget {
   }
 }
 
-class DgpuSectionView extends StatelessWidget {
+class DgpuSectionView extends StatefulWidget {
   const DgpuSectionView({super.key, this.embedded = false});
 
   final bool embedded;
+
+  @override
+  State<DgpuSectionView> createState() => _DgpuSectionViewState();
+}
+
+class _DgpuSectionViewState extends State<DgpuSectionView> {
+  /// 未检测到独显时，用户主动「仍要编辑」才会展开编辑区。
+  bool _forceEdit = false;
 
   @override
   Widget build(BuildContext context) {
@@ -217,9 +227,19 @@ class DgpuSectionView extends StatelessWidget {
         final controller = context.read<ManualConfigController>();
         final model = controller.model;
 
+        if (!_hasDiscreteGpu() && !_forceEdit) {
+          return _MissingDeviceNotice(
+            title: '未检测到独立显卡',
+            message: '当前硬件报告里没有独立显卡，默认不会写入独显参数与驱动。'
+                '如果确实要手动配置（例如显卡未插好或换了卡），可以直接编辑，'
+                '驱动方式默认保持「不驱动」，需要你自行选择才会生效。',
+            onForceEdit: () => setState(() => _forceEdit = true),
+          );
+        }
+
         return RepaintBoundary(
           child: DgpuWidget(
-            embedded: embedded,
+            embedded: widget.embedded,
             nootRXSelected: controller.configService.useNootRXKext,
             nvidiaSelected: BootArgsAccessor.contains(
               model,
@@ -266,6 +286,29 @@ class DgpuSectionView extends StatelessWidget {
         );
       },
     );
+  }
+
+  /// 没有硬件报告时不做限制，交给用户自己判断。
+  bool _hasDiscreteGpu() {
+    final data = HardwareInfo.rawInfo;
+    if (data == null) return true;
+    final raw = data['GPU'];
+    final entries = <Map<String, dynamic>>[];
+    if (raw is Map) {
+      for (final value in raw.values) {
+        entries.add(safeMap(value));
+      }
+    } else if (raw is List) {
+      for (final value in raw) {
+        entries.add(safeMap(value));
+      }
+    }
+    if (entries.isEmpty) return false;
+    return entries.any((gpu) {
+      final type = safeStr(gpu['Device Type']).toLowerCase();
+      if (type.contains('discrete') || type.contains('独立')) return true;
+      return type.isEmpty;
+    });
   }
 }
 
