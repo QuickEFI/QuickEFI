@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:quickefi/pages/manual/manual_config_controller.dart';
+import 'package:quickefi/pages/shared/widgets/categorized_tab_view.dart';
 import 'package:quickefi/pages/manual/widgets/options/acpi_ssdt_widget.dart';
 import 'package:quickefi/pages/manual/widgets/options/boot_args.dart';
 import 'package:quickefi/pages/manual/widgets/options/booter_widget.dart';
@@ -22,9 +23,23 @@ import 'package:quickefi/utils/config/models/uefi/uefi_output.dart';
 import 'package:quickefi/utils/config/models/uefi/uefi_quirks.dart';
 import 'package:quickefi/utils/config/presets/sections/config_booter.dart';
 
-/// 引导：启动参数 + Booter Quirks。
-class BootSectionView extends StatelessWidget {
+/// 引导：启动参数 / 卡EB修复 两个子页。
+class BootSectionView extends StatefulWidget {
   const BootSectionView({super.key});
+
+  @override
+  State<BootSectionView> createState() => _BootSectionViewState();
+}
+
+class _BootSectionViewState extends State<BootSectionView>
+    with SingleTickerProviderStateMixin {
+  late final TabController _tabs = TabController(length: 2, vsync: this);
+
+  @override
+  void dispose() {
+    _tabs.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -35,19 +50,31 @@ class BootSectionView extends StatelessWidget {
         final controller = context.read<ManualConfigController>();
         final model = controller.model;
 
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: AppSpacing.md,
+        return CategorizedTabView(
+          controller: _tabs,
+          tabs: const [
+            Tab(text: '启动参数'),
+            Tab(text: '卡EB修复'),
+          ],
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.pageGutter,
+            AppSpacing.xs,
+            AppSpacing.pageGutter,
+            AppSpacing.sm,
+          ),
           children: [
             BootArgs(revision: revision),
-            BooterWidget(
-              booterQuirkTypes: ConfigBooter.booterQuirkTypes,
-              booter: model.booter,
-              onChanged: (value) {
-                controller.update(
-                  (editor) => editor.updateBooterQuirks(value),
-                );
-              },
+            Padding(
+              padding: const EdgeInsets.only(top: AppSpacing.xs),
+              child: BooterWidget(
+                booterQuirkTypes: ConfigBooter.booterQuirkTypes,
+                booter: model.booter,
+                onChanged: (value) {
+                  controller.update(
+                    (editor) => editor.updateBooterQuirks(value),
+                  );
+                },
+              ),
             ),
           ],
         );
