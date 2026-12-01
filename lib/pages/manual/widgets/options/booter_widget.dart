@@ -23,7 +23,7 @@ class BooterWidget extends StatefulWidget {
 }
 
 class _BooterWidgetState extends State<BooterWidget> {
-  static const String _schemeDefault = '方案一';
+  static const String _schemeDefault = '不启用';
   static const String _schemeInverse = '方案二';
   static const String _schemeInverseWithVirtualMap = '方案三';
   static const String _schemeAllEnabled = '方案四';
@@ -106,7 +106,7 @@ class _BooterWidgetState extends State<BooterWidget> {
             mainAxisSize: MainAxisSize.min,
             spacing: 8.0,
             children: [
-              const Text('卡EB修复(可选项 - 通常默认即可):'),
+              const Text('卡EB修复（默认不启用，遇到卡 EB 再逐项打开）:'),
               RadioOptionGroup(
                 groupValue: _selectedScheme,
                 options: const [
