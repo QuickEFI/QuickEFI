@@ -7,14 +7,19 @@ import 'package:quickefi/utils/config/models/kernel/kernel_quirks.dart';
 import 'package:quickefi/pages/shared/widgets/choice_list.dart';
 import 'package:quickefi/pages/shared/widgets/scrollable_choice_list_panel.dart';
 
+/// 内核设置的分组：内核页只放 Patch/Quirks，电源与 Trim 归到「其它」。
+enum KernelSection { all, kernelOnly, powerTrimOnly }
+
 class KernelWidget extends StatefulWidget {
   const KernelWidget({
     super.key,
     required this.kernel,
     required this.onChanged,
+    this.section = KernelSection.all,
   });
   final Kernel kernel;
   final ValueChanged onChanged;
+  final KernelSection section;
 
   @override
   State<KernelWidget> createState() => _KernelWidgetState();
@@ -63,14 +68,28 @@ class _KernelWidgetState extends State<KernelWidget> {
 
   @override
   Widget build(BuildContext context) {
-    return ScrollableChoiceListPanel(
-      children: [
-        _buildKernelPatchesChoiceList(),
-        _buildDummyPowerManagementChoiceList(),
-        _buildTrimChoiceList(),
-        _buildQuirksChoiceList(),
-      ],
-    );
+    return switch (widget.section) {
+      KernelSection.kernelOnly => ScrollableChoiceListPanel(
+          children: [
+            _buildKernelPatchesChoiceList(),
+            _buildQuirksChoiceList(),
+          ],
+        ),
+      KernelSection.powerTrimOnly => ScrollableChoiceListPanel(
+          children: [
+            _buildDummyPowerManagementChoiceList(),
+            _buildTrimChoiceList(),
+          ],
+        ),
+      KernelSection.all => ScrollableChoiceListPanel(
+          children: [
+            _buildKernelPatchesChoiceList(),
+            _buildDummyPowerManagementChoiceList(),
+            _buildTrimChoiceList(),
+            _buildQuirksChoiceList(),
+          ],
+        ),
+    };
   }
 
   Widget _buildDummyPowerManagementChoiceList() {

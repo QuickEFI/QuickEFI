@@ -81,7 +81,7 @@ class _BootSectionViewState extends State<BootSectionView>
   }
 }
 
-/// KEXT：额外驱动 + Kernel 设置。
+/// KEXT：额外驱动。
 class KextSectionView extends StatelessWidget {
   const KextSectionView({super.key});
 
@@ -91,36 +91,42 @@ class KextSectionView extends StatelessWidget {
       selector: (_, controller) =>
           controller.normalRevision + controller.platformBaseRevision,
       builder: (context, revision, __) {
+        return OptionalKextWidget(revision: revision);
+      },
+    );
+  }
+}
+
+/// 内核：Kernel Patch 与 Quirks 单独成页。
+class KernelSectionView extends StatelessWidget {
+  const KernelSectionView({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Selector<ManualConfigController, int>(
+      selector: (_, controller) =>
+          controller.normalRevision + controller.platformBaseRevision,
+      builder: (context, revision, __) {
         final controller = context.read<ManualConfigController>();
         final model = controller.model;
-
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: AppSpacing.md,
-          children: [
-            OptionalKextWidget(revision: revision),
-            KernelWidget(
-              kernel: model.kernel,
-              onChanged: (value) {
-                if (value is KernelQuirks) {
-                  controller.update(
-                    (editor) => editor.updateKernelQuirks(value),
-                  );
-                } else if (value is KernelEmulate) {
-                  controller.update(
-                    (editor) => editor.updateKernelEmulate(value),
-                  );
-                } else if (value is int) {
-                  controller.update(
-                    (editor) => editor.updateSetApfsTrimTimeoutValue(value),
-                  );
-                }
-              },
-            ),
-          ],
+        return KernelWidget(
+          kernel: model.kernel,
+          section: KernelSection.kernelOnly,
+          onChanged: (value) => applyKernelChange(controller, value),
         );
       },
     );
+  }
+}
+
+/// 内核相关变更统一入口，Avoid 重复的 if-else。
+void applyKernelChange(ManualConfigController controller, Object? value) {
+  if (value is KernelQuirks) {
+    controller.update((editor) => editor.updateKernelQuirks(value));
+  } else if (value is KernelEmulate) {
+    controller.update((editor) => editor.updateKernelEmulate(value));
+  } else if (value is int) {
+    controller.update((editor) => editor.updateSetApfsTrimTimeoutValue(value));
   }
 }
 
@@ -165,6 +171,12 @@ class MiscSectionView extends StatelessWidget {
                   editor.updateUIScale(uiScale);
                 });
               },
+            ),
+            // 电源管理与 SSD Trim 策略：从 KEXT 页移到这里。
+            KernelWidget(
+              kernel: model.kernel,
+              section: KernelSection.powerTrimOnly,
+              onChanged: (value) => applyKernelChange(controller, value),
             ),
             AcpiSsdtWidget(
               acpi: model.acpi,

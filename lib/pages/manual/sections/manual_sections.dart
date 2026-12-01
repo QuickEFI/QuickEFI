@@ -61,6 +61,10 @@ class ManualSections {
       content: KextSectionView(),
     ),
     ManualSectionTab(
+      label: '内核',
+      content: KernelSectionView(),
+    ),
+    ManualSectionTab(
       label: '其它',
       content: MiscSectionView(),
     ),
