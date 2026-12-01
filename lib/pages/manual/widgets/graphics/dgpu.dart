@@ -37,7 +37,7 @@ class _DgpuWidgetState extends State<DgpuWidget> with TickerProviderStateMixin {
   @override
   void initState() {
     super.initState();
-    tabName = ['Nvidia独显', 'AMD独显', 'AMD独显仿冒'];
+    tabName = ['Nvidia独显', 'AMD独显'];
     _tabController = TabController(vsync: this, length: tabName.length);
   }
 
@@ -56,16 +56,10 @@ class _DgpuWidgetState extends State<DgpuWidget> with TickerProviderStateMixin {
           ),
         ),
         StateKeepContainer(
-          child: AMDGPU(
+          child: _AmdPage(
             nootRXSelected: widget.nootRXSelected,
             onNootRXChanged: widget.onNootRXChanged,
-          ),
-        ),
-        StateKeepContainer(
-          child: FakeGPU(
-            onChanged: (dgpuPath, dgpuFakeID) {
-              widget.onFakeGPUChanged?.call(dgpuPath, dgpuFakeID);
-            },
+            onFakeGPUChanged: widget.onFakeGPUChanged,
           ),
         ),
       ];
@@ -100,6 +94,53 @@ class _DgpuWidgetState extends State<DgpuWidget> with TickerProviderStateMixin {
       controller: _tabController,
       tabs: tabs,
       children: pages,
+    );
+  }
+}
+
+/// AMD 独显：驱动参数与仿冒放在同一个 Tab 内，用子页区分。
+class _AmdPage extends StatefulWidget {
+  const _AmdPage({
+    this.nootRXSelected = false,
+    this.onNootRXChanged,
+    this.onFakeGPUChanged,
+  });
+
+  final bool nootRXSelected;
+  final ValueChanged<bool>? onNootRXChanged;
+  final Function(String, String)? onFakeGPUChanged;
+
+  @override
+  State<_AmdPage> createState() => _AmdPageState();
+}
+
+class _AmdPageState extends State<_AmdPage>
+    with SingleTickerProviderStateMixin {
+  late final TabController _tabs = TabController(length: 2, vsync: this);
+
+  @override
+  void dispose() {
+    _tabs.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return CategorizedTabView(
+      controller: _tabs,
+      tabs: const [Tab(text: '驱动参数'), Tab(text: '仿冒参数')],
+      padding: const EdgeInsets.fromLTRB(12, 6, 12, 8),
+      children: [
+        AMDGPU(
+          nootRXSelected: widget.nootRXSelected,
+          onNootRXChanged: widget.onNootRXChanged,
+        ),
+        FakeGPU(
+          onChanged: (dgpuPath, dgpuFakeID) {
+            widget.onFakeGPUChanged?.call(dgpuPath, dgpuFakeID);
+          },
+        ),
+      ],
     );
   }
 }
