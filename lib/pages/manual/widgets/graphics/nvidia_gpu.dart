@@ -4,12 +4,23 @@ import 'package:flutter/material.dart';
 import 'package:oktoast/oktoast.dart';
 import 'package:quickefi/pages/shared/widgets/app_ui.dart';
 import 'package:quickefi/utils/app_design.dart';
-import 'package:quickefi/utils/config/presets/sections/config_nvram.dart';
 import 'package:quickefi/utils/update/github_releases.dart';
 import 'package:quickefi/utils/update/nvidia_driver_service.dart';
 import 'package:quickefi/utils/update/oclp_download_service.dart';
 
-class NvidiaGPU extends StatelessWidget {
+enum _NvidiaMode {
+  none('不驱动', '不注入任何 NVIDIA 驱动参数；独显会被忽略或交给 WhateverGreen 处理。'),
+  kepler('开普勒免驱', 'Kepler（GT 6xx / 7xx）在 macOS 11 及以下原生免驱，更高版本需 OCLP 补丁；不写入额外参数。'),
+  webDriver('Web Driver', 'Fermi / Maxwell / Pascal 使用 NVIDIA Web Driver，最高 macOS 10.13；写入旧架构兼容参数。'),
+  nullMoth('NullMoth', 'GTX 16 / RTX 20-50（Turing 及更新）使用 NullMoth 1401，需要按下方按钮写入完整 EFI 配置。');
+
+  const _NvidiaMode(this.label, this.description);
+
+  final String label;
+  final String description;
+}
+
+class NvidiaGPU extends StatefulWidget {
   const NvidiaGPU({
     super.key,
     this.selected = false,
@@ -21,21 +32,40 @@ class NvidiaGPU extends StatelessWidget {
   final ValueChanged<bool>? onChanged;
   final ValueChanged<bool>? onApplyDriverConfig;
 
+  @override
+  State<NvidiaGPU> createState() => _NvidiaGPUState();
+}
+
+class _NvidiaGPUState extends State<NvidiaGPU> {
+  late _NvidiaMode _mode =
+      widget.selected ? _NvidiaMode.webDriver : _NvidiaMode.none;
+
   static const String _tip = '''
   Nvidia 支持的显卡系列：
   · Tesla（8000 - 300 系列）：原生最高 High Sierra 10.13.x，更高需 OCLP，不支持 Metal。
   · Kepler（600 - 800 系列）：原生最高 Big Sur 11.x，更高需 OCLP，支持 Metal。
   · Fermi / Maxwell / Pascal：Webdriver 最高 High Sierra 10.13.x，更新系统需兼容参数 + OCLP。
 
-  不支持的系列：GTX 16 系列、RTX 20/30/40/50 系列（Turing 及更新请使用下方 NullMoth 驱动）。
+  不支持的系列：GTX 16 系列、RTX 20/30/40/50 系列（Turing 及更新请使用 NullMoth 驱动）。
   OCLP 补丁仅用于旧架构，Apple Silicon 与 NVIDIA 新卡不在支持范围。
   ''';
+
+  void _select(_NvidiaMode mode) {
+    setState(() => _mode = mode);
+    switch (mode) {
+      case _NvidiaMode.webDriver:
+        widget.onChanged?.call(true);
+      case _NvidiaMode.none:
+      case _NvidiaMode.kepler:
+      case _NvidiaMode.nullMoth:
+        widget.onChanged?.call(false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final palette = AppPalette.of(context);
-    final option = ConfigNvram.ngfxcompat_ngfxgl_nvda_drv_vrl;
 
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(12, 6, 12, 12),
@@ -47,7 +77,7 @@ class NvidiaGPU extends StatelessWidget {
               Icon(Icons.memory_rounded, size: 16, color: palette.warning),
               const SizedBox(width: 6),
               Text(
-                'NVIDIA 旧架构（Fermi / Maxwell / Pascal）',
+                'NVIDIA 驱动方式',
                 style: theme.textTheme.titleSmall?.copyWith(
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
@@ -59,46 +89,29 @@ class NvidiaGPU extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             decoration: BoxDecoration(
-              color: theme.colorScheme.surfaceContainerLowest,
-              borderRadius: BorderRadius.circular(AppRadius.sm),
+              color: theme.colorScheme.surface,
+              borderRadius: BorderRadius.circular(AppRadius.md),
               border: Border.all(color: palette.hairline),
             ),
-            child: Row(
+            clipBehavior: Clip.antiAlias,
+            child: Column(
               children: [
-                Switch(
-                  value: selected,
-                  onChanged: (value) => onChanged?.call(value),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        '启用旧架构兼容参数',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      Text(
-                        option.arg,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: monoStyle(context, fontSize: 10.5).copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
+                for (var i = 0; i < _NvidiaMode.values.length; i++) ...[
+                  if (i > 0) Divider(height: 1, color: palette.hairline),
+                  _NvidiaModeTile(
+                    mode: _NvidiaMode.values[i],
+                    selected: _mode == _NvidiaMode.values[i],
+                    onTap: () => _select(_NvidiaMode.values[i]),
                   ),
-                ),
-                InfoDot(message: option.comment, size: 13),
+                ],
               ],
             ),
           ),
-          const SizedBox(height: 10),
-          _NullMothNvidiaCard(onApply: onApplyDriverConfig),
+          if (_mode == _NvidiaMode.nullMoth) ...[
+            const SizedBox(height: 10),
+            _NullMothNvidiaCard(onApply: widget.onApplyDriverConfig),
+          ],
         ],
       ),
     );
@@ -448,6 +461,71 @@ class _NullMothNvidiaCardState extends State<_NullMothNvidiaCard> {
             ),
           ],
         ],
+      ),
+    );
+  }
+}
+
+/// 单选行：左侧单选圆点 + 标题 + 说明，点击整行选择。
+class _NvidiaModeTile extends StatelessWidget {
+  const _NvidiaModeTile({
+    required this.mode,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final _NvidiaMode mode;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final palette = AppPalette.of(context);
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.md,
+          vertical: 8,
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Icon(
+                selected
+                    ? Icons.radio_button_checked_rounded
+                    : Icons.radio_button_unchecked_rounded,
+                size: 18,
+                color: selected ? palette.accent : palette.hairline,
+              ),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    mode.label,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    mode.description,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                      height: 1.5,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
