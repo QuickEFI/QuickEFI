@@ -7,7 +7,6 @@ import 'package:quickefi/pages/shared/widgets/scrollable_choice_list_panel.dart'
 import 'package:quickefi/pages/manual/widgets/connectivity/usb_wifi.dart';
 import 'package:quickefi/pages/manual/widgets/connectivity/wifi_type.dart';
 import 'package:quickefi/pages/shared/widgets/app_ui.dart';
-import 'package:quickefi/pages/shared/widgets/kext_select_dropdown.dart';
 import 'package:quickefi/utils/config/catalogs/bluetooth_nvram/bluetooth_nvram_option.dart';
 import 'package:quickefi/utils/config/models/kernel/kext_group.dart';
 import 'package:quickefi/utils/config/models/kernel/kernel_kext.dart';
@@ -155,7 +154,10 @@ class _WifiCardState extends State<WifiCard> {
   void _selectOnly(List<KernelKext> selected) {
     setState(() {
       intelSelectedChoices = selected
-          .where(intelAirportOptions.contains)
+          .where(
+            (kext) =>
+                intelAirportOptions.contains(kext) || kext == intelItlwmOption,
+          )
           .toList();
       bcmSelectedChoices =
           selected.where(BrcmWifi.removableKexts.contains).toList();
@@ -172,7 +174,17 @@ class _WifiCardState extends State<WifiCard> {
       _selectOnly([]);
       return;
     }
-    _selectOnly(selected);
+    // AirportItlwm 与 itlwm 二选一：按「新加进来的那个」决定保留哪一组。
+    final hasItlwm = selected.contains(intelItlwmOption);
+    final airports = selected
+        .where((kext) => intelAirportOptions.contains(kext))
+        .toList();
+    var result = selected;
+    if (hasItlwm && airports.isNotEmpty) {
+      final hadItlwm = intelSelectedChoices.contains(intelItlwmOption);
+      result = hadItlwm ? airports : [intelItlwmOption];
+    }
+    _selectOnly(result);
     widget.onUSBWiFiChange?.call(false);
   }
 
@@ -220,34 +232,15 @@ class _WifiCardState extends State<WifiCard> {
         child: ScrollableChoiceListPanel(
           children: [
             WifiTypeWidget(
-              choices: intelAirportOptions,
-              selectedChoices: intelSelectedChoices,
-              isMultipleSelection: false,
-              expandTitle: 'AirportItlwm 版本',
+              choices: [...intelAirportOptions, intelItlwmOption],
+              selectedChoices: [
+                ...intelSelectedChoices,
+                if (itlwmSelected) intelItlwmOption,
+              ],
+              isMultipleSelection: true,
+              expandTitle: 'Intel 无线网卡驱动',
               initiallyExpanded: true,
               onChanged: _handleIntelSelectionChange,
-            ),
-            const SizedBox(height: 8),
-            KextSelectDropdown(
-              label: 'itlwm（HeliPort）',
-              options: [intelItlwmOption],
-              selected: itlwmSelected ? intelItlwmOption : null,
-              allowNone: true,
-              info: '与 AirportItlwm 互斥；需要配合 HeliPort 客户端使用。',
-              onChanged: (kext) {
-                setState(() {
-                  intelSelectedChoices = [];
-                  bcmSelectedChoices = [];
-                  atherosSelectedChoices = [];
-                  mediatekSelectedChoices = [];
-                });
-                if (kext != null) {
-                  widget.onChanged([kext]);
-                  widget.onUSBWiFiChange?.call(false);
-                } else {
-                  widget.onChanged(const <KernelKext>[]);
-                }
-              },
             ),
           ],
         ),
