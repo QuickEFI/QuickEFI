@@ -125,7 +125,7 @@ class _UsbPageState extends State<UsbPage> {
                           _utbMapPath!,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: monoStyle(context, fontSize: 11).copyWith(
+                          style: monoStyle(context).copyWith(
                             color: theme.colorScheme.onSurfaceVariant,
                           ),
                         ),

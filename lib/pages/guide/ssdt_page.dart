@@ -639,7 +639,7 @@ class _SsdtPageState extends State<SsdtPage>
                         source.isEmpty ? 'ACPI 表：尚未提取' : source,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: monoStyle(context, fontSize: 11.5),
+                        style: monoStyle(context),
                       ),
                       trailing: Wrap(
                         spacing: AppSpacing.xs,

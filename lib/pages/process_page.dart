@@ -4,6 +4,7 @@ import 'package:desktop_drop/desktop_drop.dart';
 import 'package:flutter/material.dart';
 import 'package:oktoast/oktoast.dart';
 import 'package:path/path.dart' as path;
+import 'package:quickefi/pages/shared/widgets/app_frame.dart';
 import 'package:quickefi/pages/shared/widgets/app_ui.dart';
 import 'package:quickefi/utils/app_design.dart';
 import 'package:quickefi/utils/config/models/acpi/acpi.dart';
@@ -38,37 +39,28 @@ class _ProcessPageState extends State<ProcessPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Colors.transparent,
-      body: Column(
-        children: [
-          AppPageHeader(
-            title: '加工 EFI',
-            leading: const AppIconBadge(icon: Icons.tune_rounded),
-            trailing: FilledButton.icon(
-              onPressed: _importing ? null : _pickAndImportConfigModel,
-              icon: _importing
-                  ? const SizedBox(
-                      width: 14,
-                      height: 14,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.file_open_outlined, size: 17),
-              label: Text(_importing ? '正在导入…' : '导入 configModel'),
-            ),
-          ),
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.pageGutter,
-                0,
-                AppSpacing.pageGutter,
-                AppSpacing.lg,
-              ),
-              child: _buildContent(),
-            ),
-          ),
-        ],
+    return AppPageShell(
+      title: '加工 EFI',
+      icon: Icons.tune_rounded,
+      trailing: FilledButton.icon(
+        onPressed: _importing ? null : _pickAndImportConfigModel,
+        icon: _importing
+            ? const SizedBox(
+                width: 14,
+                height: 14,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            : const Icon(Icons.file_open_outlined, size: 17),
+        label: Text(_importing ? '正在导入…' : '导入 configModel'),
+      ),
+      body: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.pageGutter,
+          0,
+          AppSpacing.pageGutter,
+          AppSpacing.lg,
+        ),
+        child: _buildContent(),
       ),
     );
   }

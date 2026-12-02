@@ -430,7 +430,6 @@ class _ConfigModeBar extends StatelessWidget {
         child: Text(
           label,
           style: theme.textTheme.labelSmall?.copyWith(
-            fontSize: 12,
             fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
             color: selected
                 ? palette.accentStrong
@@ -830,7 +829,7 @@ class _ManualActionBar extends StatelessWidget {
                   path.isEmpty ? '选择输出目录' : path,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: monoStyle(context, fontSize: 11).copyWith(
+                  style: monoStyle(context).copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
                 ),

@@ -80,7 +80,6 @@ class _NvidiaGPUState extends State<NvidiaGPU> {
               Text(
                 'NVIDIA 驱动方式',
                 style: theme.textTheme.titleSmall?.copyWith(
-                  fontSize: 13,
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -247,18 +246,21 @@ class _NullMothNvidiaCardState extends State<_NullMothNvidiaCard> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                Text(
                   '将直接修改当前 OpenCore 配置，不依赖 1401 安装器：',
-                  style: TextStyle(fontSize: 12),
+                  style: Theme.of(context).textTheme.bodySmall,
                 ),
                 const SizedBox(height: 8),
-                const Text(
+                Text(
                   '· boot-args + SIP 430A0000 + SecureBootModel Disabled\n'
                   '· Lilu / AMFIPass，Lilu 置顶\n'
                   '· Kernel Block：com.apple.iokit.IONDRVSupport（Exclude）\n'
                   '· 移除 nv_disable=1 / -wegnoegpu / agdpmod=pikera\n'
                   '· WhateverGreen 存在时追加 gfxrst=4',
-                  style: TextStyle(fontSize: 11.5, height: 1.6),
+                  style: Theme.of(context)
+                      .textTheme
+                      .labelSmall
+                      ?.copyWith(height: 1.6),
                 ),
                 const SizedBox(height: 10),
                 CheckboxListTile(
@@ -267,13 +269,13 @@ class _NullMothNvidiaCardState extends State<_NullMothNvidiaCard> {
                   value: installerBar,
                   onChanged: (value) =>
                       setDialogState(() => installerBar = value ?? false),
-                  title: const Text(
+                  title: Text(
                     '安装阶段：使用小 BAR',
-                    style: TextStyle(fontSize: 12.5),
+                    style: Theme.of(context).textTheme.bodyMedium,
                   ),
-                  subtitle: const Text(
+                  subtitle: Text(
                     'ResizeAppleGpuBars=0、ResizeGpuBars=-1；系统装好后应改回原值',
-                    style: TextStyle(fontSize: 10.5),
+                    style: Theme.of(context).textTheme.labelSmall,
                   ),
                   controlAffinity: ListTileControlAffinity.leading,
                 ),
@@ -341,7 +343,6 @@ class _NullMothNvidiaCardState extends State<_NullMothNvidiaCard> {
                         Text(
                           'Turing / RTX 驱动',
                           style: theme.textTheme.titleSmall?.copyWith(
-                            fontSize: 13,
                             fontWeight: FontWeight.w600,
                           ),
                         ),

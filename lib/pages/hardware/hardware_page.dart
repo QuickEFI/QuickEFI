@@ -136,7 +136,12 @@ class _HardwarePageState extends State<HardwarePage> {
                 ? L10n.t('hardware.ready')
                 : L10n.t('hardware.waiting');
 
-        return AppPageHeader(
+        return Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              maxWidth: AppLayout.widePageMaxWidth,
+            ),
+            child: AppPageHeader(
           title: L10n.t('hardware.title'),
           leading: const AppIconBadge(icon: Icons.monitor_heart_outlined),
           trailing: Row(
@@ -298,6 +303,8 @@ class _HardwarePageState extends State<HardwarePage> {
                   ],
                 ),
             ],
+            ),
+            ),
           ),
         );
       },

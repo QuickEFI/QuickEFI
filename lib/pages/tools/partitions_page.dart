@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:oktoast/oktoast.dart';
+import 'package:quickefi/pages/shared/widgets/app_frame.dart';
 import 'package:quickefi/pages/shared/widgets/app_ui.dart';
 import 'package:quickefi/utils/app_design.dart';
 import 'package:quickefi/utils/device_util.dart';
@@ -74,8 +75,20 @@ class _PartitionsPageState extends State<PartitionsPage> {
     final theme = Theme.of(context);
     final palette = AppPalette.of(context);
 
-    return Scaffold(
-      backgroundColor: Colors.transparent,
+    return AppPageShell(
+      title: '分区挂载',
+      icon: Icons.storage_rounded,
+      trailing: TextButton.icon(
+        onPressed: _loading ? null : _load,
+        icon: _loading
+            ? const SizedBox(
+                width: 12,
+                height: 12,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            : const Icon(Icons.refresh_rounded, size: 16),
+        label: Text(_loading ? '读取中…' : '刷新'),
+      ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(
           AppSpacing.pageGutter,
@@ -84,26 +97,10 @@ class _PartitionsPageState extends State<PartitionsPage> {
           AppSpacing.xxl,
         ),
         children: [
-          AppPageHeader(
-            padding: const EdgeInsets.fromLTRB(0, AppSpacing.xl, 0, 0),
-            title: '分区挂载',
-            leading: const AppIconBadge(icon: Icons.storage_rounded),
-            trailing: TextButton.icon(
-              onPressed: _loading ? null : _load,
-              icon: _loading
-                  ? const SizedBox(
-                      width: 12,
-                      height: 12,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.refresh_rounded, size: 16),
-              label: Text(_loading ? '读取中…' : '刷新'),
-            ),
-          ),
           const SizedBox(height: AppSpacing.md),
           Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 960),
+              constraints: const BoxConstraints(maxWidth: AppLayout.pageMaxWidth),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -165,7 +162,7 @@ class _PartitionsPageState extends State<PartitionsPage> {
                                     : '未挂载',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: monoStyle(context, fontSize: 11),
+                                style: monoStyle(context),
                               ),
                               trailing: Wrap(
                                 spacing: AppSpacing.xs,

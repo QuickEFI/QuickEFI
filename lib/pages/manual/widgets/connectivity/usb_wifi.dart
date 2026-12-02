@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart' show Theme;
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:quickefi/pages/shared/widgets/app_ui.dart';
 import 'package:quickefi/pages/shared/widgets/choice_list.dart';
@@ -48,7 +49,8 @@ class _USBWiFiState extends State<USBWiFi> {
               ),
               Row(
                 children: [
-                  Text('支持范围', style: TextStyle(fontSize: 12)),
+                  Text('支持范围',
+                      style: Theme.of(context).textTheme.labelMedium),
                   const SizedBox(width: 3),
                   InfoDot(message: '$tip\n$usbWiFiDetails', size: 13),
                 ],

@@ -7,6 +7,7 @@ import 'package:oktoast/oktoast.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
+import 'package:quickefi/pages/shared/widgets/app_frame.dart';
 import 'package:quickefi/pages/shared/widgets/app_ui.dart';
 import 'package:quickefi/utils/app_design.dart';
 import 'package:quickefi/utils/file_util.dart';
@@ -111,30 +112,24 @@ class _OCLPTabPageState extends State<OCLPTabPage> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
-    return Scaffold(
-      backgroundColor: Colors.transparent,
-      body: Column(
-        children: [
-          AppPageHeader(
-            title: 'OCLP补丁',
-            leading: const AppIconBadge(icon: Icons.healing_outlined),
-            trailing: IconButton(
-              onPressed: _loadingKdk ? null : _loadKdk,
-              tooltip: '刷新 KDK 列表',
-              icon: const Icon(Icons.refresh_rounded, size: 18),
-            ),
-          ),
-          Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.pageGutter,
-                AppSpacing.sm,
-                AppSpacing.pageGutter,
-                AppSpacing.xxl,
-              ),
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 1100),
+    return AppPageShell(
+      title: 'OCLP补丁',
+      icon: Icons.healing_outlined,
+      trailing: IconButton(
+        onPressed: _loadingKdk ? null : _loadKdk,
+        tooltip: '刷新 KDK 列表',
+        icon: const Icon(Icons.refresh_rounded, size: 18),
+      ),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.pageGutter,
+          AppSpacing.sm,
+          AppSpacing.pageGutter,
+          AppSpacing.xxl,
+        ),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: AppLayout.pageMaxWidth),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -174,9 +169,7 @@ class _OCLPTabPageState extends State<OCLPTabPage> {
                         children: [
                           Text(
                             'KDK 下载',
-                            style: theme.textTheme.titleSmall?.copyWith(
-                              fontSize: 15,
-                            ),
+                            style: theme.textTheme.titleMedium?.copyWith(),
                           ),
                           const SizedBox(width: AppSpacing.sm),
                           Text(
@@ -215,9 +208,6 @@ class _OCLPTabPageState extends State<OCLPTabPage> {
                 ),
               ),
             ),
-          ),
-        ],
-      ),
     );
   }
 }
@@ -353,7 +343,7 @@ class _ToolCardState extends State<_ToolCard> {
             widget.name,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.titleSmall?.copyWith(fontSize: 14),
+            style: theme.textTheme.titleSmall?.copyWith(),
           ),
           const SizedBox(height: 2),
           Text(
@@ -515,7 +505,7 @@ class _KdkList extends StatelessWidget {
                           release.tag,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: monoStyle(context, fontSize: 11.5).copyWith(
+                          style: monoStyle(context).copyWith(
                             fontWeight: FontWeight.w600,
                           ),
                         ),
@@ -718,7 +708,7 @@ class _OclpCustomSourceState extends State<_OclpCustomSource> {
           children: [
             Text(
               '自定义 OCLP 源',
-              style: theme.textTheme.titleSmall?.copyWith(fontSize: 15),
+              style: theme.textTheme.titleMedium?.copyWith(),
             ),
             const SizedBox(width: AppSpacing.sm),
             if (url.isNotEmpty)
@@ -726,7 +716,7 @@ class _OclpCustomSourceState extends State<_OclpCustomSource> {
                 url,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: monoStyle(context, fontSize: 10.5).copyWith(
+                style: monoStyle(context).copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
               ),

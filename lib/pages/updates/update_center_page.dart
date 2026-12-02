@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:oktoast/oktoast.dart';
+import 'package:quickefi/pages/shared/widgets/app_frame.dart';
 import 'package:quickefi/pages/shared/widgets/app_ui.dart';
 import 'package:quickefi/pages/shared/widgets/config_deck.dart';
 import 'package:quickefi/utils/app_design.dart';
@@ -370,21 +371,12 @@ class _UpdateCenterPageState extends State<UpdateCenterPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Colors.transparent,
+    return AppPageShell(
+      title: '资源更新',
+      icon: Icons.cloud_download_outlined,
+      toolbar: _buildToolbar(context),
       body: Column(
         children: [
-          const AppPageHeader(
-            title: '资源更新',
-            leading: AppIconBadge(icon: Icons.cloud_download_outlined),
-            padding: EdgeInsets.fromLTRB(
-              AppSpacing.pageGutter,
-              AppSpacing.xl,
-              AppSpacing.pageGutter,
-              AppSpacing.sm,
-            ),
-          ),
-          _buildToolbar(context),
           if (_busy || _progress != null) _buildProgress(context),
           if (_error != null)
             Padding(
@@ -428,7 +420,7 @@ class _UpdateCenterPageState extends State<UpdateCenterPage> {
                 ),
                 child: Center(
                   child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 1080),
+                    constraints: const BoxConstraints(maxWidth: AppLayout.pageMaxWidth),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
@@ -576,7 +568,7 @@ class _UpdateCenterPageState extends State<UpdateCenterPage> {
                     ),
                     Text(
                       percent,
-                      style: monoStyle(context, fontSize: 10.5),
+                      style: monoStyle(context),
                     ),
                   ],
                 ),
@@ -851,7 +843,7 @@ class _UpdateCenterPageState extends State<UpdateCenterPage> {
             const SizedBox(width: 6),
             Text(
               '${groupEntries.length}',
-              style: monoStyle(context, fontSize: 9.5).copyWith(
+              style: monoStyle(context).copyWith(
                 color: Theme.of(context)
                     .colorScheme
                     .onSurfaceVariant
@@ -1158,8 +1150,7 @@ class _UpdateRow extends StatelessWidget {
                 children: [
                   Text(
                     label,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      fontSize: 12.5,
+                    style: theme.textTheme.bodyMedium?.copyWith(
                       fontWeight: FontWeight.w600,
                     ),
                   ),
@@ -1172,7 +1163,7 @@ class _UpdateRow extends StatelessWidget {
               if (subtitle != null && subtitle!.isNotEmpty)
                 Text(
                   subtitle!,
-                  style: monoStyle(context, fontSize: 10).copyWith(
+                  style: monoStyle(context).copyWith(
                     color: theme.colorScheme.onSurfaceVariant.withValues(
                       alpha: 0.7,
                     ),

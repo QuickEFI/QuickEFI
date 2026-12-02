@@ -421,7 +421,7 @@ class _MotherboardSelectorWidgetState extends State<MotherboardSelectorWidget> {
                     item.label,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: monoStyle(context, fontSize: 12).copyWith(
+                    style: monoStyle(context).copyWith(
                       color: checked
                           ? theme.colorScheme.onSurface
                           : theme.colorScheme.onSurface.withValues(alpha: 0.7),
@@ -432,8 +432,7 @@ class _MotherboardSelectorWidgetState extends State<MotherboardSelectorWidget> {
                       item.description.trim(),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        fontSize: 11,
+                      style: theme.textTheme.labelSmall?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
                     ),

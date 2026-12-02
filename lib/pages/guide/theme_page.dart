@@ -432,7 +432,7 @@ class _ThemePageState extends State<ThemePage>
                         url,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: monoStyle(context, fontSize: 11).copyWith(
+                        style: monoStyle(context).copyWith(
                           color: Theme.of(context).colorScheme.onSurfaceVariant,
                         ),
                       ),
@@ -590,13 +590,13 @@ class _ThemePageState extends State<ThemePage>
                             ),
                             title: Text(
                               p.basename(slot),
-                              style: const TextStyle(fontSize: 12.5),
+                              style: Theme.of(context).textTheme.bodyMedium,
                             ),
                             subtitle: Text(
                               p.dirname(slot),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: monoStyle(context, fontSize: 10),
+                              style: monoStyle(context),
                             ),
                             trailing: TextButton(
                               onPressed: () => _replaceSlot(slot),

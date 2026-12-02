@@ -220,16 +220,14 @@ class _SoundWidgetState extends State<SoundWidget> {
         children: [
           Text(
             "选择声卡布局ID(数据库:${AppleALCResolver.published} v${AppleALCResolver.version})",
-            style: TextStyle(
-              fontSize: 20,
+            style: Theme.of(context).textTheme.titleLarge?.copyWith(
               color: Theme.of(context).colorScheme.primary,
             ),
           ),
           Text(
             "(鼠标滑轮选择后,点击确定即可)",
-            style: TextStyle(
-              fontSize: 14,
-              color: Colors.grey[600],
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
             ),
           ),
         ],

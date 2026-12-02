@@ -94,15 +94,17 @@ class _EDIDPageState extends State<EDIDPage> {
           Text(
             tip,
             style: TextStyle(
-              fontSize: 14,
               fontWeight: FontWeight.w300,
               color: Colors.grey.shade500,
+              height: 1.5,
             ),
           ),
           const SizedBox(height: 10),
-          const Text(
+          Text(
             '注入显示器 EDID（通常为 256 位或 512 位）：',
-            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+            style: Theme.of(context).textTheme.titleSmall?.copyWith(
+              fontWeight: FontWeight.w600,
+            ),
           ),
           const SizedBox(height: 10),
           CustomTextField(
@@ -112,8 +114,7 @@ class _EDIDPageState extends State<EDIDPage> {
             expandWidth: true,
             keyboardType: TextInputType.text,
             hintText: '填写显示器 EDID（通常为 256 位或 512 位，自动处理换行、空格和逗号）',
-            hintStyle: TextStyle(
-              fontSize: 12,
+            hintStyle: Theme.of(context).textTheme.bodySmall?.copyWith(
               color: isDarkMode ? Colors.grey.shade500 : Colors.grey.shade400,
             ),
             border: OutlineInputBorder(

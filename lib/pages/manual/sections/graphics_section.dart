@@ -325,8 +325,7 @@ class _WhateverXeCard extends StatelessWidget {
               '它与 WhateverGreen 互斥，选中后会自动移除 WhateverGreen，并写入 -allow3d、-disablegfxfirmware '
               '与 csr-active-config=03080000. 安装系统后还需手动安装 WhateverXe Graphics 显卡包。'
               'Rocket Lake-S 的显示控制目前仍需额外支持。',
-              style: TextStyle(
-                fontSize: 12,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
                 color: Colors.grey[600],
                 height: 1.4,
               ),

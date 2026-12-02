@@ -148,7 +148,7 @@ class _SsdtSourceEditorState extends State<SsdtSourceEditor> {
                   maxLines: null,
                   expands: true,
                   textAlignVertical: TextAlignVertical.top,
-                  style: monoStyle(context, fontSize: 12.5),
+                  style: monoStyle(context),
                   inputFormatters: [
                     FilteringTextInputFormatter.deny(RegExp(r'\t')),
                   ],
@@ -266,7 +266,7 @@ class _PciDevicePickerState extends State<_PciDevicePicker> {
                             device.displayPath,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: monoStyle(context, fontSize: 10.5),
+                            style: monoStyle(context),
                           ),
                           trailing: AppPill(device.type, tone: AppTone.neutral),
                           onTap: () => Navigator.of(context).pop(device),

@@ -187,7 +187,7 @@ class _IgpuConnectorCustomizationState
             _template.supported
                 ? '当前Framebuffer: ${_template.framebufferId}。按WhateverGreen官方表生成 framebuffer-conX-alldata。'
                 : '当前Framebuffer不支持结构化推荐值; 已有原始值可删除后重新选择受支持的核显基础配置。',
-            style: const TextStyle(fontSize: 12),
+            style: Theme.of(context).textTheme.bodySmall,
           ),
         ),
         ..._values.asMap().entries.map(
@@ -286,7 +286,7 @@ class _IgpuConnectorCustomizationState
           ),
           SelectableText(
             'framebuffer-con${value.connectorIndex}-alldata = ${value.allData}',
-            style: const TextStyle(fontSize: 12),
+            style: Theme.of(context).textTheme.bodySmall,
           ),
         ],
       ),
@@ -300,17 +300,19 @@ class _IgpuConnectorCustomizationState
         mainAxisSize: MainAxisSize.min,
         spacing: 12,
         children: [
-          const Text(
+          Text(
             '原始值不可解析',
-            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+            style: Theme.of(context).textTheme.titleSmall?.copyWith(
+              fontWeight: FontWeight.w600,
+            ),
           ),
           Text(
             'con$connectorIndex',
-            style: const TextStyle(fontSize: 12),
+            style: Theme.of(context).textTheme.bodySmall,
           ),
-          const Text(
+          Text(
             '请删除后重新添加结构化接口定制',
-            style: TextStyle(fontSize: 12),
+            style: Theme.of(context).textTheme.bodySmall,
           ),
           IconButton(
             tooltip: '删除不可解析接口定制',

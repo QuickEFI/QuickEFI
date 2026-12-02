@@ -111,7 +111,7 @@ class _HistoryWidgetState extends State<HistoryWidget> {
                         widget.historyModel.timestamp.yyyy_MM_dd_HHmmss(),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: monoStyle(context, fontSize: 11).copyWith(
+                        style: monoStyle(context).copyWith(
                           color: scheme.onSurfaceVariant,
                         ),
                       ),

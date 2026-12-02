@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:oktoast/oktoast.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
+import 'package:quickefi/pages/shared/widgets/app_card.dart';
+import 'package:quickefi/pages/shared/widgets/app_frame.dart';
 import 'package:quickefi/pages/shared/widgets/app_ui.dart';
 import 'package:quickefi/utils/app_design.dart';
 import 'package:quickefi/utils/device_util.dart';
@@ -243,8 +245,9 @@ class _BootPageState extends State<BootPage> {
     final theme = Theme.of(context);
     final palette = AppPalette.of(context);
 
-    return Scaffold(
-      backgroundColor: Colors.transparent,
+    return AppPageShell(
+      title: '引导管理',
+      icon: Icons.power_settings_new_rounded,
       body: ListView(
         padding: const EdgeInsets.fromLTRB(
           AppSpacing.pageGutter,
@@ -253,15 +256,10 @@ class _BootPageState extends State<BootPage> {
           AppSpacing.xxl,
         ),
         children: [
-          AppPageHeader(
-            padding: const EdgeInsets.fromLTRB(0, AppSpacing.xl, 0, 0),
-            title: '引导管理',
-            leading: const AppIconBadge(icon: Icons.power_settings_new_rounded),
-          ),
           const SizedBox(height: AppSpacing.md),
           Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 960),
+              constraints: const BoxConstraints(maxWidth: AppLayout.pageMaxWidth),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -273,13 +271,7 @@ class _BootPageState extends State<BootPage> {
                       icon: Icons.info_outline_rounded,
                     ),
                   AppSectionLabel('ESP 引导目录'),
-                  Container(
-                    padding: const EdgeInsets.all(AppSpacing.md),
-                    decoration: BoxDecoration(
-                      color: theme.colorScheme.surface,
-                      borderRadius: BorderRadius.circular(AppRadius.md),
-                      border: Border.all(color: palette.hairline),
-                    ),
+                  AppCard(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
@@ -418,7 +410,7 @@ class _BootPageState extends State<BootPage> {
                               title: Text(entry.description),
                               subtitle: Text(
                                 entry.id,
-                                style: monoStyle(context, fontSize: 10),
+                                style: monoStyle(context),
                               ),
                               trailing: TextButton(
                                 onPressed: () => _setBootFirst(entry),

@@ -124,7 +124,7 @@ class _FakeGPUState extends State<FakeGPU> {
             padding: const EdgeInsets.only(top: 8),
             child: Text(
               tip,
-              style: const TextStyle(fontSize: 12),
+              style: Theme.of(context).textTheme.bodySmall,
             ),
           ),
           Padding(
@@ -133,9 +133,11 @@ class _FakeGPUState extends State<FakeGPU> {
               mainAxisSize: MainAxisSize.min,
               spacing: 15,
               children: [
-                const Text(
+                Text(
                   '显卡PCI路径:',
-                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
                 Flexible(
                   child: IntrinsicWidth(
@@ -166,9 +168,11 @@ class _FakeGPUState extends State<FakeGPU> {
                 mainAxisSize: MainAxisSize.min,
                 spacing: 15,
                 children: [
-                  const Text(
+                  Text(
                     ' 仿冒显卡ID:',
-                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                   DeviceIdTextField(
                     controller: _controllerFakeId,

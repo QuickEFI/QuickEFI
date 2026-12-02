@@ -11,6 +11,7 @@ import 'package:quickefi/pages/manual/manual_page.dart';
 import 'package:quickefi/pages/history/history_event_notifier.dart';
 import 'package:quickefi/pages/history/model/history_model.dart';
 import 'package:quickefi/pages/history/widgets/history_widget.dart';
+import 'package:quickefi/pages/shared/widgets/app_frame.dart';
 import 'package:quickefi/pages/shared/widgets/app_ui.dart';
 import 'package:quickefi/utils/app_design.dart';
 import 'package:quickefi/utils/config/build/efi_build_options.dart';
@@ -314,19 +315,12 @@ class HistoryPageState extends State<HistoryPage> {
       );
     }
 
-    return Scaffold(
-      backgroundColor: Colors.transparent,
-      body: Column(
-        children: [
-          AppPageHeader(
-            title: '历史记录',
-            leading: const AppIconBadge(icon: Icons.history_rounded),
-            trailing: _buildClearAllAction(),
-          ),
-          _buildToolbar(),
-          Expanded(child: _buildBody()),
-        ],
-      ),
+    return AppPageShell(
+      title: '历史记录',
+      icon: Icons.history_rounded,
+      trailing: _buildClearAllAction(),
+      toolbar: _buildToolbar(),
+      body: _buildBody(),
     );
   }
 
@@ -582,31 +576,21 @@ class _HistoryManualPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Colors.transparent,
-      body: Column(
-        children: [
-          AppPageHeader(
-            padding: const EdgeInsets.fromLTRB(8, 10, AppSpacing.pageGutter, 8),
-            leading: IconButton(
-              tooltip: '返回历史记录',
-              onPressed: onBack,
-              icon: const Icon(Icons.arrow_back_rounded, size: 18),
-            ),
-            title: '编辑 EFI 配置',
-            trailing: const AppPill(
-              '历史版本',
-              tone: AppTone.neutral,
-              icon: Icons.history_rounded,
-            ),
-          ),
-          Expanded(
-            child: ManualPage(
-              configModel: configModel,
-              configModelMode: ConfigModelMode.history,
-            ),
-          ),
-        ],
+    return AppPageShell(
+      title: '编辑 EFI 配置',
+      headerLeading: IconButton(
+        tooltip: '返回历史记录',
+        onPressed: onBack,
+        icon: const Icon(Icons.arrow_back_rounded, size: 18),
+      ),
+      trailing: const AppPill(
+        '历史版本',
+        tone: AppTone.neutral,
+        icon: Icons.history_rounded,
+      ),
+      body: ManualPage(
+        configModel: configModel,
+        configModelMode: ConfigModelMode.history,
       ),
     );
   }

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:quickefi/pages/shared/widgets/app_card.dart';
+import 'package:quickefi/pages/shared/widgets/app_frame.dart';
 import 'package:quickefi/pages/shared/widgets/app_ui.dart';
 import 'package:quickefi/pages/update_check.dart';
 import 'package:quickefi/utils/app_design.dart';
@@ -49,25 +51,19 @@ class _AboutPageState extends State<AboutPage> {
     final theme = Theme.of(context);
     final palette = AppPalette.of(context);
 
-    return Scaffold(
-      backgroundColor: Colors.transparent,
-      body: Column(
-        children: [
-          const AppPageHeader(
-            title: '关于项目',
-            leading: AppIconBadge(icon: Icons.info_outline_rounded),
-          ),
-          Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.pageGutter,
-                AppSpacing.sm,
-                AppSpacing.pageGutter,
-                AppSpacing.xxl,
-              ),
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 880),
+    return AppPageShell(
+      title: '关于项目',
+      icon: Icons.info_outline_rounded,
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.pageGutter,
+          AppSpacing.sm,
+          AppSpacing.pageGutter,
+          AppSpacing.xxl,
+        ),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: AppLayout.pageMaxWidth),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -90,7 +86,6 @@ class _AboutPageState extends State<AboutPage> {
                                   Text(
                                     'QuickEFI',
                                     style: theme.textTheme.titleLarge?.copyWith(
-                                      fontSize: 20,
                                       fontWeight: FontWeight.w700,
                                     ),
                                   ),
@@ -305,9 +300,6 @@ class _AboutPageState extends State<AboutPage> {
                 ),
               ),
             ),
-          ),
-        ],
-      ),
     );
   }
 
@@ -316,22 +308,13 @@ class _AboutPageState extends State<AboutPage> {
     AppPalette palette, {
     required Widget child,
   }) {
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.lg + 2),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surface,
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-        border: Border.all(color: palette.hairline),
-      ),
-      child: child,
-    );
+    return AppCard(child: child);
   }
 
   Widget _panelTitle(ThemeData theme, String text) {
     return Text(
       text,
       style: theme.textTheme.titleSmall?.copyWith(
-        fontSize: 14,
         fontWeight: FontWeight.w600,
       ),
     );

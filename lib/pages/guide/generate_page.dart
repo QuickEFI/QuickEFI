@@ -304,7 +304,7 @@ class _GeneratePageState extends State<GeneratePage> {
                                 : _configService.outputDirectory,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: monoStyle(context, fontSize: 11.5),
+                            style: monoStyle(context),
                           ),
                           trailing: Wrap(
                             spacing: AppSpacing.xs,

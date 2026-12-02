@@ -45,9 +45,11 @@ class _NicWidgetState extends State<NicWidget> {
       children: [
         Row(
           children: [
-            const Text(
+            Text(
               '有线网卡驱动（可多选）',
-              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+              style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                fontWeight: FontWeight.w600,
+              ),
             ),
             const SizedBox(width: 3),
             InfoDot(

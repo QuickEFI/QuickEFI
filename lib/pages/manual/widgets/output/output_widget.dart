@@ -41,7 +41,7 @@ class _OutputWidgetState extends State<OutputWidget> {
             child: SelectableText(
               outputDirectory,
               maxLines: 1,
-              style: monoStyle(context, fontSize: 11).copyWith(
+              style: monoStyle(context).copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
             ),

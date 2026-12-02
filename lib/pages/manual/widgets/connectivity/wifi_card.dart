@@ -255,12 +255,13 @@ class _WifiCardState extends State<WifiCard>
       StateKeepContainer(
         child: ScrollableChoiceListPanel(
           children: [
-            const Padding(
-              padding: EdgeInsets.fromLTRB(10, 8, 10, 0),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(10, 8, 10, 0),
               child: Row(
                 children: [
-                  Text('WTLWireless', style: TextStyle(fontSize: 12)),
-                  SizedBox(width: 3),
+                  Text('WTLWireless',
+                      style: Theme.of(context).textTheme.labelMedium),
+                  const SizedBox(width: 3),
                   InfoDot(
                     message: '适用于 MediaTek MT7925 / AMD RZ717。Sequoia 15 下会显示为以太网口，'
                         'Tahoe 26.7.x 才有原生 Wi-Fi 菜单；蓝牙需 BlueToolFixup，'

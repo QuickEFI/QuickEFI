@@ -146,7 +146,6 @@ class _USBWidgetState extends State<USBWidget> {
                     Text(
                       'USB 定制',
                       style: theme.textTheme.titleSmall?.copyWith(
-                        fontSize: 14,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -195,7 +194,7 @@ class _USBWidgetState extends State<USBWidget> {
                         utbMapPath!,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: monoStyle(context, fontSize: 10.5).copyWith(
+                        style: monoStyle(context).copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
                         ),
                       ),

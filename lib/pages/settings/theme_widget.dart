@@ -84,7 +84,7 @@ class _ThemeWidgetState extends State<ThemeWidget> {
           height: 40,
           child: Text(
             "?",
-            style: TextStyle(fontSize: 20, color: color),
+            style: Theme.of(context).textTheme.titleLarge?.copyWith(color: color),
           ),
         ),
       ),
@@ -114,7 +114,7 @@ class _ThemeWidgetState extends State<ThemeWidget> {
                 ),
                 Text(
                   "默认",
-                  style: TextStyle(fontSize: 11, color: color),
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(color: color),
                 ),
                 isDefalut
                     ? Positioned(

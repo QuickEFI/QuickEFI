@@ -41,7 +41,8 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
       children: [
         Row(
           children: [
-            Text('蓝牙驱动说明', style: TextStyle(fontSize: 12)),
+            Text('蓝牙驱动说明',
+                style: Theme.of(context).textTheme.labelMedium),
             const SizedBox(width: 3),
             InfoDot(message: tip, size: 13),
           ],

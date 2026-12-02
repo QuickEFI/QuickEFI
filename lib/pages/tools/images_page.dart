@@ -401,7 +401,7 @@ class _ImagesPageState extends State<ImagesPage>
                         url.isEmpty ? '未设置镜像列表 URL（偏好设置 → 资源源）' : url,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: monoStyle(context, fontSize: 11).copyWith(
+                        style: monoStyle(context).copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
                         ),
                       ),
@@ -732,7 +732,7 @@ class _ImagesPageState extends State<ImagesPage>
                                       : image.path,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: monoStyle(context, fontSize: 11.5),
+                                  style: monoStyle(context),
                                 ),
                               ),
                               TextButton(

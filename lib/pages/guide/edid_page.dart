@@ -268,9 +268,9 @@ class _EdidPageState extends State<EdidPage> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
+                    Text(
                       '支持 256 / 512 位十六进制，自动忽略空格、换行与逗号。',
-                      style: TextStyle(fontSize: 12),
+                      style: Theme.of(context).textTheme.bodySmall,
                     ),
                     const SizedBox(height: 8),
                     TextField(
@@ -1131,7 +1131,7 @@ class _EdidPageState extends State<EdidPage> {
                     Text(
                       'AAPL0$connectorIndex · con$connectorIndex · '
                       'override-no-connect',
-                      style: monoStyle(context, fontSize: 10).copyWith(
+                      style: monoStyle(context).copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
                     ),
@@ -1348,7 +1348,7 @@ class _EdidPageState extends State<EdidPage> {
                           '${recommendation.busIdHex}',
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: monoStyle(context, fontSize: 10).copyWith(
+          style: monoStyle(context).copyWith(
             color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.85),
           ),
         ),
