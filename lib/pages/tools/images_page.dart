@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:oktoast/oktoast.dart';
 import 'package:path/path.dart' as p;
 import 'package:provider/provider.dart';
+import 'package:quickefi/pages/shared/widgets/app_card.dart';
 import 'package:quickefi/pages/shared/widgets/app_frame.dart';
 import 'package:quickefi/pages/shared/widgets/app_tabs.dart';
 import 'package:quickefi/pages/shared/widgets/app_ui.dart';
@@ -14,6 +15,8 @@ import 'package:quickefi/utils/device_util.dart';
 import 'package:quickefi/utils/file_util.dart';
 import 'package:quickefi/utils/image/image_download_service.dart';
 import 'package:quickefi/utils/image/image_market.dart';
+import 'package:quickefi/utils/image/mac_recovery_service.dart';
+import 'package:quickefi/utils/storage/partition_service.dart';
 import 'package:quickefi/utils/image/image_writer_service.dart';
 import 'package:quickefi/utils/image/r_drive_service.dart';
 import 'package:quickefi/utils/image/usb_disk_service.dart';
@@ -56,6 +59,12 @@ class _ImagesPageState extends State<ImagesPage>
   String? _rDrivePath;
   bool _elevated = true;
   bool _dragging = false;
+  List<MacRecoveryEntry> _recoveryEntries = const [];
+  MacRecoveryEntry? _recoveryEntry;
+  Directory? _recoveryDir;
+  bool _recoveryBusy = false;
+  List<DiskPartition> _recoveryPartitions = const [];
+  DiskPartition? _recoveryPartition;
 
   @override
   void initState() {
@@ -64,6 +73,7 @@ class _ImagesPageState extends State<ImagesPage>
     if (UsbDiskService.isSupported) {
       _loadDisks();
       _checkElevated();
+    _loadRecoveryEntries();
       RDriveService.findExecutable().then((path) {
         if (mounted) setState(() => _rDrivePath = path);
       });
@@ -220,6 +230,71 @@ class _ImagesPageState extends State<ImagesPage>
       _localSource = true;
     });
     showToast('已选择 ${p.basename(path)}，请选择目标磁盘后开始写入');
+  }
+
+  Future<void> _loadRecoveryEntries() async {
+    try {
+      final entries = await MacRecoveryService.loadEntries();
+      if (!mounted) return;
+      setState(() {
+        _recoveryEntries = entries;
+        _recoveryEntry ??= entries.isEmpty ? null : entries.last;
+      });
+    } catch (_) {}
+  }
+
+  Future<void> _loadRecoveryPartitions() async {
+    final partitions = await PartitionService.list();
+    if (!mounted) return;
+    setState(() {
+      _recoveryPartitions = partitions
+          .where((item) =>
+              item.isEsp ||
+              item.fileSystem.toUpperCase().contains('FAT'))
+          .toList();
+      _recoveryPartition ??= _recoveryPartitions.isEmpty
+          ? null
+          : _recoveryPartitions.first;
+    });
+  }
+
+  Future<void> _downloadRecovery() async {
+    final entry = _recoveryEntry;
+    if (entry == null || _recoveryBusy) return;
+    setState(() => _recoveryBusy = true);
+    try {
+      final directory = await MacRecoveryService.download(
+        entry,
+        onStage: (stage) {},
+      );
+      if (!mounted) return;
+      setState(() {
+        _recoveryDir = directory;
+        _localSource = false;
+        _sourceFile = null;
+      });
+      await _loadRecoveryPartitions();
+      if (mounted) showToast('REC 恢复镜像已下载');
+    } catch (error) {
+      if (mounted) showToast('REC 下载失败：$error');
+    } finally {
+      if (mounted) setState(() => _recoveryBusy = false);
+    }
+  }
+
+  Future<void> _writeRecovery() async {
+    final dir = _recoveryDir;
+    final partition = _recoveryPartition;
+    if (dir == null || partition == null || _recoveryBusy) return;
+    setState(() => _recoveryBusy = true);
+    try {
+      await MacRecoveryService.writeToPartition(dir, partition);
+      if (mounted) showToast('REC 已写入 ${partition.displayName}');
+    } catch (error) {
+      if (mounted) showToast('REC 写入失败：$error');
+    } finally {
+      if (mounted) setState(() => _recoveryBusy = false);
+    }
   }
 
   void _useForFlash(File file) {
@@ -510,6 +585,8 @@ class _ImagesPageState extends State<ImagesPage>
                   ],
                 ),
                 const SizedBox(height: AppSpacing.md),
+                _buildRecoveryCard(context),
+                const SizedBox(height: AppSpacing.md),
                 if (_downloaded.isNotEmpty) ...[
                   const AppSectionLabel('已下载'),
                   Container(
@@ -592,6 +669,72 @@ class _ImagesPageState extends State<ImagesPage>
           ),
         ),
       ],
+    );
+  }
+
+  Widget _buildRecoveryCard(BuildContext context) {
+    final theme = Theme.of(context);
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              const AppPill('REC', tone: AppTone.accent),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: Text(
+                  'OpenCore 恢复镜像',
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              TextButton.icon(
+                onPressed: _recoveryBusy ? null : _downloadRecovery,
+                icon: _recoveryBusy
+                    ? const SizedBox(
+                        width: 13,
+                        height: 13,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.download_rounded, size: 17),
+                label: Text(_recoveryBusy ? '下载中…' : '下载 REC'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 2),
+          Text(
+            '无需提供镜像 URL，直接通过 macrecovery 从 Apple 下载；写入时选择 ESP 或任意 FAT32 分区，不格式化 U 盘。',
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          if (_recoveryEntries.isEmpty)
+            const Text('未读取到 macrecovery 版本列表')
+          else
+            DropdownButtonFormField<MacRecoveryEntry>(
+              initialValue: _recoveryEntry,
+              isExpanded: true,
+              isDense: true,
+              decoration: const InputDecoration(
+                labelText: 'macOS 版本',
+                isDense: true,
+              ),
+              items: [
+                for (final entry in _recoveryEntries)
+                  DropdownMenuItem(
+                    value: entry,
+                    child: Text(entry.displayLabel),
+                  ),
+              ],
+              onChanged: _recoveryBusy
+                  ? null
+                  : (value) => setState(() => _recoveryEntry = value),
+            ),
+        ],
+      ),
     );
   }
 
@@ -701,6 +844,59 @@ class _ImagesPageState extends State<ImagesPage>
                   ),
                 ),
                 const SizedBox(height: AppSpacing.sm),
+                if (_recoveryDir != null) ...[
+                  AppSectionLabel('REC 恢复'),
+                  AppCard(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(
+                          'REC 镜像已下载：${p.basename(_recoveryDir!.path)}',
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                        const SizedBox(height: AppSpacing.sm),
+                        DropdownButtonFormField<String>(
+                          initialValue: _recoveryPartition?.id,
+                          isExpanded: true,
+                          isDense: true,
+                          decoration: const InputDecoration(
+                            labelText: '写入 ESP / FAT32 分区（不会格式化）',
+                            isDense: true,
+                          ),
+                          items: [
+                            for (final partition in _recoveryPartitions)
+                              DropdownMenuItem(
+                                value: partition.id,
+                                child: Text(partition.displayName),
+                              ),
+                          ],
+                          onChanged: _recoveryBusy
+                              ? null
+                              : (value) => setState(() {
+                                    _recoveryPartition = _recoveryPartitions
+                                        .where((item) => item.id == value)
+                                        .firstOrNull;
+                                  }),
+                        ),
+                        const SizedBox(height: AppSpacing.sm),
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: FilledButton.icon(
+                            onPressed: _recoveryBusy || _recoveryPartition == null
+                                ? null
+                                : _writeRecovery,
+                            icon: const Icon(
+                              Icons.save_rounded,
+                              size: 17,
+                            ),
+                            label: const Text('写入 REC 到分区'),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                ],
                 AppSectionLabel(
                   '目标 U 盘',
                   trailing: TextButton.icon(

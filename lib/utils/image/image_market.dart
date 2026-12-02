@@ -5,7 +5,8 @@ enum ImageKind {
   dmg('DMG', 'dmg', 'Apple 磁盘映像'),
   iso('ISO', 'iso', '标准光盘映像'),
   rdr('RDR', 'rdr', 'R-Drive Image 映像'),
-  cdr('CDR', 'cdr', 'ISO 改名后的 macOS 映像');
+  cdr('CDR', 'cdr', 'ISO 改名后的 macOS 映像'),
+  rec('REC', 'rec', 'OpenCore 恢复镜像（ESP/FAT32）');
 
   const ImageKind(this.label, this.extension, this.description);
 
