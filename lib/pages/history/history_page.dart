@@ -323,8 +323,22 @@ class HistoryPageState extends State<HistoryPage> {
     if (widget.embedded) {
       return Column(
         children: [
-          _buildToolbar(),
-          Expanded(child: _buildBody()),
+          Center(
+            child: ConstrainedBox(
+              constraints:
+                  const BoxConstraints(maxWidth: AppLayout.pageMaxWidth),
+              child: _buildToolbar(),
+            ),
+          ),
+          Expanded(
+            child: Center(
+              child: ConstrainedBox(
+                constraints:
+                    const BoxConstraints(maxWidth: AppLayout.pageMaxWidth),
+                child: _buildBody(),
+              ),
+            ),
+          ),
         ],
       );
     }
