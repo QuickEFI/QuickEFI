@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:quickefi/utils/app_design.dart';
+import 'package:quickefi/utils/theme.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sp_util/sp_util.dart';
 
 void main() {
   test('亚克力主题下表面色半透明，文字与边框保持不透明', () {
@@ -32,6 +35,69 @@ void main() {
       expect(scheme.onSurface.a, 1);
       expect(scheme.onSurfaceVariant.a, 1);
     }
+  });
+
+  test('不透明度滑杆最低到 15%，深色模式自动抬高', () {
+    final light = buildAppMaterialTheme(
+      accent: Colors.blue,
+      brightness: Brightness.light,
+      glass: true,
+      glassOpacity: 0.15,
+    );
+    expect(light.colorScheme.surfaceContainerLow.a, closeTo(0.15, 0.001));
+    expect(light.colorScheme.surface.a, closeTo(0.23, 0.001));
+
+    // 低于下限时按 15% 处理。
+    final clamped = buildAppMaterialTheme(
+      accent: Colors.blue,
+      brightness: Brightness.light,
+      glass: true,
+      glassOpacity: 0.02,
+    );
+    expect(clamped.colorScheme.surfaceContainerLow.a, closeTo(0.15, 0.001));
+
+    // 深色自动抬高到 55% 以上，保留文字对比度。
+    final dark = buildAppMaterialTheme(
+      accent: Colors.blue,
+      brightness: Brightness.dark,
+      glass: true,
+      glassOpacity: 0.15,
+    );
+    expect(dark.colorScheme.surfaceContainerLow.a, greaterThan(0.55));
+  });
+
+  test('界面不透明度持久化并夹紧在 15–100', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    SharedPreferences.setMockInitialValues({});
+    await SpUtil.getInstance();
+
+    final appTheme = AppTheme();
+    expect(appTheme.glassOpacity, closeTo(0.35, 0.001));
+
+    appTheme.glassOpacity = 0.15;
+    expect(appTheme.glassOpacity, closeTo(0.15, 0.001));
+
+    appTheme.glassOpacity = 0.02;
+    expect(appTheme.glassOpacity, closeTo(0.15, 0.001));
+
+    appTheme.glassOpacity = 2;
+    expect(appTheme.glassOpacity, closeTo(1.0, 0.001));
+  });
+
+  test('背景图片路径默认为空并可持久化', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    SharedPreferences.setMockInitialValues({});
+    await SpUtil.getInstance();
+
+    final appTheme = AppTheme();
+    expect(appTheme.backgroundImagePath, isEmpty);
+
+    const path = r'C:\wallpapers\quickefi.png';
+    appTheme.backgroundImagePath = path;
+    expect(appTheme.backgroundImagePath, path);
+
+    appTheme.backgroundImagePath = '';
+    expect(appTheme.backgroundImagePath, isEmpty);
   });
 
   test('关闭亚克力时保持不透明表面', () {

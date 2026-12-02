@@ -17,6 +17,12 @@ class Constant {
   /// 窗口透明（亚克力/云母）效果
   static const String acrylicEnabled = 'acrylicEnabled';
 
+  /// 亚克力界面不透明度（15–100，单位 %）
+  static const String glassOpacity = 'glassOpacity';
+
+  /// 透明模式的自定义背景图片路径（空表示使用系统亚克力）
+  static const String backgroundImagePath = 'backgroundImagePath';
+
   /// 界面语言，如 zh / zh_Hant / en
   static const String appLocale = 'appLocale';
 

@@ -15,6 +15,7 @@ import 'package:window_manager/window_manager.dart';
 import 'utils/constant.dart';
 import 'utils/device_util.dart';
 import 'utils/file_util.dart';
+import 'utils/theme.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -110,7 +111,7 @@ Future<void> _applySavedWindowEffect() async {
         (modeName == ThemeMode.system.name && systemDark);
     await Window.setEffect(
       effect: enabled ? WindowEffect.acrylic : WindowEffect.disabled,
-      color: Colors.transparent,
+      color: dark ? Colors.transparent : AppTheme.lightAcrylicTint,
       dark: dark,
     );
   } catch (_) {

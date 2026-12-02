@@ -235,6 +235,42 @@ class AppTheme extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// 亚克力界面不透明度范围与默认值（百分比）。
+  static const int minGlassOpacityPercent = 15;
+  static const int maxGlassOpacityPercent = 100;
+  static const int defaultGlassOpacityPercent = 35;
+
+  /// 界面不透明度：1.0 为完全不透明，0.15 为最透明。
+  ///
+  /// 深色模式在主题层会自动抬高实际不透明度，保证文字仍然可读。
+  double get glassOpacity {
+    final percent = SpUtil.getInt(
+          Constant.glassOpacity,
+          defValue: defaultGlassOpacityPercent,
+        ) ??
+        defaultGlassOpacityPercent;
+    return percent.clamp(minGlassOpacityPercent, maxGlassOpacityPercent) /
+        100.0;
+  }
+
+  set glassOpacity(double value) {
+    final percent = (value * 100)
+        .round()
+        .clamp(minGlassOpacityPercent, maxGlassOpacityPercent)
+        .toInt();
+    SpUtil.putInt(Constant.glassOpacity, percent);
+    notifyListeners();
+  }
+
+  /// 透明模式下的自定义背景图片路径；空字符串表示使用系统亚克力。
+  String get backgroundImagePath =>
+      SpUtil.getString(Constant.backgroundImagePath, defValue: '') ?? '';
+
+  set backgroundImagePath(String value) {
+    SpUtil.putString(Constant.backgroundImagePath, value.trim());
+    notifyListeners();
+  }
+
   void setEffect(WindowEffect effect, BuildContext context) {
     Window.setEffect(
       effect: effect,
@@ -248,6 +284,12 @@ class AppTheme extends ChangeNotifier {
     );
   }
 
+  /// 浅色亚克力的窗口级白色提亮。
+  ///
+  /// Windows 的浅色亚克力只靠界面层半透明白色会显得发灰；
+  /// 给系统模糊本身加一层偏冷的白色，才能得到“透亮”的磨砂感。
+  static const Color lightAcrylicTint = Color(0x73F2F8FF);
+
   /// 按当前设置刷新窗口透明效果，设置页切换时调用。
   ///
   /// [dark] 由调用方按当前渲染亮度传入；不传时回退到 Material 主题。
@@ -258,9 +300,11 @@ class AppTheme extends ChangeNotifier {
           dark ?? material.Theme.of(context).brightness == Brightness.dark;
       await Window.setEffect(
         effect: windowEffect,
-        color: FluentTheme.of(context).micaBackgroundColor.withValues(
-              alpha: 0.05,
-            ),
+        color: isDark
+            ? FluentTheme.of(context).micaBackgroundColor.withValues(
+                  alpha: 0.05,
+                )
+            : lightAcrylicTint,
         dark: isDark,
       );
     } catch (_) {

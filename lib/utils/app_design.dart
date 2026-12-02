@@ -134,11 +134,15 @@ class AppPalette {
 ///
 /// [glass] 为 true 时（窗口开启亚克力/云母），所有表面色改为半透明，
 /// 让系统在窗口下方做的模糊透出来；文字与强调色保持不透明。
+///
+/// [glassOpacity] 是用户可调的界面不透明度（0.15–1.0）；
+/// 深色模式会在内部自动抬高，避免文字失去对比度。
 ThemeData buildAppMaterialTheme({
   required Color accent,
   required Brightness brightness,
   String? fontFamily,
   bool glass = false,
+  double glassOpacity = 0.35,
 }) {
   final seededScheme = ColorScheme.fromSeed(
     seedColor: accent,
@@ -152,8 +156,9 @@ ThemeData buildAppMaterialTheme({
     primary: effectivePrimary,
     onPrimary: _onAccent(effectivePrimary),
   );
-  final scheme =
-      glass ? _translucentScheme(baseScheme, brightness) : baseScheme;
+  final scheme = glass
+      ? _translucentScheme(baseScheme, brightness, glassOpacity)
+      : baseScheme;
   final accentText = brightness == Brightness.dark
       ? scheme.primary
       : Color.lerp(scheme.primary, Colors.black, 0.24) ?? scheme.primary;
@@ -550,27 +555,35 @@ ThemeData buildAppMaterialTheme({
   );
 }
 
-/// 亚克力模式下的表面色：同一色相降低不透明度，形成层层玻璃面板。
+/// 亚克力模式下的表面色：按用户设定的不透明度形成层层玻璃面板。
 ///
-/// 浅色模式尽量透出背景（卡片约 4 成白），深色模式则提高不透明度，
+/// 面板比卡片略实，输入框更透；深色模式自动抬高不透明度，
 /// 保证白色文字在亮色壁纸/浅色亚克力上仍然清晰。文字色不变。
-ColorScheme _translucentScheme(ColorScheme scheme, Brightness brightness) {
-  final dark = brightness == Brightness.dark;
+ColorScheme _translucentScheme(
+  ColorScheme scheme,
+  Brightness brightness,
+  double opacity,
+) {
+  final requested = opacity.clamp(0.15, 1.0).toDouble();
+  final effective = brightness == Brightness.dark
+      ? (0.55 + requested * 0.45).clamp(0.55, 1.0).toDouble()
+      : requested;
+
+  double up(double offset) => (effective + offset).clamp(0.05, 1.0).toDouble();
+  double down(double offset) =>
+      (effective - offset).clamp(0.05, 1.0).toDouble();
 
   Color glass(Color color, double alpha) => color.withValues(alpha: alpha);
 
   return scheme.copyWith(
-    surface: glass(scheme.surface, dark ? 0.80 : 0.44),
-    surfaceDim: glass(scheme.surfaceDim, dark ? 0.80 : 0.44),
-    surfaceBright: glass(scheme.surfaceBright, dark ? 0.80 : 0.44),
-    surfaceContainerLowest:
-        glass(scheme.surfaceContainerLowest, dark ? 0.74 : 0.34),
-    surfaceContainerLow: glass(scheme.surfaceContainerLow, dark ? 0.76 : 0.36),
-    surfaceContainer: glass(scheme.surfaceContainer, dark ? 0.74 : 0.34),
-    surfaceContainerHigh:
-        glass(scheme.surfaceContainerHigh, dark ? 0.70 : 0.30),
-    surfaceContainerHighest:
-        glass(scheme.surfaceContainerHighest, dark ? 0.66 : 0.26),
+    surface: glass(scheme.surface, up(0.08)),
+    surfaceDim: glass(scheme.surfaceDim, up(0.08)),
+    surfaceBright: glass(scheme.surfaceBright, up(0.08)),
+    surfaceContainerLowest: glass(scheme.surfaceContainerLowest, down(0.02)),
+    surfaceContainerLow: glass(scheme.surfaceContainerLow, effective),
+    surfaceContainer: glass(scheme.surfaceContainer, down(0.02)),
+    surfaceContainerHigh: glass(scheme.surfaceContainerHigh, down(0.06)),
+    surfaceContainerHighest: glass(scheme.surfaceContainerHighest, down(0.10)),
   );
 }
 

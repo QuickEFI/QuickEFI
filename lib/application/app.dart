@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter/material.dart' as material;
 import 'package:flutter/services.dart';
@@ -148,6 +150,7 @@ class _AppHost extends StatelessWidget {
       fontFamily: appTheme.appFontFamily,
       // 亚克力开启时让所有 surface 半透明，否则卡片会盖住窗口的模糊背景。
       glass: appTheme.windowEffect != flutter_acrylic.WindowEffect.disabled,
+      glassOpacity: appTheme.glassOpacity,
     );
   }
 
@@ -156,11 +159,21 @@ class _AppHost extends StatelessWidget {
     AppTheme appTheme,
     Brightness brightness,
   ) {
+    final acrylic =
+        appTheme.windowEffect != flutter_acrylic.WindowEffect.disabled;
     return FluentThemeData(
       brightness: brightness,
       accentColor: appTheme.accentColor,
       visualDensity: VisualDensity.standard,
       fontFamily: appTheme.appFontFamily,
+      // Fluent 默认会在亚克力上再盖 25% 白色（深色 3.5%），
+      // 会把壁纸颜色洗淡，导致透明效果看起来不明显。
+      // 开启亚克力时只保留很轻的一层，让窗口级模糊真正透出来。
+      scaffoldBackgroundColor: acrylic
+          ? (brightness == Brightness.dark
+              ? const Color(0x33000000)
+              : const Color(0x14FFFFFF))
+          : null,
       focusTheme: FocusThemeData(
         glowFactor: is10footScreen(context) ? 2.0 : 0.0,
       ),
@@ -203,7 +216,11 @@ class _AppChromeState extends State<_AppChrome> {
           data: MediaQuery.of(context).copyWith(
             textScaler: const TextScaler.linear(1.0),
           ),
-          child: widget.child,
+          child: _GlassBackground(
+            path: widget.appTheme.backgroundImagePath,
+            enabled: widget.appTheme.acrylicEnabled,
+            child: widget.child,
+          ),
         ),
       ),
     );
@@ -234,6 +251,67 @@ class _AppChromeState extends State<_AppChrome> {
 
     SystemChrome.setSystemUIOverlayStyle(
       isDarkMode ? _darkSystemUiStyle : _lightSystemUiStyle,
+    );
+  }
+}
+
+/// 透明模式的自定义背景：铺满整个窗口，位于所有页面之前。
+///
+/// 没有设置图片时直接返回原内容，继续显示系统亚克力。
+class _GlassBackground extends StatefulWidget {
+  const _GlassBackground({
+    required this.path,
+    required this.enabled,
+    required this.child,
+  });
+
+  final String path;
+  final bool enabled;
+  final Widget child;
+
+  @override
+  State<_GlassBackground> createState() => _GlassBackgroundState();
+}
+
+class _GlassBackgroundState extends State<_GlassBackground> {
+  bool _exists = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _exists = _fileExists;
+  }
+
+  @override
+  void didUpdateWidget(covariant _GlassBackground oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.path != widget.path) {
+      _exists = _fileExists;
+    }
+  }
+
+  bool get _fileExists =>
+      widget.path.isNotEmpty && File(widget.path).existsSync();
+
+  @override
+  Widget build(BuildContext context) {
+    if (!widget.enabled || !_exists) return widget.child;
+
+    final isDark = material.Theme.of(context).brightness == Brightness.dark;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        Image.file(
+          File(widget.path),
+          fit: BoxFit.cover,
+          filterQuality: FilterQuality.medium,
+          errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+        ),
+        ColoredBox(
+          color: isDark ? const Color(0x4D000000) : const Color(0x2EFFFFFF),
+        ),
+        widget.child,
+      ],
     );
   }
 }

@@ -1,3 +1,6 @@
+import 'dart:io';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:oktoast/oktoast.dart';
 import 'package:provider/provider.dart';
@@ -50,6 +53,21 @@ class _SettingPageState extends State<SettingPage> {
     super.dispose();
   }
 
+  Future<void> _pickBackgroundImage() async {
+    try {
+      final result = await FilePicker.platform.pickFiles(
+        type: FileType.image,
+        allowMultiple: false,
+        dialogTitle: '选择背景图片',
+      );
+      final path = result?.files.single.path;
+      if (path == null || path.isEmpty) return;
+      setState(() => appTheme.backgroundImagePath = path);
+    } catch (error) {
+      showToast('选择图片失败：$error');
+    }
+  }
+
   // ─────────────────────────────────────────────────────────────────────────
   // 外观
   // ─────────────────────────────────────────────────────────────────────────
@@ -61,7 +79,9 @@ class _SettingPageState extends State<SettingPage> {
         AppDropdownRow<String>(
           title: '语言',
           value: appTheme.language.nativeName,
-          items: [for (final language in AppLanguage.values) language.nativeName],
+          items: [
+            for (final language in AppLanguage.values) language.nativeName
+          ],
           labelBuilder: (value) => value,
           onChanged: (value) {
             if (value == null) return;
@@ -105,6 +125,33 @@ class _SettingPageState extends State<SettingPage> {
             await appTheme.applyWindowEffect(context);
           },
         ),
+        if (appTheme.acrylicEnabled)
+          AppSliderRow(
+            title: '界面不透明度',
+            description: '越低越透明，最低 15%；深色模式会自动保留文字可读性',
+            info: '只影响卡片、面板和输入框等界面表面；'
+                '窗口背景始终由系统亚克力提供。',
+            value: appTheme.glassOpacity,
+            min: AppTheme.minGlassOpacityPercent / 100.0,
+            max: AppTheme.maxGlassOpacityPercent / 100.0,
+            onChanged: (value) => setState(() {
+              appTheme.glassOpacity = value;
+            }),
+          ),
+        if (appTheme.acrylicEnabled)
+          AppControlRow(
+            title: '背景图片',
+            description: '透明模式下铺满整个窗口；不设置则使用系统亚克力',
+            info: '支持 PNG、JPG、WebP。图片按原路径引用，'
+                '移动或删除后会回退到系统亚克力。',
+            control: _BackgroundImageControl(
+              path: appTheme.backgroundImagePath,
+              onPick: _pickBackgroundImage,
+              onClear: () => setState(() {
+                appTheme.backgroundImagePath = '';
+              }),
+            ),
+          ),
         AppDropdownRow<String>(
           title: '应用字体',
           value: appFontFamilyMap[appTheme.appFontFamily] ??
@@ -272,8 +319,7 @@ class _SettingPageState extends State<SettingPage> {
           title: '非 macOS 隐藏 OCLP 页面',
           description: '关闭后可在 Windows 调试 OCLP 页面（启动按钮仍仅 macOS 可用）',
           value: appTheme.hideOclpNonMac,
-          onChanged: (value) =>
-              setState(() => appTheme.hideOclpNonMac = value),
+          onChanged: (value) => setState(() => appTheme.hideOclpNonMac = value),
         ),
         AppSwitchRow(
           title: '允许不支持核显的显示接口定制',
@@ -409,6 +455,64 @@ class _UrlSourceCardState extends State<_UrlSourceCard> {
           Align(alignment: Alignment.centerRight, child: actions),
         ],
       ),
+    );
+  }
+}
+
+/// 背景图片设置控件：缩略图 + 选择/清除。
+class _BackgroundImageControl extends StatelessWidget {
+  const _BackgroundImageControl({
+    required this.path,
+    required this.onPick,
+    required this.onClear,
+  });
+
+  final String path;
+  final VoidCallback onPick;
+  final VoidCallback onClear;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final hasImage = path.isNotEmpty && File(path).existsSync();
+    final placeholder = Container(
+      width: 64,
+      height: 40,
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(AppRadius.xs),
+      ),
+      child: Icon(
+        Icons.image_outlined,
+        size: 18,
+        color: theme.colorScheme.onSurfaceVariant,
+      ),
+    );
+
+    return Wrap(
+      spacing: AppSpacing.sm,
+      runSpacing: AppSpacing.sm,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        ClipRRect(
+          borderRadius: BorderRadius.circular(AppRadius.xs),
+          child: hasImage
+              ? Image.file(
+                  File(path),
+                  width: 64,
+                  height: 40,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, __, ___) => placeholder,
+                )
+              : placeholder,
+        ),
+        OutlinedButton.icon(
+          onPressed: onPick,
+          icon: const Icon(Icons.image_outlined, size: 16),
+          label: Text(hasImage ? '更换图片' : '选择图片'),
+        ),
+        if (hasImage) TextButton(onPressed: onClear, child: const Text('清除')),
+      ],
     );
   }
 }

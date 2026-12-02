@@ -204,6 +204,86 @@ class AppSwitchRow extends StatelessWidget {
   }
 }
 
+/// 连续数值（界面不透明度、缩放等）。
+class AppSliderRow extends StatelessWidget {
+  const AppSliderRow({
+    super.key,
+    required this.title,
+    required this.value,
+    required this.onChanged,
+    this.description,
+    this.info,
+    this.min = 0.15,
+    this.max = 1.0,
+    this.divisions = 17,
+    this.valueLabel,
+    this.enabled = true,
+  });
+
+  final String title;
+  final String? description;
+  final String? info;
+  final double value;
+  final ValueChanged<double>? onChanged;
+  final double min;
+  final double max;
+  final int divisions;
+  final String Function(double value)? valueLabel;
+  final bool enabled;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final clamped = value.clamp(min, max).toDouble();
+    final label = valueLabel?.call(clamped) ?? '${(clamped * 100).round()}%';
+
+    return _AppSettingRowBase(
+      title: title,
+      description: description,
+      info: info,
+      enabled: enabled,
+      control: SizedBox(
+        width: 300,
+        child: Row(
+          children: [
+            Expanded(
+              child: SliderTheme(
+                data: SliderTheme.of(context).copyWith(
+                  trackHeight: 3,
+                  thumbShape:
+                      const RoundSliderThumbShape(enabledThumbRadius: 7),
+                  overlayShape:
+                      const RoundSliderOverlayShape(overlayRadius: 14),
+                  showValueIndicator: ShowValueIndicator.onlyForDiscrete,
+                ),
+                child: Slider(
+                  value: clamped,
+                  min: min,
+                  max: max,
+                  divisions: divisions,
+                  label: label,
+                  onChanged: enabled ? onChanged : null,
+                ),
+              ),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            SizedBox(
+              width: 44,
+              child: Text(
+                label,
+                textAlign: TextAlign.end,
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// 多个可同时开启的选项。
 class AppCheckRow extends StatelessWidget {
   const AppCheckRow({
@@ -232,16 +312,13 @@ class AppCheckRow extends StatelessWidget {
       enabled: enabled,
       leading: Checkbox(
         value: value,
-        onChanged: enabled
-            ? (checked) => onChanged?.call(checked ?? false)
-            : null,
+        onChanged:
+            enabled ? (checked) => onChanged?.call(checked ?? false) : null,
         visualDensity: VisualDensity.compact,
         materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
       ),
       control: const SizedBox.shrink(),
-      onTap: enabled
-          ? () => onChanged?.call(!value)
-          : null,
+      onTap: enabled ? () => onChanged?.call(!value) : null,
     );
   }
 }
@@ -281,7 +358,9 @@ class AppRadioRow extends StatelessWidget {
               ? Icons.radio_button_checked_rounded
               : Icons.radio_button_unchecked_rounded,
           size: 18,
-          color: selected ? palette.accent : theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
+          color: selected
+              ? palette.accent
+              : theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
         ),
       ),
       control: const SizedBox.shrink(),
