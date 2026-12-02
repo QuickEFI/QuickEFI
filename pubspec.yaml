@@ -113,6 +113,7 @@ flutter:
       - assets/OpenCore/Utilities/
       - assets/OpenCore/Utilities/LegacyBoot/
       - assets/OpenCore/Utilities/macserial/
+      - assets/OpenCore/Utilities/macrecovery/
       - assets/OpenCore/X64/
       - assets/OpenCore/X64/EFI/
       - assets/OpenCore/X64/EFI/BOOT/      

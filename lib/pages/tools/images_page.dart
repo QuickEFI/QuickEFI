@@ -71,10 +71,10 @@ class _ImagesPageState extends State<ImagesPage>
   void initState() {
     super.initState();
     _loadDownloaded();
+    _loadRecoveryEntries();
     if (UsbDiskService.isSupported) {
       _loadDisks();
       _checkElevated();
-    _loadRecoveryEntries();
       RDriveService.findExecutable().then((path) {
         if (mounted) setState(() => _rDrivePath = path);
       });
@@ -239,7 +239,12 @@ class _ImagesPageState extends State<ImagesPage>
       if (!mounted) return;
       setState(() {
         _recoveryEntries = entries;
-        _recoveryEntry ??= entries.isEmpty ? null : entries.last;
+        _recoveryEntry ??= entries.isEmpty
+            ? null
+            : entries.lastWhere(
+                (entry) => !entry.diagnostics,
+                orElse: () => entries.last,
+              );
       });
     } catch (_) {}
   }

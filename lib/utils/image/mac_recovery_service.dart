@@ -34,34 +34,113 @@ class MacRecoveryService {
   static const String _urlsAsset =
       'assets/OpenCore/Utilities/macrecovery/recovery_urls.txt';
 
+  /// 内置的 macOS 版本列表：不依赖 assets 是否打包成功，
+  /// 保证 REC 下拉框始终可用。
+  static const List<MacRecoveryEntry> _builtinEntries = <MacRecoveryEntry>[
+    MacRecoveryEntry(
+      label: 'macOS High Sierra',
+      boardId: 'Mac-7BA5B2D9E42DDD94',
+      mlb: '00000000000J80300',
+      osType: 'default',
+      diagnostics: false,
+    ),
+    MacRecoveryEntry(
+      label: 'macOS Mojave',
+      boardId: 'Mac-7BA5B2DFE22DDD8C',
+      mlb: '00000000000KXPG00',
+      osType: 'default',
+      diagnostics: false,
+    ),
+    MacRecoveryEntry(
+      label: 'macOS Catalina',
+      boardId: 'Mac-CFF7D910A743CAAF',
+      mlb: '00000000000PHCD00',
+      osType: 'default',
+      diagnostics: false,
+    ),
+    MacRecoveryEntry(
+      label: 'macOS Big Sur',
+      boardId: 'Mac-2BD1B31983FE1663',
+      mlb: '00000000000000000',
+      osType: 'default',
+      diagnostics: false,
+    ),
+    MacRecoveryEntry(
+      label: 'macOS Monterey',
+      boardId: 'Mac-E43C1C25D4880AD6',
+      mlb: '00000000000000000',
+      osType: 'default',
+      diagnostics: false,
+    ),
+    MacRecoveryEntry(
+      label: 'macOS Ventura',
+      boardId: 'Mac-B4831CEBD52A0C4C',
+      mlb: '00000000000000000',
+      osType: 'default',
+      diagnostics: false,
+    ),
+    MacRecoveryEntry(
+      label: 'macOS Sonoma',
+      boardId: 'Mac-827FAC58A8FDFA22',
+      mlb: '00000000000000000',
+      osType: 'default',
+      diagnostics: false,
+    ),
+    MacRecoveryEntry(
+      label: 'macOS Sequoia',
+      boardId: 'Mac-7BA5B2D9E42DDD94',
+      mlb: '00000000000000000',
+      osType: 'default',
+      diagnostics: false,
+    ),
+    MacRecoveryEntry(
+      label: 'macOS Tahoe',
+      boardId: 'Mac-CFF7D910A743CAAF',
+      mlb: '00000000000000000',
+      osType: 'latest',
+      diagnostics: false,
+    ),
+    MacRecoveryEntry(
+      label: 'macOS 恢复诊断',
+      boardId: 'Mac-7BA5B2D9E42DDD94',
+      mlb: '00000000000000000',
+      osType: 'default',
+      diagnostics: true,
+    ),
+  ];
+
   static Future<List<MacRecoveryEntry>> loadEntries() async {
-    final text = await rootBundle.loadString(_urlsAsset);
     final entries = <MacRecoveryEntry>[];
-    String label = '';
-    for (final raw in text.split(RegExp(r'\r?\n'))) {
-      final line = raw.trim();
-      if (line.isEmpty) continue;
-      if (!line.startsWith('./macrecovery.py')) {
-        if (!line.startsWith('-') && !line.startsWith('Usage')) {
-          label = line.replaceAll(':', '').trim();
+    try {
+      final text = await rootBundle.loadString(_urlsAsset);
+      String label = '';
+      for (final raw in text.split(RegExp(r'\r?\n'))) {
+        final line = raw.trim();
+        if (line.isEmpty) continue;
+        if (!line.startsWith('./macrecovery.py')) {
+          if (!line.startsWith('-') && !line.startsWith('Usage')) {
+            label = line.replaceAll(':', '').trim();
+          }
+          continue;
         }
-        continue;
+        final board = _argValue(line, '-b');
+        final mlb = _argValue(line, '-m');
+        if (board.isEmpty || mlb.isEmpty) continue;
+        if (mlb.contains('<') || mlb.contains('real')) continue;
+        entries.add(
+          MacRecoveryEntry(
+            label: label.isEmpty ? 'macOS' : label,
+            boardId: board,
+            mlb: mlb,
+            osType: line.contains('-os latest') ? 'latest' : 'default',
+            diagnostics: line.contains('-diag'),
+          ),
+        );
       }
-      final board = _argValue(line, '-b');
-      final mlb = _argValue(line, '-m');
-      if (board.isEmpty || mlb.isEmpty) continue;
-      if (mlb.contains('<') || mlb.contains('real')) continue;
-      entries.add(
-        MacRecoveryEntry(
-          label: label.isEmpty ? 'macOS' : label,
-          boardId: board,
-          mlb: mlb,
-          osType: line.contains('-os latest') ? 'latest' : 'default',
-          diagnostics: line.contains('-diag'),
-        ),
-      );
+    } catch (_) {
+      // assets 缺失时回退到内置列表。
     }
-    return entries;
+    return entries.isEmpty ? _builtinEntries : entries;
   }
 
   static String _argValue(String line, String flag) {
