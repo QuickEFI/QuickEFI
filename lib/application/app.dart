@@ -27,6 +27,7 @@ import 'package:quickefi/pages/settings/setting_page.dart';
 import 'package:quickefi/pages/tools/boot_page.dart';
 import 'package:quickefi/pages/tools/images_page.dart';
 import 'package:quickefi/pages/tools/partitions_page.dart';
+import 'package:quickefi/pages/tools/storage_boot_page.dart';
 import 'package:quickefi/pages/updates/update_center_page.dart';
 import 'package:quickefi/utils/app_design.dart';
 import 'package:quickefi/utils/constant.dart';
@@ -664,6 +665,7 @@ Widget _pageFor(String path) {
     '/tools/updates' => const UpdateCenterPage(),
     '/tools/partitions' => const PartitionsPage(),
     '/tools/boot' => const BootPage(),
+    '/tools/storage-boot' => const StorageBootPage(),
     '/tools/faq' => const FaqPage(),
     '/settings' => const SettingPage(),
     '/about' => const AboutPage(),

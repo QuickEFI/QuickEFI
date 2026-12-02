@@ -10,6 +10,7 @@ import 'package:quickefi/pages/shared/widgets/app_ui.dart';
 import 'package:quickefi/utils/app_design.dart';
 import 'package:quickefi/utils/device_util.dart';
 import 'package:quickefi/utils/file_util.dart';
+import 'package:quickefi/utils/platform/elevation_service.dart';
 import 'package:quickefi/utils/log/log.dart';
 import 'package:quickefi/utils/storage/partition_service.dart';
 
@@ -89,7 +90,9 @@ class UefiBootService {
 
 /// 引导管理：检视 ESP 内的 EFI 目录，备份/删除 EFI/OC，管理 UEFI 启动项。
 class BootPage extends StatefulWidget {
-  const BootPage({super.key});
+  const BootPage({super.key, this.embedded = false});
+
+  final bool embedded;
 
   @override
   State<BootPage> createState() => _BootPageState();
@@ -130,7 +133,8 @@ class _BootPageState extends State<BootPage> {
     }
   }
 
-  Future<void> _loadUefi() async {
+  Future<void> _loadUefi({bool requestAuth = false}) async {
+    if (requestAuth && !await ElevationService.ensureElevated()) return;
     final entries = await UefiBootService.list();
     if (mounted) setState(() => _uefiEntries = entries);
   }
@@ -138,6 +142,7 @@ class _BootPageState extends State<BootPage> {
   Future<void> _mount() async {
     final partition = _partition;
     if (partition == null) return;
+    if (!await ElevationService.ensureElevated()) return;
     final path = await PartitionService.mount(partition);
     if (!mounted) return;
     if (path.isEmpty) {
@@ -228,6 +233,7 @@ class _BootPageState extends State<BootPage> {
   }
 
   Future<void> _setBootFirst(UefiBootEntry entry) async {
+    if (!await ElevationService.ensureElevated()) return;
     final ok = await UefiBootService.setFirst(entry.id);
     if (!mounted) return;
     if (ok) {
@@ -246,6 +252,7 @@ class _BootPageState extends State<BootPage> {
     return AppPageShell(
       title: '引导管理',
       icon: Icons.power_settings_new_rounded,
+      showHeader: !widget.embedded,
       body: ListView(
         padding: const EdgeInsets.fromLTRB(
           AppSpacing.pageGutter,
@@ -366,9 +373,10 @@ class _BootPageState extends State<BootPage> {
                   ),
                   AppSectionLabel(
                     'UEFI 启动项（${_uefiEntries.length}）',
-                    trailing: TextButton(
-                      onPressed: _loadUefi,
-                      child: const Text('刷新'),
+                    trailing: TextButton.icon(
+                      onPressed: () => _loadUefi(requestAuth: true),
+                      icon: const Icon(Icons.refresh_rounded, size: 16),
+                      label: const Text('读取启动项'),
                     ),
                   ),
                   if (!UefiBootService.isSupported)

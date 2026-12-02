@@ -25,6 +25,7 @@ import 'package:quickefi/utils/config/services/config_session.dart';
 import 'package:quickefi/utils/config/support/macos_version.dart';
 import 'package:quickefi/utils/device_util.dart';
 import 'package:quickefi/utils/file_util.dart';
+import 'package:quickefi/utils/platform/elevation_service.dart';
 import 'package:quickefi/utils/theme/oc_theme_service.dart';
 import 'package:quickefi/utils/storage/partition_service.dart';
 
@@ -132,6 +133,10 @@ class _GeneratePageState extends State<GeneratePage>
     }
     if (_target == _TargetKind.esp && _partition == null) {
       showToast('请先选择 ESP/EFI 分区');
+      return;
+    }
+    if (_target == _TargetKind.esp &&
+        !await ElevationService.ensureElevated()) {
       return;
     }
     if (!mounted) return;

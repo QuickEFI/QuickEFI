@@ -20,6 +20,7 @@ import 'package:quickefi/utils/storage/partition_service.dart';
 import 'package:quickefi/utils/image/image_writer_service.dart';
 import 'package:quickefi/utils/image/r_drive_service.dart';
 import 'package:quickefi/utils/image/usb_disk_service.dart';
+import 'package:quickefi/utils/platform/elevation_service.dart';
 import 'package:quickefi/utils/remote/remote_index_service.dart';
 import 'package:quickefi/utils/theme.dart';
 
@@ -283,6 +284,7 @@ class _ImagesPageState extends State<ImagesPage>
   }
 
   Future<void> _writeRecovery() async {
+    if (!await ElevationService.ensureElevated()) return;
     final dir = _recoveryDir;
     final partition = _recoveryPartition;
     if (dir == null || partition == null || _recoveryBusy) return;
@@ -306,6 +308,7 @@ class _ImagesPageState extends State<ImagesPage>
   }
 
   Future<void> _startWrite() async {
+    if (!await ElevationService.ensureElevated()) return;
     final image = _sourceFile;
     final disk = _disk;
     if (image == null) {

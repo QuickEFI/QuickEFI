@@ -165,18 +165,11 @@ const NavGroup toolsNavGroup = NavGroup(
       shortTitle: '更新',
     ),
     NavEntry(
-      path: '/tools/partitions',
-      title: '分区挂载',
+      path: '/tools/storage-boot',
+      title: '磁盘引导',
       icon: FluentIcons.hard_drive_group,
       section: NavSection.tools,
-      shortTitle: '分区',
-    ),
-    NavEntry(
-      path: '/tools/boot',
-      title: '引导管理',
-      icon: FluentIcons.power_button,
-      section: NavSection.tools,
-      shortTitle: '引导',
+      shortTitle: '磁盘',
     ),
     NavEntry(
       path: '/tools/faq',

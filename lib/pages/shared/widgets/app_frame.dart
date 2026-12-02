@@ -44,6 +44,7 @@ class AppPageShell extends StatelessWidget {
       AppSpacing.sm,
     ),
     this.headerLeading,
+    this.showHeader = true,
   });
 
   final String title;
@@ -61,6 +62,9 @@ class AppPageShell extends StatelessWidget {
   final AppPageWidth width;
   final EdgeInsetsGeometry headerPadding;
 
+  /// 嵌入其它页面时只保留内容，不渲染页面标题。
+  final bool showHeader;
+
   @override
   Widget build(BuildContext context) {
     final maxWidth = appPageMaxWidth(width);
@@ -70,17 +74,19 @@ class AppPageShell extends StatelessWidget {
       bottomNavigationBar: bottomBar,
       body: Column(
         children: [
-          Center(
-            child: ConstrainedBox(
-              constraints: BoxConstraints(maxWidth: maxWidth),
-              child: AppPageHeader(
-                title: title,
-                leading: headerLeading ?? (icon == null ? null : AppIconBadge(icon: icon!)),
-                trailing: trailing,
-                padding: headerPadding,
+          if (showHeader)
+            Center(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: maxWidth),
+                child: AppPageHeader(
+                  title: title,
+                  leading: headerLeading ??
+                      (icon == null ? null : AppIconBadge(icon: icon!)),
+                  trailing: trailing,
+                  padding: headerPadding,
+                ),
               ),
             ),
-          ),
           if (toolbar != null)
             Center(
               child: ConstrainedBox(

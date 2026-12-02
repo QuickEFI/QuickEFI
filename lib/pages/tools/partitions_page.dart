@@ -5,11 +5,14 @@ import 'package:quickefi/pages/shared/widgets/app_ui.dart';
 import 'package:quickefi/utils/app_design.dart';
 import 'package:quickefi/utils/device_util.dart';
 import 'package:quickefi/utils/file_util.dart';
+import 'package:quickefi/utils/platform/elevation_service.dart';
 import 'package:quickefi/utils/storage/partition_service.dart';
 
 /// 分区挂载：列出 ESP/EFI 分区，挂载、打开、卸载。
 class PartitionsPage extends StatefulWidget {
-  const PartitionsPage({super.key});
+  const PartitionsPage({super.key, this.embedded = false});
+
+  final bool embedded;
 
   @override
   State<PartitionsPage> createState() => _PartitionsPageState();
@@ -49,6 +52,7 @@ class _PartitionsPageState extends State<PartitionsPage> {
   }
 
   Future<void> _mount(DiskPartition partition) async {
+    if (!await ElevationService.ensureElevated()) return;
     final path = await PartitionService.mount(partition);
     if (!mounted) return;
     if (path.isEmpty) {
@@ -60,6 +64,7 @@ class _PartitionsPageState extends State<PartitionsPage> {
   }
 
   Future<void> _unmount(DiskPartition partition) async {
+    if (!await ElevationService.ensureElevated()) return;
     final ok = await PartitionService.unmount(partition);
     if (!mounted) return;
     if (ok) {
@@ -78,6 +83,7 @@ class _PartitionsPageState extends State<PartitionsPage> {
     return AppPageShell(
       title: '分区挂载',
       icon: Icons.storage_rounded,
+      showHeader: !widget.embedded,
       trailing: TextButton.icon(
         onPressed: _loading ? null : _load,
         icon: _loading
