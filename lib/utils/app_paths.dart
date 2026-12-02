@@ -84,6 +84,14 @@ class AppPaths {
       'log',
       'tools',
     ];
+    final oldPrefs = File(p.join(legacy, 'shared_preferences.json'));
+    final newPrefs = File(p.join(rootSync(), 'shared_preferences.json'));
+    if (await oldPrefs.exists() && !await newPrefs.exists()) {
+      try {
+        await oldPrefs.copy(newPrefs.path);
+      } catch (_) {}
+    }
+
     for (final name in names) {
       final source = Directory(p.join(legacy, name));
       if (!await source.exists()) continue;

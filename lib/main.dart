@@ -4,7 +4,9 @@ import 'package:flutter_acrylic/flutter_acrylic.dart';
 import 'package:path/path.dart' as p;
 import 'package:quickefi/application/app.dart';
 import 'package:quickefi/utils/app_info.dart';
+import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:quickefi/utils/app_paths.dart';
+import 'package:quickefi/utils/platform/quickefi_path_provider.dart';
 import 'package:quickefi/utils/hardware/hardware_info.dart';
 import 'package:quickefi/utils/update/oc_version_notifier.dart';
 import 'package:quickefi/utils/update/runtime_asset_store.dart';
@@ -24,8 +26,11 @@ void main() async {
 }
 
 Future<void> _bootstrap() async {
-  await SpUtil.getInstance();
   await AppPaths.migrateOnce();
+  if (Device.isDesktop) {
+    PathProviderPlatform.instance = QuickEfiPathProvider();
+  }
+  await SpUtil.getInstance();
   await _initializeRuntimeAssets();
   await _cacheAppVersions();
   await _restoreGuideTheme();
