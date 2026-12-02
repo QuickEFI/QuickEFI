@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:quickefi/pages/manual/manual_config_controller.dart';
 import 'package:quickefi/pages/manual/widgets/graphics/dgpu.dart';
 import 'package:quickefi/pages/manual/widgets/graphics/igpu.dart';
+import 'package:quickefi/pages/shared/widgets/choice_list.dart';
 import 'package:quickefi/pages/shared/widgets/kext_group_choice_list.dart';
 import 'package:quickefi/pages/shared/widgets/title_card.dart';
 import 'package:quickefi/utils/app_design.dart';
@@ -335,6 +336,7 @@ class _WhateverXeCard extends StatelessWidget {
             choices: [ConfigKextGroups.whateverXe],
             selectedKexts: selectedKexts,
             isMultipleSelection: false,
+            layout: ChoiceListLayout.list,
             onChanged: onChanged,
           ),
         ],

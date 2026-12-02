@@ -3,8 +3,8 @@ import 'package:quickefi/pages/shared/widgets/choice_list.dart';
 import 'package:quickefi/utils/config/models/booter/booter.dart';
 import 'package:quickefi/utils/config/models/booter/booter_quirk_type.dart';
 import 'package:quickefi/utils/config/models/booter/booter_quirks.dart';
-import 'package:quickefi/widgets/radio_option_group.dart';
 import 'package:quickefi/pages/shared/widgets/scrollable_choice_list_panel.dart';
+import 'package:quickefi/pages/shared/widgets/setting_controls.dart';
 import 'package:quickefi/utils/app_design.dart';
 
 class BooterWidget extends StatefulWidget {
@@ -118,20 +118,17 @@ class _BooterWidgetState extends State<BooterWidget> {
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               const Text('卡EB修复（默认不启用，遇到卡 EB 再逐项打开）:'),
-              RadioOptionGroup(
-                groupValue: _selectedScheme,
+              AppSegmentedControl<String>(
                 options: const [
-                  RadioOptionData(value: _schemeDefault, label: _schemeDefault),
-                  RadioOptionData(value: _schemeInverse, label: _schemeInverse),
-                  RadioOptionData(
-                    value: _schemeInverseWithVirtualMap,
-                    label: _schemeInverseWithVirtualMap,
+                  AppSegmentOption(_schemeDefault, _schemeDefault),
+                  AppSegmentOption(_schemeInverse, _schemeInverse),
+                  AppSegmentOption(
+                    _schemeInverseWithVirtualMap,
+                    _schemeInverseWithVirtualMap,
                   ),
-                  RadioOptionData(
-                    value: _schemeAllEnabled,
-                    label: _schemeAllEnabled,
-                  ),
+                  AppSegmentOption(_schemeAllEnabled, _schemeAllEnabled),
                 ],
+                selected: _selectedScheme,
                 onChanged: _applyScheme,
               ),
             ],

@@ -1,5 +1,4 @@
-import 'package:flutter/material.dart' show Theme;
-import 'package:fluent_ui/fluent_ui.dart';
+import 'package:flutter/material.dart';
 import 'package:quickefi/pages/shared/widgets/app_ui.dart';
 import 'package:quickefi/pages/shared/widgets/choice_list.dart';
 import 'package:quickefi/pages/shared/widgets/link_button_row.dart';
@@ -43,7 +42,7 @@ class _USBWiFiState extends State<USBWiFi> {
                     url:
                         'https://github.com/chris1111/Wireless-USB-Big-Sur-Adapter',
                     buttonText: '访问作者chris1111的仓库',
-                    icon: FluentIcons.open_source,
+                    icon: Icons.hub_outlined,
                   ),
                 ],
               ),

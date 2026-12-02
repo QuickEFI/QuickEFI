@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:quickefi/pages/shared/widgets/app_ui.dart';
-import 'package:quickefi/pages/shared/widgets/choice_chip_tile.dart';
 import 'package:quickefi/utils/app_design.dart';
 
 /// 选项的排布方式。
@@ -52,7 +51,7 @@ class ChoiceList<T> extends StatefulWidget {
     this.initiallyExpanded = false,
     this.alwaysShowTitle = true,
     this.expandTitle,
-    this.layout = ChoiceListLayout.wrap,
+    this.layout = ChoiceListLayout.list,
   }) : assert(
           tips == null || tips.length == choices.length,
           'tips 长度必须和 choices 一致',
@@ -64,13 +63,11 @@ class ChoiceList<T> extends StatefulWidget {
 
 class _ChoiceListState<T> extends State<ChoiceList<T>> {
   late List<T> _selectedChoices;
-  bool _isExpanded = false;
 
   @override
   void initState() {
     super.initState();
     _selectedChoices = _normalizeSelectedChoices(widget.selectedChoices);
-    _isExpanded = widget.initiallyExpanded;
   }
 
   @override
@@ -93,16 +90,10 @@ class _ChoiceListState<T> extends State<ChoiceList<T>> {
       normalizedSelectedChoices,
     );
 
-    final expandedChanged =
-        oldWidget.initiallyExpanded != widget.initiallyExpanded;
-
     if (choicesChanged || selectedChanged || internalSelectedOutOfSync) {
       _selectedChoices = normalizedSelectedChoices;
     }
 
-    if (expandedChanged) {
-      _isExpanded = widget.initiallyExpanded;
-    }
   }
 
   List<T> _normalizeSelectedChoices(List<T> source) {
@@ -166,44 +157,13 @@ class _ChoiceListState<T> extends State<ChoiceList<T>> {
 
   @override
   Widget build(BuildContext context) {
-    final subWidgets = widget.choices.asMap().entries.map((entry) {
-      final index = entry.key;
-      final choice = entry.value;
-      final label = widget.labelBuilder?.call(choice) ?? choice.toString();
-      final tip = widget.tips?[index];
-      final isSelected = _selectedChoices.contains(choice);
-
-      return Padding(
-        padding: const EdgeInsets.all(4.0),
-        child: ChoiceChipTile(
-          tip: tip,
-          label: label,
-          selected: isSelected,
-          radio: !widget.isMultipleSelection,
-          showBorder: widget.showBorder,
-          onChanged: (value) => _handleChipSelection(choice, value),
-          tooltip: widget.tooltips?[index] ??
-              (widget.showTip && widget.tiplist.isNotEmpty
-                  ? widget.tiplist[index]
-                  : ""),
-        ),
-      );
-    }).toList();
-
-    final listLayout = widget.layout == ChoiceListLayout.list;
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         widget.header,
         if (widget.title.isNotEmpty || widget.subTitle.isNotEmpty)
           _buildTitle(),
-        if (listLayout) _buildListLayout() else ...[
-          if (widget.expandTitle != null && widget.expandTitle!.isNotEmpty)
-            _buildExpandableContent(subWidgets)
-          else
-            Wrap(children: subWidgets),
-        ],
+        _buildListLayout(),
         widget.footer,
       ],
     );
@@ -402,72 +362,4 @@ class _ChoiceListState<T> extends State<ChoiceList<T>> {
     );
   }
 
-  Widget _buildExpandableContent(List<Widget> subWidgets) {
-    final expansionContent = Wrap(children: subWidgets);
-
-    return widget.alwaysShowTitle
-        ? Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _buildExpandableTitle(),
-              expansionContent,
-            ],
-          )
-        : ExpansionTile(
-            childrenPadding: EdgeInsets.zero,
-            collapsedBackgroundColor: Theme.of(context)
-                .colorScheme
-                .surfaceContainerHighest
-                .withValues(alpha: 0.35),
-            initiallyExpanded: widget.initiallyExpanded,
-            title: _buildExpandableTitle(),
-            onExpansionChanged: (expanded) {
-              setState(() {
-                _isExpanded = expanded;
-              });
-            },
-            children: _isExpanded ? [expansionContent] : [],
-          );
-  }
-
-  Widget _buildExpandableTitle() {
-    final colorScheme = Theme.of(context).colorScheme;
-    final selectedColor = AppPalette.of(context).accentStrong;
-    final textColor = _isAllSelected
-        ? selectedColor
-        : Theme.of(context).textTheme.bodyLarge!.color;
-
-    return InkWell(
-      onTap: _toggleAllSelection,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Checkbox(
-              tristate: true,
-              checkColor: colorScheme.onPrimary,
-              value: _isAllSelected
-                  ? true
-                  : _isNoneSelected
-                      ? false
-                      : null,
-              onChanged: (_) => _toggleAllSelection(),
-            ),
-            const SizedBox(width: 5),
-            Flexible(
-              child: Text(
-                widget.expandTitle!,
-                style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w600,
-                  color: textColor,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
 }

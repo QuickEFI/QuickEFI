@@ -1,4 +1,3 @@
-import 'package:fluent_ui/fluent_ui.dart' as fluent;
 import 'package:flutter/material.dart';
 import 'package:quickefi/pages/hardware/models/hardware_models.dart';
 import 'package:quickefi/pages/hardware/widgets/hardware_shared.dart';
@@ -102,23 +101,29 @@ class _AudioSectionState extends State<AudioSection> {
               mainAxisSize: MainAxisSize.min,
               children: [
                   Text('布局ID:',
-                      style: const TextStyle(
-                          fontSize: 11, fontWeight: FontWeight.w600)),
+                      style: Theme.of(context)
+                          .textTheme
+                          .labelSmall
+                          ?.copyWith(fontWeight: FontWeight.w600)),
                   const SizedBox(width: 5),
-                  fluent.ComboBox<String>(
-                    isExpanded: false,
+                  DropdownButton<String>(
                     value: _selectedLayout?.toString() ??
                         _alcLayouts.first.toString(),
+                    underline: const SizedBox.shrink(),
+                    isDense: true,
                     items: _alcLayouts
-                        .map((e) => fluent.ComboBoxItem(
+                        .map((e) => DropdownMenuItem(
                             value: e.toString(),
                             child: Text(e.toString(),
-                                style: const TextStyle(fontSize: 12))))
+                                style:
+                                    Theme.of(context).textTheme.bodySmall)))
                         .toList(),
                     onChanged: (v) {
-                      final id = int.tryParse(v!);
+                      final id = int.tryParse(v ?? '');
                       setState(() => _selectedLayout = id);
-                      widget.onAlcLayoutChanged?.call(id!);
+                      if (id != null) {
+                        widget.onAlcLayoutChanged?.call(id);
+                      }
                     },
                   ),
                 ])
