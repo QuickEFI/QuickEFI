@@ -3,6 +3,9 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:oktoast/oktoast.dart';
+import 'package:quickefi/pages/shared/widgets/app_frame.dart';
+import 'package:quickefi/pages/shared/widgets/app_tabs.dart';
+import 'package:quickefi/pages/shared/widgets/app_toolbar.dart';
 import 'package:quickefi/pages/shared/widgets/app_ui.dart';
 import 'package:quickefi/utils/app_design.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -127,127 +130,81 @@ class _FaqPageState extends State<FaqPage> with SingleTickerProviderStateMixin {
     final total =
         sections.fold<int>(0, (sum, section) => sum + section.items.length);
 
-    return Scaffold(
-      backgroundColor: Colors.transparent,
-      body: Column(
-        children: [
-          AppPageHeader(
-            title: '常见问题',
-            leading: const AppIconBadge(icon: Icons.help_outline_rounded),
-            trailing: TextButton.icon(
-              onPressed: () => launchUrl(
-                Uri.parse(_fullFaqUrl),
-                mode: LaunchMode.externalApplication,
-              ),
-              icon: const Icon(Icons.open_in_new_rounded, size: 15),
-              label: const Text('完整 FAQ'),
+    return AppPageShell(
+      title: '常见问题',
+      icon: Icons.help_outline_rounded,
+      trailing: TextButton.icon(
+        onPressed: () => launchUrl(
+          Uri.parse(_fullFaqUrl),
+          mode: LaunchMode.externalApplication,
+        ),
+        icon: const Icon(Icons.open_in_new_rounded, size: 15),
+        label: const Text('完整 FAQ'),
+      ),
+      toolbar: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.pageGutter,
+          0,
+          AppSpacing.pageGutter,
+          AppSpacing.sm,
+        ),
+        child: AppToolbar(
+          padding: EdgeInsets.zero,
+          search: TextField(
+            decoration: const InputDecoration(
+              isDense: true,
+              hintText: '搜索问题或关键词',
+              prefixIcon: Icon(Icons.search_rounded, size: 17),
+              border: OutlineInputBorder(),
             ),
+            onChanged: (value) => setState(() => _query = value),
           ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.pageGutter,
-              0,
-              AppSpacing.pageGutter,
-              AppSpacing.sm,
+          filters: [AppPill('$total 条', tone: AppTone.neutral)],
+          actions: [
+            TextButton.icon(
+              onPressed: () => setState(() {
+                _expandAll = !_expandAll;
+                _revision++;
+              }),
+              icon: Icon(
+                _expandAll
+                    ? Icons.unfold_less_rounded
+                    : Icons.unfold_more_rounded,
+                size: 16,
+              ),
+              label: Text(_expandAll ? '全部收起' : '全部展开'),
             ),
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 960),
-                child: Row(
+          ],
+        ),
+      ),
+      tabs: (!_loading && !searching) ? _buildTabs(context, palette) : null,
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : searching || _tabs == null
+              ? _buildSearchResult(context, theme, palette, sections)
+              : TabBarView(
+                  controller: _tabs,
                   children: [
-                    SizedBox(
-                      width: 320,
-                      child: TextField(
-                        decoration: const InputDecoration(
-                          isDense: true,
-                          hintText: '搜索问题或关键词',
-                          prefixIcon: Icon(Icons.search_rounded, size: 17),
-                          border: OutlineInputBorder(),
-                        ),
-                        onChanged: (value) => setState(() => _query = value),
+                    for (final section in _sections)
+                      _FaqList(
+                        section: section,
+                        expandAll: _expandAll,
+                        revision: _revision,
                       ),
-                    ),
-                    const SizedBox(width: AppSpacing.sm),
-                    AppPill('$total 条', tone: AppTone.neutral),
-                    const Spacer(),
-                    TextButton.icon(
-                      onPressed: () => setState(() {
-                        _expandAll = !_expandAll;
-                        _revision++;
-                      }),
-                      icon: Icon(
-                        _expandAll
-                            ? Icons.unfold_less_rounded
-                            : Icons.unfold_more_rounded,
-                        size: 16,
-                      ),
-                      label: Text(_expandAll ? '全部收起' : '全部展开'),
-                    ),
                   ],
                 ),
-              ),
-            ),
-          ),
-          if (!_loading && !searching) _buildTabs(context, palette),
-          Expanded(
-            child: _loading
-                ? const Center(child: CircularProgressIndicator())
-                : searching || _tabs == null
-                    ? _buildSearchResult(context, theme, palette, sections)
-                    : TabBarView(
-                        controller: _tabs,
-                        children: [
-                          for (final section in _sections)
-                            _FaqList(
-                              section: section,
-                              expandAll: _expandAll,
-                              revision: _revision,
-                            ),
-                        ],
-                      ),
-          ),
-        ],
-      ),
     );
   }
 
   Widget _buildTabs(BuildContext context, AppPalette palette) {
-    final theme = Theme.of(context);
-    return Padding(
+    return AppTabs(
+      variant: AppTabVariant.underline,
+      controller: _tabs!,
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.pageGutter),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 960),
-          child: SizedBox(
-            height: 44,
-            child: TabBar(
-              controller: _tabs,
-              isScrollable: true,
-              tabAlignment: TabAlignment.start,
-              dividerHeight: 1,
-              dividerColor: palette.hairline,
-              indicatorSize: TabBarIndicatorSize.label,
-              indicatorWeight: 2,
-              labelPadding: const EdgeInsets.symmetric(horizontal: 14),
-              labelColor: theme.colorScheme.onSurface,
-              unselectedLabelColor: theme.colorScheme.onSurfaceVariant,
-              labelStyle: theme.textTheme.labelLarge?.copyWith(
-                fontSize: 13.5,
-                fontWeight: FontWeight.w600,
-              ),
-              unselectedLabelStyle: theme.textTheme.labelLarge?.copyWith(
-                fontSize: 13.5,
-                fontWeight: FontWeight.w400,
-              ),
-              splashFactory: NoSplash.splashFactory,
-              tabs: [
-                for (final section in _sections)
-                  Tab(text: '${section.title} ${section.items.length}'),
-              ],
-            ),
-          ),
-        ),
-      ),
+      tabs: [
+        for (final section in _sections)
+          Tab(text: '${section.title} ${section.items.length}'),
+      ],
     );
   }
 
@@ -275,7 +232,7 @@ class _FaqPageState extends State<FaqPage> with SingleTickerProviderStateMixin {
       ),
       child: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 960),
+          constraints: const BoxConstraints(maxWidth: AppLayout.pageMaxWidth),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -325,7 +282,7 @@ class _FaqList extends StatelessWidget {
       ),
       child: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 960),
+          constraints: const BoxConstraints(maxWidth: AppLayout.pageMaxWidth),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [

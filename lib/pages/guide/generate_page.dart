@@ -10,7 +10,10 @@ import 'package:provider/provider.dart';
 import 'package:quickefi/application/guide/guide_session.dart';
 import 'package:quickefi/pages/guide/widgets/guide_step_footer.dart';
 import 'package:quickefi/pages/hardware/widgets/efi_build_progress_dialog.dart';
+import 'package:quickefi/pages/shared/widgets/app_card.dart';
+import 'package:quickefi/pages/shared/widgets/app_frame.dart';
 import 'package:quickefi/pages/shared/widgets/app_ui.dart';
+import 'package:quickefi/pages/shared/widgets/setting_controls.dart';
 import 'package:quickefi/utils/app_design.dart';
 import 'package:quickefi/utils/config/accessors/device_properties_accessor.dart';
 import 'package:quickefi/utils/config/build/efi_build_pipeline.dart';
@@ -223,9 +226,14 @@ class _GeneratePageState extends State<GeneratePage> {
         .advancedOverridesFor(ConfigModelMode.manual)
         .length;
 
-    return Scaffold(
-      backgroundColor: Colors.transparent,
-      bottomNavigationBar: GuideStepFooter(
+    return AppPageShell(
+      title: '生成引导',
+      icon: Icons.install_desktop_rounded,
+      trailing: AppPill(
+        _configService.platformInfoFor(model),
+        tone: AppTone.neutral,
+      ),
+      bottomBar: GuideStepFooter(
         onBack: () => context.go('/guide/advanced'),
         backLabel: '上一步',
         onPrimary: _busy ? null : _generate,
@@ -250,19 +258,10 @@ class _GeneratePageState extends State<GeneratePage> {
           AppSpacing.xxl,
         ),
         children: [
-          AppPageHeader(
-            padding: const EdgeInsets.fromLTRB(0, AppSpacing.xl, 0, 0),
-            title: '生成引导',
-            leading: const AppIconBadge(icon: Icons.install_desktop_rounded),
-            trailing: AppPill(
-              _configService.platformInfoFor(model),
-              tone: AppTone.neutral,
-            ),
-          ),
           const SizedBox(height: AppSpacing.md),
           Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 960),
+              constraints: const BoxConstraints(maxWidth: AppLayout.pageMaxWidth),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -451,15 +450,12 @@ class _GeneratePageState extends State<GeneratePage> {
                                 title: '直接合并覆盖',
                                 subtitle: '不保留备份，占用空间更小',
                               ),
-                              CheckboxListTile(
+                              AppCheckRow(
+                                title: '写入完成后卸载分区',
                                 value: _unmountAfter,
                                 onChanged: (value) => setState(
-                                  () => _unmountAfter = value ?? false,
+                                  () => _unmountAfter = value,
                                 ),
-                                title: const Text('写入完成后卸载分区'),
-                                dense: true,
-                                controlAffinity:
-                                    ListTileControlAffinity.leading,
                               ),
                             ],
                           ),
@@ -478,30 +474,25 @@ class _GeneratePageState extends State<GeneratePage> {
   }
 
   Widget _summaryCard(BuildContext context, Map<String, String> rows) {
-    final theme = Theme.of(context);
-    return _card(
-      context,
-      children: [
-        for (final entry in rows.entries)
-          ListTile(
-            dense: true,
-            title: Text(
-              entry.key,
-              style: theme.textTheme.labelMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
+    return AppCard(
+      padding: EdgeInsets.zero,
+      child: Column(
+        children: [
+          for (final entry in rows.entries)
+            AppControlRow(
+              title: entry.key,
+              control: SizedBox(
+                width: 420,
+                child: Text(
+                  entry.value,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.right,
+                ),
               ),
             ),
-            trailing: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
-              child: Text(
-                entry.value,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.bodySmall,
-              ),
-            ),
-          ),
-      ],
+        ],
+      ),
     );
   }
 
@@ -513,31 +504,18 @@ class _GeneratePageState extends State<GeneratePage> {
     String? subtitle,
     bool enabled = true,
   }) {
-    return RadioGroup<T>(
-      groupValue: groupValue,
-      onChanged: (selected) {
-        if (selected != null) onChanged(selected);
-      },
-      child: RadioListTile<T>(
-        value: value,
-        title: Text(title),
-        subtitle: subtitle == null ? null : Text(subtitle),
-        dense: true,
-        enabled: enabled,
-      ),
+    return AppRadioRow(
+      title: title,
+      description: subtitle,
+      selected: groupValue == value,
+      enabled: enabled,
+      onTap: () => onChanged(value),
     );
   }
 
   Widget _card(BuildContext context, {required List<Widget> children}) {
-    final theme = Theme.of(context);
-    final palette = AppPalette.of(context);
-    return Container(
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surface,
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        border: Border.all(color: palette.hairline),
-      ),
-      clipBehavior: Clip.antiAlias,
+    return AppCard(
+      padding: EdgeInsets.zero,
       child: Column(children: children),
     );
   }

@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import 'package:quickefi/pages/guide/widgets/guide_step_footer.dart';
 import 'package:quickefi/pages/manual/widgets/connectivity/usb_widget.dart';
 import 'package:quickefi/pages/manual/widgets/usb/usb_mapping_dialog.dart';
+import 'package:quickefi/pages/shared/widgets/app_frame.dart';
 import 'package:quickefi/pages/shared/widgets/app_ui.dart';
 import 'package:quickefi/utils/app_design.dart';
 import 'package:quickefi/utils/config/presets/sections/config_kernel.dart';
@@ -37,9 +38,14 @@ class _UsbPageState extends State<UsbPage> {
     final canScan = UsbMappingService.canScan;
     final displayInterfacesAvailable = displayInterfacesPageAvailable();
 
-    return Scaffold(
-      backgroundColor: Colors.transparent,
-      bottomNavigationBar: GuideStepFooter(
+    return AppPageShell(
+      title: '定制XHCI',
+      icon: Icons.usb_rounded,
+      trailing: AppPill(
+        canScan ? '支持本机扫描' : '需手动添加端口',
+        tone: canScan ? AppTone.success : AppTone.warning,
+      ),
+      bottomBar: GuideStepFooter(
         onBack: () => context.go('/guide/ssdt'),
         backLabel: '上一步',
         onNext: () => context.go(
@@ -58,14 +64,6 @@ class _UsbPageState extends State<UsbPage> {
       ),
       body: Column(
         children: [
-          AppPageHeader(
-            title: '定制XHCI',
-            leading: const AppIconBadge(icon: Icons.usb_rounded),
-            trailing: AppPill(
-              canScan ? '支持本机扫描' : '需手动添加端口',
-              tone: canScan ? AppTone.success : AppTone.warning,
-            ),
-          ),
           Padding(
             padding: const EdgeInsets.fromLTRB(
               AppSpacing.pageGutter,
@@ -151,11 +149,11 @@ class _UsbPageState extends State<UsbPage> {
               ),
               child: Center(
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 1000),
+                  constraints: const BoxConstraints(maxWidth: AppLayout.pageMaxWidth),
                   child: Container(
                     decoration: BoxDecoration(
                       color: theme.colorScheme.surface,
-                      borderRadius: BorderRadius.circular(AppRadius.lg),
+                      borderRadius: BorderRadius.circular(AppRadius.md),
                       border: Border.all(color: palette.hairline),
                     ),
                     clipBehavior: Clip.antiAlias,

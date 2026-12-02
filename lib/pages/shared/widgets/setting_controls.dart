@@ -125,7 +125,12 @@ class _AppSettingRowBase extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: AppSpacing.md),
-                  control,
+                  Flexible(
+                    child: Align(
+                      alignment: Alignment.centerRight,
+                      child: control,
+                    ),
+                  ),
                 ],
               );
             },

@@ -34,6 +34,7 @@ class AppPageShell extends StatelessWidget {
     this.icon,
     this.trailing,
     this.tabs,
+    this.toolbar,
     this.bottomBar,
     this.width = AppPageWidth.standard,
     this.headerPadding = const EdgeInsets.fromLTRB(
@@ -49,7 +50,12 @@ class AppPageShell extends StatelessWidget {
   final IconData? icon;
   final Widget? headerLeading;
   final Widget? trailing;
+
+  /// 主 Tab 条（位于标题下方）。
   final Widget? tabs;
+
+  /// 标题与 Tab 之间的工具栏（搜索/筛选）。
+  final Widget? toolbar;
   final Widget body;
   final Widget? bottomBar;
   final AppPageWidth width;
@@ -75,6 +81,13 @@ class AppPageShell extends StatelessWidget {
               ),
             ),
           ),
+          if (toolbar != null)
+            Center(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: maxWidth),
+                child: toolbar!,
+              ),
+            ),
           if (tabs != null)
             Center(
               child: ConstrainedBox(

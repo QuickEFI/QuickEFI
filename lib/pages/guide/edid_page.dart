@@ -11,6 +11,7 @@ import 'package:quickefi/application/guide/guide_session.dart';
 import 'package:quickefi/pages/guide/widgets/edid_details_view.dart';
 import 'package:quickefi/pages/guide/widgets/edid_mode_tags.dart';
 import 'package:quickefi/pages/guide/widgets/guide_step_footer.dart';
+import 'package:quickefi/pages/shared/widgets/app_frame.dart';
 import 'package:quickefi/pages/shared/widgets/app_ui.dart';
 import 'package:quickefi/utils/app_design.dart';
 import 'package:quickefi/utils/config/accessors/device_properties_accessor.dart';
@@ -715,9 +716,14 @@ class _EdidPageState extends State<EdidPage> {
         .where((value) => value.trim().isNotEmpty)
         .length;
 
-    return Scaffold(
-      backgroundColor: Colors.transparent,
-      bottomNavigationBar: GuideStepFooter(
+    return AppPageShell(
+      title: '显示接口',
+      icon: Icons.monitor_heart_outlined,
+      trailing: AppPill(
+        _hasIgpu ? 'Intel 核显' : (_forceMode ? '强制模式' : '当前平台无核显'),
+        tone: _hasIgpu ? AppTone.success : AppTone.warning,
+      ),
+      bottomBar: GuideStepFooter(
         onBack: () => context.go('/guide/usb'),
         backLabel: '上一步',
         onNext: () => context.go('/guide/theme'),
@@ -743,19 +749,10 @@ class _EdidPageState extends State<EdidPage> {
           AppSpacing.xxl,
         ),
         children: [
-          AppPageHeader(
-            padding: const EdgeInsets.fromLTRB(0, AppSpacing.xl, 0, 0),
-            title: '显示接口',
-            leading: const AppIconBadge(icon: Icons.monitor_heart_outlined),
-            trailing: AppPill(
-              _hasIgpu ? 'Intel 核显' : (_forceMode ? '强制模式' : '当前平台无核显'),
-              tone: _hasIgpu ? AppTone.success : AppTone.warning,
-            ),
-          ),
           const SizedBox(height: AppSpacing.md),
           Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 1000),
+              constraints: const BoxConstraints(maxWidth: AppLayout.pageMaxWidth),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [

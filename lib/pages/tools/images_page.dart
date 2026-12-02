@@ -6,6 +6,8 @@ import 'package:flutter/material.dart';
 import 'package:oktoast/oktoast.dart';
 import 'package:path/path.dart' as p;
 import 'package:provider/provider.dart';
+import 'package:quickefi/pages/shared/widgets/app_frame.dart';
+import 'package:quickefi/pages/shared/widgets/app_tabs.dart';
 import 'package:quickefi/pages/shared/widgets/app_ui.dart';
 import 'package:quickefi/utils/app_design.dart';
 import 'package:quickefi/utils/device_util.dart';
@@ -333,49 +335,31 @@ class _ImagesPageState extends State<ImagesPage>
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Colors.transparent,
-      body: Column(
+    return AppPageShell(
+      title: '镜像管理',
+      icon: Icons.usb_rounded,
+      trailing: AppPill(
+        UsbWriterCapability.label,
+        tone: UsbWriterCapability.supported
+            ? AppTone.success
+            : AppTone.warning,
+      ),
+      tabs: AppTabs(
+        variant: AppTabVariant.underline,
+        controller: _tabs,
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.pageGutter,
+        ),
+        tabs: const [
+          Tab(text: '镜像下载'),
+          Tab(text: '镜像烧录'),
+        ],
+      ),
+      body: TabBarView(
+        controller: _tabs,
         children: [
-          AppPageHeader(
-            title: '镜像管理',
-            leading: const AppIconBadge(icon: Icons.usb_rounded),
-            trailing: AppPill(
-              UsbWriterCapability.label,
-              tone: UsbWriterCapability.supported
-                  ? AppTone.success
-                  : AppTone.warning,
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.pageGutter,
-            ),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: TabBar(
-                controller: _tabs,
-                isScrollable: true,
-                tabAlignment: TabAlignment.start,
-                labelColor: Theme.of(context).colorScheme.primary,
-                unselectedLabelColor:
-                    Theme.of(context).colorScheme.onSurfaceVariant,
-                tabs: const [
-                  Tab(text: '镜像下载'),
-                  Tab(text: '镜像烧录'),
-                ],
-              ),
-            ),
-          ),
-          Expanded(
-            child: TabBarView(
-              controller: _tabs,
-              children: [
-                _buildDownloadTab(context),
-                _buildFlashTab(context),
-              ],
-            ),
-          ),
+          _buildDownloadTab(context),
+          _buildFlashTab(context),
         ],
       ),
     );
@@ -406,7 +390,7 @@ class _ImagesPageState extends State<ImagesPage>
       children: [
         Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1000),
+            constraints: const BoxConstraints(maxWidth: AppLayout.pageMaxWidth),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -585,7 +569,7 @@ class _ImagesPageState extends State<ImagesPage>
       children: [
         Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1000),
+            constraints: const BoxConstraints(maxWidth: AppLayout.pageMaxWidth),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [

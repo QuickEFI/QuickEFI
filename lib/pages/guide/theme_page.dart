@@ -8,6 +8,8 @@ import 'package:path/path.dart' as p;
 import 'package:provider/provider.dart';
 import 'package:quickefi/application/guide/guide_session.dart';
 import 'package:quickefi/pages/guide/widgets/guide_step_footer.dart';
+import 'package:quickefi/pages/shared/widgets/app_frame.dart';
+import 'package:quickefi/pages/shared/widgets/app_tabs.dart';
 import 'package:quickefi/pages/shared/widgets/app_ui.dart';
 import 'package:quickefi/utils/app_design.dart';
 import 'package:quickefi/utils/file_util.dart';
@@ -289,9 +291,16 @@ class _ThemePageState extends State<ThemePage>
   Widget build(BuildContext context) {
     context.watch<AppTheme>();
     final displayInterfacesAvailable = displayInterfacesPageAvailable();
-    return Scaffold(
-      backgroundColor: Colors.transparent,
-      bottomNavigationBar: GuideStepFooter(
+    return AppPageShell(
+      title: '主题管理',
+      icon: Icons.palette_outlined,
+      trailing: AppPill(
+        _session.themeId == OcThemeService.builtInId
+            ? '内置主题'
+            : _session.themeVariant,
+        tone: AppTone.neutral,
+      ),
+      bottomBar: GuideStepFooter(
         onBack: () => context.go(
           displayInterfacesAvailable ? '/guide/edid' : '/guide/usb',
         ),
@@ -308,49 +317,24 @@ class _ThemePageState extends State<ThemePage>
           ),
         ],
       ),
-      body: Column(
+      tabs: AppTabs(
+        variant: AppTabVariant.underline,
+        controller: _tabs,
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.pageGutter,
+        ),
+        tabs: [
+          Tab(text: '选择主题（${_installed.length + 1}）'),
+          const Tab(text: '主题市场'),
+          const Tab(text: '制作主题'),
+        ],
+      ),
+      body: TabBarView(
+        controller: _tabs,
         children: [
-          AppPageHeader(
-            title: '主题管理',
-            leading: const AppIconBadge(icon: Icons.palette_outlined),
-            trailing: AppPill(
-              _session.themeId == OcThemeService.builtInId
-                  ? '内置主题'
-                  : _session.themeVariant,
-              tone: AppTone.neutral,
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.pageGutter,
-            ),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: TabBar(
-                controller: _tabs,
-                isScrollable: true,
-                tabAlignment: TabAlignment.start,
-                labelColor: Theme.of(context).colorScheme.primary,
-                unselectedLabelColor:
-                    Theme.of(context).colorScheme.onSurfaceVariant,
-                tabs: [
-                  Tab(text: '选择主题（${_installed.length + 1}）'),
-                  const Tab(text: '主题市场'),
-                  const Tab(text: '制作主题'),
-                ],
-              ),
-            ),
-          ),
-          Expanded(
-            child: TabBarView(
-              controller: _tabs,
-              children: [
-                _buildInstalledTab(context),
-                _buildMarketTab(context),
-                _buildMakerTab(context),
-              ],
-            ),
-          ),
+          _buildInstalledTab(context),
+          _buildMarketTab(context),
+          _buildMakerTab(context),
         ],
       ),
     );
@@ -368,7 +352,7 @@ class _ThemePageState extends State<ThemePage>
       children: [
         Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 960),
+            constraints: const BoxConstraints(maxWidth: AppLayout.pageMaxWidth),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -437,7 +421,7 @@ class _ThemePageState extends State<ThemePage>
       children: [
         Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 960),
+            constraints: const BoxConstraints(maxWidth: AppLayout.pageMaxWidth),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -523,7 +507,7 @@ class _ThemePageState extends State<ThemePage>
       children: [
         Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 960),
+            constraints: const BoxConstraints(maxWidth: AppLayout.pageMaxWidth),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [

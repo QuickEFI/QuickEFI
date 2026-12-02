@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'package:quickefi/application/guide/guide_session.dart';
 import 'package:quickefi/pages/guide/widgets/guide_step_footer.dart';
 import 'package:quickefi/pages/manual/advanced/advanced_config_view.dart';
+import 'package:quickefi/pages/shared/widgets/app_frame.dart';
 import 'package:quickefi/pages/shared/widgets/app_ui.dart';
 import 'package:quickefi/utils/app_design.dart';
 import 'package:quickefi/utils/config/advanced/advanced_config_document.dart';
@@ -96,50 +97,35 @@ class _AdvancedPageState extends State<AdvancedPage> {
         .advancedOverridesFor(ConfigModelMode.manual)
         .length;
 
-    return Scaffold(
-      backgroundColor: Colors.transparent,
-      body: Column(
+    return AppPageShell(
+      title: '高级配置',
+      icon: Icons.tune_rounded,
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          AppPageHeader(
-            title: '高级配置',
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.pageGutter,
-              AppSpacing.xl,
-              AppSpacing.pageGutter,
-              AppSpacing.sm,
-            ),
-            leading: const AppIconBadge(icon: Icons.tune_rounded),
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Tooltip(
-                  message: '重新载入当前配置',
-                  child: IconButton(
-                    onPressed: _reloadFromModel,
-                    visualDensity: VisualDensity.compact,
-                    icon: const Icon(Icons.refresh_rounded, size: 18),
-                  ),
-                ),
-                const SizedBox(width: AppSpacing.xs),
-                AppPill(
-                  overrideCount == 0 ? '尚未手工修改' : '$overrideCount 处高级覆盖',
-                  tone: overrideCount == 0 ? AppTone.neutral : AppTone.success,
-                  icon: overrideCount == 0
-                      ? Icons.edit_note_rounded
-                      : Icons.verified_user_outlined,
-                ),
-              ],
+          Tooltip(
+            message: '重新载入当前配置',
+            child: IconButton(
+              onPressed: _reloadFromModel,
+              visualDensity: VisualDensity.compact,
+              icon: const Icon(Icons.refresh_rounded, size: 18),
             ),
           ),
-          Expanded(
-            child: AdvancedConfigView(
-              document: document,
-              showTitle: false,
-            ),
+          const SizedBox(width: AppSpacing.xs),
+          AppPill(
+            overrideCount == 0 ? '尚未手工修改' : '$overrideCount 处高级覆盖',
+            tone: overrideCount == 0 ? AppTone.neutral : AppTone.success,
+            icon: overrideCount == 0
+                ? Icons.edit_note_rounded
+                : Icons.verified_user_outlined,
           ),
         ],
       ),
-      bottomNavigationBar: GuideStepFooter(
+      body: AdvancedConfigView(
+        document: document,
+        showTitle: false,
+      ),
+      bottomBar: GuideStepFooter(
         onBack: () => context.go('/guide/theme'),
         backLabel: '上一步',
         onNext: () {

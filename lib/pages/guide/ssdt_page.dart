@@ -9,6 +9,8 @@ import 'package:path/path.dart' as p;
 import 'package:provider/provider.dart';
 import 'package:quickefi/application/guide/guide_session.dart';
 import 'package:quickefi/pages/guide/widgets/guide_step_footer.dart';
+import 'package:quickefi/pages/shared/widgets/app_frame.dart';
+import 'package:quickefi/pages/shared/widgets/app_tabs.dart';
 import 'package:quickefi/pages/shared/widgets/app_ui.dart';
 import 'package:quickefi/pages/ssdt/ssdt_source_editor.dart';
 import 'package:quickefi/utils/app_design.dart';
@@ -349,9 +351,14 @@ class _SsdtPageState extends State<SsdtPage>
   Widget build(BuildContext context) {
     final model = _configService.configModel;
 
-    return Scaffold(
-      backgroundColor: Colors.transparent,
-      bottomNavigationBar: GuideStepFooter(
+    return AppPageShell(
+      title: '定制SSDT',
+      icon: Icons.developer_board_outlined,
+      trailing: AppPill(
+        '${model.cpuType.name.toUpperCase()} · ${model.platformCode}',
+        tone: AppTone.neutral,
+      ),
+      bottomBar: GuideStepFooter(
         onBack: () => context.go('/guide/wizard'),
         backLabel: '上一步',
         onNext: () => context.go('/guide/usb'),
@@ -366,54 +373,30 @@ class _SsdtPageState extends State<SsdtPage>
           ),
         ],
       ),
-      body: Column(
+      tabs: AppTabs(
+        variant: AppTabVariant.underline,
+        controller: _tabs,
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.pageGutter,
+        ),
+        tabs: [
+          Tab(text: '基础 SSDT（${_session.selectedCatalogKeys.length}）'),
+          Tab(
+            text: '提取 SSDT'
+                '${_extractedFiles.isEmpty ? '' : '（${_extractedFiles.length}）'}',
+          ),
+          Tab(
+            text: '可用 SSDT'
+                '${_availableAssets.isEmpty ? '' : '（${_availableAssets.length}）'}',
+          ),
+        ],
+      ),
+      body: TabBarView(
+        controller: _tabs,
         children: [
-          AppPageHeader(
-            title: '定制SSDT',
-            leading: const AppIconBadge(icon: Icons.developer_board_outlined),
-            trailing: AppPill(
-              '${model.cpuType.name.toUpperCase()} · ${model.platformCode}',
-              tone: AppTone.neutral,
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.pageGutter,
-            ),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: TabBar(
-                controller: _tabs,
-                isScrollable: true,
-                tabAlignment: TabAlignment.start,
-                labelColor: Theme.of(context).colorScheme.primary,
-                unselectedLabelColor:
-                    Theme.of(context).colorScheme.onSurfaceVariant,
-                indicatorSize: TabBarIndicatorSize.tab,
-                tabs: [
-                  Tab(text: '基础 SSDT（${_session.selectedCatalogKeys.length}）'),
-                  Tab(
-                    text: '提取 SSDT'
-                        '${_extractedFiles.isEmpty ? '' : '（${_extractedFiles.length}）'}',
-                  ),
-                  Tab(
-                    text: '可用 SSDT'
-                        '${_availableAssets.isEmpty ? '' : '（${_availableAssets.length}）'}',
-                  ),
-                ],
-              ),
-            ),
-          ),
-          Expanded(
-            child: TabBarView(
-              controller: _tabs,
-              children: [
-                _buildBasicTab(context),
-                _buildExtractTab(context),
-                _buildAvailableTab(context),
-              ],
-            ),
-          ),
+          _buildBasicTab(context),
+          _buildExtractTab(context),
+          _buildAvailableTab(context),
         ],
       ),
     );
@@ -432,7 +415,7 @@ class _SsdtPageState extends State<SsdtPage>
       children: [
         Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 960),
+            constraints: const BoxConstraints(maxWidth: AppLayout.pageMaxWidth),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -642,7 +625,7 @@ class _SsdtPageState extends State<SsdtPage>
       children: [
         Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 960),
+            constraints: const BoxConstraints(maxWidth: AppLayout.pageMaxWidth),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -767,7 +750,7 @@ class _SsdtPageState extends State<SsdtPage>
       children: [
         Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 960),
+            constraints: const BoxConstraints(maxWidth: AppLayout.pageMaxWidth),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [

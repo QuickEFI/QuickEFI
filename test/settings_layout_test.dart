@@ -3,8 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:quickefi/pages/settings/setting_page.dart';
 import 'package:quickefi/pages/settings/theme_widget.dart';
-import 'package:quickefi/pages/shared/widgets/config_deck.dart';
-import 'package:quickefi/pages/shared/widgets/title_card.dart';
+import 'package:quickefi/pages/shared/widgets/app_card.dart';
 import 'package:quickefi/utils/app_design.dart';
 import 'package:quickefi/utils/theme.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -46,22 +45,22 @@ void main() {
     await _pumpSettings(tester);
 
     expect(tester.takeException(), isNull);
-    // 外观分组（四个设置行）+ 系统分组各一个面板。
-    expect(find.byType(ConfigDeck), findsNWidgets(2));
-    // 主题色板与字体选项不再收进弹窗，而是在行下方直接展开。
+    // 外观、输出、系统三个分组面板（资源源是卡片网格）。
+    expect(find.byType(AppSection), findsNWidgets(3));
+    // 主题色板与字体选项不再收进弹窗，而是行内直接展示。
     expect(find.byType(ThemeWidget), findsOneWidget);
-    // 一处是当前字体值，一处是展开列表中的选项。
-    expect(find.text('Maple Mono SC NF'), findsNWidgets(2));
+    // 字体下拉当前值。
+    expect(find.text('Maple Mono SC NF'), findsOneWidget);
   });
 
   testWidgets('资源 URL 宽屏两列、窄屏单列', (tester) async {
     await _pumpSettings(tester);
 
     final wideThemeUrl = tester.getRect(
-      find.widgetWithText(TitleCard, '主题列表 URL'),
+      find.widgetWithText(AppCard, '主题列表 URL'),
     );
     final wideImageUrl = tester.getRect(
-      find.widgetWithText(TitleCard, '镜像列表 URL'),
+      find.widgetWithText(AppCard, '镜像列表 URL'),
     );
     expect(wideThemeUrl.top, closeTo(wideImageUrl.top, 1));
     expect(wideImageUrl.left, greaterThan(wideThemeUrl.right));
@@ -69,10 +68,10 @@ void main() {
     await _pumpSettings(tester, size: const Size(700, 1900));
 
     final narrowThemeUrl = tester.getRect(
-      find.widgetWithText(TitleCard, '主题列表 URL'),
+      find.widgetWithText(AppCard, '主题列表 URL'),
     );
     final narrowImageUrl = tester.getRect(
-      find.widgetWithText(TitleCard, '镜像列表 URL'),
+      find.widgetWithText(AppCard, '镜像列表 URL'),
     );
     expect(narrowImageUrl.top, greaterThan(narrowThemeUrl.bottom));
   });
