@@ -177,10 +177,11 @@ class _SettingPageState extends State<SettingPage> {
   // ─────────────────────────────────────────────────────────────────────────
   // 输出
   // ─────────────────────────────────────────────────────────────────────────
-  Widget _outputSection() {
+  Widget _outputSection({bool expand = false}) {
     return AppSection(
       index: '02',
       title: '输出',
+      expand: expand,
       description: 'Zip 压缩会明显增加导出时间',
       rows: [
         for (final option in EFIOptionsList)
@@ -279,17 +280,18 @@ class _SettingPageState extends State<SettingPage> {
   // ─────────────────────────────────────────────────────────────────────────
   // 系统
   // ─────────────────────────────────────────────────────────────────────────
-  Widget _systemSection() {
+  Widget _systemSection({bool expand = false}) {
     return AppSection(
       index: '03',
       title: '系统',
+      expand: expand,
       rows: [
         AppControlRow(
           title: 'GitHub API Token',
           description: '填写个人 Token 可提高 OCLP、KDK 发布列表获取成功率',
           info: 'GitHub API 未登录时可能触发限流。',
           control: SizedBox(
-            width: 360,
+            width: 240,
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -356,13 +358,16 @@ class _SettingPageState extends State<SettingPage> {
                     ],
                   );
                 }
-                return Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(child: _outputSection()),
-                    const SizedBox(width: AppSpacing.lg),
-                    Expanded(child: _systemSection()),
-                  ],
+                return SizedBox(
+                  height: 272,
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(child: _outputSection(expand: true)),
+                      const SizedBox(width: AppSpacing.lg),
+                      Expanded(child: _systemSection(expand: true)),
+                    ],
+                  ),
                 );
               },
             ),

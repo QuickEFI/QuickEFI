@@ -152,6 +152,7 @@ class AppSection extends StatelessWidget {
       left: AppSpacing.xxs,
       bottom: 10,
     ),
+    this.expand = false,
   });
 
   final String title;
@@ -167,6 +168,9 @@ class AppSection extends StatelessWidget {
 
   final EdgeInsetsGeometry cardPadding;
   final EdgeInsetsGeometry headerPadding;
+
+  /// 在 IntrinsicHeight/Row 布局中让卡片撑满可用高度。
+  final bool expand;
 
   @override
   Widget build(BuildContext context) {
@@ -185,7 +189,7 @@ class AppSection extends StatelessWidget {
           ),
         );
       }
-      cardRows.add(rows[i]);
+      cardRows.add(expand ? Expanded(child: rows[i]) : rows[i]);
     }
 
     return Column(
@@ -200,15 +204,29 @@ class AppSection extends StatelessWidget {
             trailing: trailing,
           ),
         ),
-        AppCard(
-          padding: cardPadding,
-          child: child ??
-              Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: cardRows,
-              ),
-        ),
+        if (expand)
+          Expanded(
+            child: AppCard(
+              padding: cardPadding,
+              child: child ??
+                  Column(
+                    mainAxisSize:
+                        expand ? MainAxisSize.max : MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: cardRows,
+                  ),
+            ),
+          )
+        else
+          AppCard(
+            padding: cardPadding,
+            child: child ??
+                Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: cardRows,
+                ),
+          ),
       ],
     );
   }

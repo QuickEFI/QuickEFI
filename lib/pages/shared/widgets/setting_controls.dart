@@ -51,7 +51,7 @@ class _AppSettingRowBase extends StatelessWidget {
           const SizedBox(height: 2),
           Text(
             description!,
-            maxLines: 2,
+            maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: theme.textTheme.bodySmall?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
@@ -80,7 +80,7 @@ class _AppSettingRowBase extends StatelessWidget {
           ),
           child: LayoutBuilder(
             builder: (context, constraints) {
-              if (constraints.maxWidth < 560) {
+              if (constraints.maxWidth < 460) {
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
