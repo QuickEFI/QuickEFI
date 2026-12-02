@@ -522,6 +522,19 @@ class _RuntimeCard extends StatelessWidget {
                 ),
               ),
             ],
+            if (controller.availableLoaded &&
+                controller.availableRuntimes.isEmpty &&
+                !controller.loadingAvailable) ...[
+              const SizedBox(height: AppSpacing.sm),
+              Text(
+                controller.alphaChannel
+                    ? '暂时没有可安装的运行时，稍后再试。'
+                    : '稳定版通道暂时没有运行时，切换到 Alpha 可以安装每日构建。',
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
             const SizedBox(height: AppSpacing.sm),
             AppInfoBanner(
               message: '运行时由 reims-vgpu 发布，包含 QEMU、OpenCore 辅助工具和'

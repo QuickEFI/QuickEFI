@@ -107,6 +107,9 @@ class ReimsGoController extends ChangeNotifier {
 
   List<ReimsRuntimeRelease> availableRuntimes = const [];
   bool loadingAvailable = false;
+
+  /// 是否已经尝试读取过在线版本（用于区分「还没读」和「确实没有」）。
+  bool availableLoaded = false;
   bool alphaChannel = false;
 
   String? latestTag;
@@ -219,6 +222,7 @@ class ReimsGoController extends ChangeNotifier {
     if (!hasClient || loadingAvailable) return;
     loadingAvailable = true;
     availableRuntimes = const [];
+    availableLoaded = false;
     notifyListeners();
     try {
       availableRuntimes = await service.availableRuntimes(alpha: alphaChannel);
@@ -226,6 +230,7 @@ class ReimsGoController extends ChangeNotifier {
       lastError = '$error';
     } finally {
       loadingAvailable = false;
+      availableLoaded = true;
       notifyListeners();
     }
   }
@@ -234,6 +239,7 @@ class ReimsGoController extends ChangeNotifier {
     if (alphaChannel == value) return;
     alphaChannel = value;
     availableRuntimes = const [];
+    availableLoaded = false;
     notifyListeners();
     await loadAvailableRuntimes();
   }
@@ -290,6 +296,7 @@ class ReimsGoController extends ChangeNotifier {
         await service.installRuntime(
           commit: commit,
           alpha: commit == null && alphaChannel,
+          mirror: mirror,
           onLine: _handleLine,
         );
         doctor = null;

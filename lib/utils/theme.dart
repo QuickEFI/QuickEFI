@@ -277,41 +277,45 @@ class AppTheme extends ChangeNotifier {
     notifyListeners();
   }
 
-  void setEffect(WindowEffect effect, BuildContext context) {
-    Window.setEffect(
-      effect: effect,
-      color: [
-        WindowEffect.solid,
-        WindowEffect.acrylic,
-      ].contains(effect)
-          ? FluentTheme.of(context).micaBackgroundColor.withValues(alpha: 0.05)
-          : Colors.transparent,
-      dark: FluentTheme.of(context).brightness == Brightness.dark,
-    );
-  }
-
   /// 浅色亚克力的窗口级白色提亮。
   ///
   /// Windows 的浅色亚克力只靠界面层半透明白色会显得发灰；
   /// 给系统模糊本身加一层偏冷的白色，才能得到“透亮”的磨砂感。
   static const Color lightAcrylicTint = Color(0x73F2F8FF);
 
+  /// 深色亚克力的窗口级压暗底色。
+  ///
+  /// 不能传全透明：亚克力的模糊浓度跟底色 alpha 绑定，alpha 为 0 时
+  /// 系统会直接不给模糊，表现就是“透明效果时有时无”。
+  static const Color darkAcrylicTint = Color(0x24080A0F);
+
+  /// 按明暗返回窗口级底色，启动阶段与界面内共用同一套取值。
+  static Color acrylicTint({required bool dark}) =>
+      dark ? darkAcrylicTint : lightAcrylicTint;
+
   /// 按当前设置刷新窗口透明效果，设置页切换时调用。
   ///
   /// [dark] 由调用方按当前渲染亮度传入；不传时回退到 Material 主题。
   /// 主题切换后必须重新应用，否则亚克力会保持上一种明暗底色。
-  Future<void> applyWindowEffect(BuildContext context, {bool? dark}) async {
+  Future<void> applyWindowEffect(BuildContext context, {bool? dark}) {
+    final isDark =
+        dark ?? material.Theme.of(context).brightness == Brightness.dark;
+    return applyWindowMaterial(enabled: acrylicEnabled, dark: isDark);
+  }
+
+  /// 不依赖 [BuildContext] 的应用入口（启动阶段、窗口事件回调使用）。
+  ///
+  /// 每次调用都会重新下发一次窗口材质。DWM 在窗口移动、最小化还原、
+  /// 换显示器或远程桌面重连后可能丢掉亚克力，重新下发即可恢复。
+  static Future<void> applyWindowMaterial({
+    required bool enabled,
+    required bool dark,
+  }) async {
     try {
-      final isDark =
-          dark ?? material.Theme.of(context).brightness == Brightness.dark;
       await Window.setEffect(
-        effect: windowEffect,
-        color: isDark
-            ? FluentTheme.of(context).micaBackgroundColor.withValues(
-                  alpha: 0.05,
-                )
-            : lightAcrylicTint,
-        dark: isDark,
+        effect: enabled ? WindowEffect.acrylic : WindowEffect.disabled,
+        color: enabled ? acrylicTint(dark: dark) : Colors.transparent,
+        dark: dark,
       );
     } catch (_) {
       // 平台不支持亚克力时忽略，界面仍然是纯色。

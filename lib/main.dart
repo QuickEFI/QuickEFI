@@ -101,27 +101,19 @@ Future<void> _initializeWindowEffect() async {
 
 /// 启动时按上次保存的「透明效果」开关恢复窗口材质。
 Future<void> _applySavedWindowEffect() async {
-  try {
-    final enabled =
-        SpUtil.getBool(Constant.acrylicEnabled, defValue: false) ?? false;
-    // 亚克力底色跟随保存的主题：深色模式下必须让系统使用深色模糊，
-    // 否则深色界面的浅色文字会落在亮色毛玻璃上。
-    final modeName =
-        SpUtil.getString(Constant.themeMode, defValue: ThemeMode.system.name) ??
-            ThemeMode.system.name;
-    final systemDark =
-        WidgetsBinding.instance.platformDispatcher.platformBrightness ==
-            Brightness.dark;
-    final dark = modeName == ThemeMode.dark.name ||
-        (modeName == ThemeMode.system.name && systemDark);
-    await Window.setEffect(
-      effect: enabled ? WindowEffect.acrylic : WindowEffect.disabled,
-      color: dark ? Colors.transparent : AppTheme.lightAcrylicTint,
-      dark: dark,
-    );
-  } catch (_) {
-    // 忽略不支持的情况。
-  }
+  final enabled =
+      SpUtil.getBool(Constant.acrylicEnabled, defValue: false) ?? false;
+  // 亚克力底色跟随保存的主题：深色模式下必须让系统使用深色模糊，
+  // 否则深色界面的浅色文字会落在亮色毛玻璃上。
+  final modeName =
+      SpUtil.getString(Constant.themeMode, defValue: ThemeMode.system.name) ??
+          ThemeMode.system.name;
+  final systemDark =
+      WidgetsBinding.instance.platformDispatcher.platformBrightness ==
+          Brightness.dark;
+  final dark = modeName == ThemeMode.dark.name ||
+      (modeName == ThemeMode.system.name && systemDark);
+  await AppTheme.applyWindowMaterial(enabled: enabled, dark: dark);
 }
 
 /// 优先用主屏工作区（含任务栏位置）计算，取不到时退回设计尺寸。

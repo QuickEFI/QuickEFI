@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:fluent_ui/fluent_ui.dart';
@@ -197,9 +198,63 @@ class _AppChrome extends StatefulWidget {
   State<_AppChrome> createState() => _AppChromeState();
 }
 
-class _AppChromeState extends State<_AppChrome> {
+class _AppChromeState extends State<_AppChrome>
+    with material.WidgetsBindingObserver, WindowListener {
   bool? _appliedDark;
   bool? _appliedAcrylic;
+  Timer? _reapplyTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    material.WidgetsBinding.instance.addObserver(this);
+    // DWM 会在窗口移动、最小化还原、拖到另一块显示器或远程桌面重连后
+    // 丢掉亚克力材质。监听这些窗口事件并重新下发，才能避免
+    // “透明效果一会儿有一会儿没有”。
+    windowManager.addListener(this);
+  }
+
+  @override
+  void dispose() {
+    _reapplyTimer?.cancel();
+    windowManager.removeListener(this);
+    material.WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangePlatformBrightness() => _scheduleWindowEffect();
+
+  @override
+  void didChangeAppLifecycleState(material.AppLifecycleState state) {
+    if (state == material.AppLifecycleState.resumed) {
+      _scheduleWindowEffect();
+    }
+  }
+
+  @override
+  void onWindowFocus() => _scheduleWindowEffect();
+
+  @override
+  void onWindowBlur() => _scheduleWindowEffect();
+
+  @override
+  void onWindowRestore() => _scheduleWindowEffect();
+
+  @override
+  void onWindowMaximize() => _scheduleWindowEffect();
+
+  @override
+  void onWindowUnmaximize() => _scheduleWindowEffect();
+
+  @override
+  void onWindowMoved() => _scheduleWindowEffect();
+
+  @override
+  void onWindowResized() => _scheduleWindowEffect();
+
+  @override
+  void onWindowLeaveFullScreen() => _scheduleWindowEffect();
 
   @override
   Widget build(BuildContext context) {
@@ -229,19 +284,32 @@ class _AppChromeState extends State<_AppChrome> {
     );
   }
 
+  /// 窗口事件触发的重新下发。
+  ///
+  /// 拖动与缩放会连续触发事件，这里做一次短延迟合并，只在动作结束后
+  /// 下发一次，避免 Windows 10 上拖动窗口时反复重算材质导致卡顿。
+  void _scheduleWindowEffect() {
+    if (!mounted) return;
+    _reapplyTimer?.cancel();
+    _reapplyTimer = Timer(const Duration(milliseconds: 150), () {
+      if (!mounted) return;
+      _syncWindowEffect(context, force: true);
+    });
+  }
+
   /// 主题明暗或透明开关变化后，重新应用窗口材质。
   ///
   /// 亚克力的明暗底色是窗口级参数，不随 Flutter 主题自动变化；
   /// 若只在设置页切换开关时调用，深色模式会继续使用浅色毛玻璃，
   /// 页面与卡片的文字对比度会明显变差。
-  void _syncWindowEffect(BuildContext context) {
+  void _syncWindowEffect(BuildContext context, {bool force = false}) {
     final isDark = material.Theme.of(context).brightness == Brightness.dark;
     final acrylic = widget.appTheme.acrylicEnabled;
-    if (_appliedDark == isDark && _appliedAcrylic == acrylic) return;
+    if (!force && _appliedDark == isDark && _appliedAcrylic == acrylic) return;
 
     _appliedDark = isDark;
     _appliedAcrylic = acrylic;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+    material.WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       widget.appTheme.applyWindowEffect(context, dark: isDark);
     });
@@ -477,7 +545,8 @@ class _AppState extends State<App> {
     final runes = entry.title.runes.toList();
     if (runes.isEmpty) return '';
     if (runes.first <= 0x7f) {
-      return entry.title.substring(0, entry.title.length >= 2 ? 2 : 1)
+      return entry.title
+          .substring(0, entry.title.length >= 2 ? 2 : 1)
           .toUpperCase();
     }
     return String.fromCharCodes(runes.take(2));

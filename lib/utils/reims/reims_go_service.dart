@@ -404,6 +404,58 @@ class ReimsGoService {
     return null;
   }
 
+  /// 运行时发布仓库（reims-go 组织发布的 Windows 便携运行时）。
+  static const String runtimeRepo = 'reims-go/reims-vgpu';
+
+  /// `runtime-<commit>` 标签里的 commit；不是运行时发布时返回空串。
+  static String runtimeCommitOf(GithubReleaseInfo release) {
+    const prefix = 'runtime-';
+    final tag = release.tag.trim();
+    if (!tag.startsWith(prefix) || tag.length <= prefix.length) return '';
+    return tag.substring(prefix.length);
+  }
+
+  /// 指定 commit 的 Windows 运行时包（`.tar.zst`）。
+  static GithubReleaseAsset? runtimeAssetOf(
+    GithubReleaseInfo release,
+    String commit,
+  ) {
+    final suffix = '-win-x64-$commit.tar.zst'.toLowerCase();
+    for (final asset in release.assets) {
+      if (asset.name.toLowerCase().endsWith(suffix)) return asset;
+    }
+    return null;
+  }
+
+  /// 发布是否标注为 alpha（运行时目前全部是 alpha 通道）。
+  static bool isAlphaRuntime(GithubReleaseInfo release) {
+    final text = '${release.name} ${release.tag}'.toLowerCase();
+    return text.contains('alpha');
+  }
+
+  /// CLI 失败是否属于网络/证书问题——这类失败可以改用镜像下载。
+  static bool isNetworkFailure(String message) {
+    final lower = message.toLowerCase();
+    return lower.contains('x509') ||
+        lower.contains('certificate') ||
+        lower.contains('tls:') ||
+        lower.contains('handshake') ||
+        lower.contains('dial tcp') ||
+        lower.contains('no such host') ||
+        lower.contains('connection refused') ||
+        lower.contains('connection reset') ||
+        lower.contains('i/o timeout') ||
+        lower.contains('proxyconnect');
+  }
+
+  /// 人类可读的字节数（与页面上的显示保持一致）。
+  static String formatBytes(int bytes) {
+    if (bytes <= 0) return '0 MB';
+    final mb = bytes / (1024 * 1024);
+    if (mb >= 1024) return '${(mb / 1024).toStringAsFixed(1)} GB';
+    return '${mb.toStringAsFixed(0)} MB';
+  }
+
   /// 下载候选地址：所选镜像优先，其次其它镜像，最后直连。
   ///
   /// 单个镜像的证书或网络出问题时不必让用户手动切换。
@@ -481,6 +533,9 @@ class ReimsGoService {
   }
 
   /// 在线运行时列表。
+  ///
+  /// CLI 走不通 GitHub 时（企业代理/杀毒软件的 HTTPS 拦截会让 Go 的
+  /// `x509` 校验失败），改用 QuickEFI 的镜像通道读取同一份发布列表。
   Future<List<ReimsRuntimeRelease>> availableRuntimes({
     bool alpha = false,
   }) async {
@@ -489,14 +544,24 @@ class ReimsGoService {
       ['runtime', 'available', if (alpha) '--alpha'],
       timeout: const Duration(seconds: 90),
     );
-    if (!result.ok) throw ReimsGoException(failureMessage(result));
-    return parseRuntimeAvailable(result.stdout);
+    if (result.ok) return parseRuntimeAvailable(result.stdout);
+    final message = failureMessage(result);
+    if (!isNetworkFailure(message)) throw ReimsGoException(message);
+    try {
+      return await _runtimeReleasesFromGithub(alpha: alpha);
+    } catch (_) {
+      throw ReimsGoException(message);
+    }
   }
 
   /// 安装运行时；[commit] 为空表示安装最新稳定版。
+  ///
+  /// `reims-go` 自己拉取运行时时无法使用镜像，证书被拦截时退回到
+  /// 「用镜像下载运行时包 → `runtime install <archive>`」。
   Future<void> installRuntime({
     String? commit,
     bool alpha = false,
+    ReimsDownloadMirror? mirror,
     void Function(String line)? onLine,
   }) async {
     await ensureClientInstalled();
@@ -513,7 +578,19 @@ class ReimsGoService {
       timeout: const Duration(minutes: 90),
       onLine: onLine,
     );
-    if (!result.ok) throw ReimsGoException(failureMessage(result));
+    if (result.ok) return;
+    final message = failureMessage(result);
+    if (!isNetworkFailure(message)) throw ReimsGoException(message);
+    try {
+      await _installRuntimeFromGithub(
+        commit: commit,
+        alpha: alpha,
+        mirror: mirror ?? ReimsDownloadMirror.options.first,
+        onLine: onLine,
+      );
+    } catch (error) {
+      throw ReimsGoException('在线安装失败（GitHub 连接异常），镜像下载安装也没成功：$error');
+    }
   }
 
   /// 切换活动运行时。
@@ -522,6 +599,120 @@ class ReimsGoService {
     final result = await run(['runtime', 'use', commit],
         timeout: const Duration(seconds: 60));
     if (!result.ok) throw ReimsGoException(failureMessage(result));
+  }
+
+  /// 从 GitHub 发布列表重建「在线运行时」（CLI 连不上 GitHub 时使用）。
+  Future<List<ReimsRuntimeRelease>> _runtimeReleasesFromGithub({
+    required bool alpha,
+  }) async {
+    final releases =
+        await GithubReleasesService.fetch(runtimeRepo, perPage: 100);
+    final installed = <String>{};
+    try {
+      for (final runtime in await installedRuntimes()) {
+        installed.add(runtime.commit);
+      }
+    } catch (_) {
+      // 本地列表读不到时只影响「已安装」标记。
+    }
+
+    final result = <ReimsRuntimeRelease>[];
+    for (final release in releases) {
+      final commit = runtimeCommitOf(release);
+      if (commit.isEmpty) continue;
+      final asset = runtimeAssetOf(release, commit);
+      if (asset == null) continue;
+      final isAlpha = isAlphaRuntime(release);
+      if (isAlpha && !alpha) continue;
+      final published = release.publishedAt ?? '';
+      result.add(
+        ReimsRuntimeRelease(
+          commit: commit,
+          channel: isAlpha ? 'alpha' : 'stable',
+          publishedAt:
+              published.length >= 10 ? published.substring(0, 10) : published,
+          size: formatBytes(asset.size),
+          installed: installed.contains(commit),
+        ),
+      );
+    }
+    return result;
+  }
+
+  /// 用镜像下载运行时包，再交给 `runtime install` 校验安装。
+  Future<void> _installRuntimeFromGithub({
+    required String? commit,
+    required bool alpha,
+    required ReimsDownloadMirror mirror,
+    void Function(String line)? onLine,
+  }) async {
+    final releases =
+        await GithubReleasesService.fetch(runtimeRepo, perPage: 100);
+    final wanted = commit?.trim() ?? '';
+    GithubReleaseAsset? asset;
+    var pickedCommit = '';
+    for (final release in releases) {
+      final candidate = runtimeCommitOf(release);
+      if (candidate.isEmpty) continue;
+      if (wanted.isNotEmpty) {
+        if (candidate != wanted) continue;
+      } else if (isAlphaRuntime(release) && !alpha) {
+        continue;
+      }
+      final found = runtimeAssetOf(release, candidate);
+      if (found == null) continue;
+      asset = found;
+      pickedCommit = candidate;
+      break;
+    }
+    if (asset == null) {
+      throw ReimsGoException(
+        wanted.isEmpty ? '发布列表里没有可用的运行时' : '发布列表里没有 $wanted 对应的运行时',
+      );
+    }
+
+    final tempDir =
+        await Directory.systemTemp.createTemp('quickefi_reims_runtime_');
+    final archive = File(p.join(tempDir.path, asset.name));
+    try {
+      onLine?.call('CLI 无法连接 GitHub，改用镜像下载 ${asset.name}');
+      var lastPercent = -1;
+      await UpdateHttp.download(
+        downloadCandidates(asset.downloadUrl, mirror),
+        archive,
+        expectedBytes: asset.size,
+        timeout: const Duration(minutes: 5),
+        onProgress: (fraction, received, total) {
+          final percent = fraction == null ? -1 : (fraction * 100).round();
+          if (percent < 0) {
+            onLine?.call('下载中 ${formatBytes(received)}');
+            return;
+          }
+          if (percent == lastPercent) return;
+          lastPercent = percent;
+          onLine?.call(
+            '下载中 $percent% ${formatBytes(received)} / ${formatBytes(total)}',
+          );
+        },
+      );
+      onLine?.call('下载完成，开始校验并安装运行时');
+      final install = await run(
+        ['runtime', 'install', archive.path],
+        timeout: const Duration(minutes: 30),
+        onLine: onLine,
+      );
+      if (!install.ok) throw ReimsGoException(failureMessage(install));
+
+      final installedList = await installedRuntimes();
+      if (!installedList.any((runtime) => runtime.active)) {
+        await activateRuntime(pickedCommit);
+      }
+      onLine?.call('运行时 $pickedCommit 已安装');
+    } finally {
+      try {
+        await tempDir.delete(recursive: true);
+      } catch (_) {}
+    }
   }
 
   /// 环境检查。

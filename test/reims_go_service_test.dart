@@ -178,6 +178,63 @@ COMMIT       CHANNEL    PUBLISHED        SIZE  INSTALLED
     expect(urls.length, 4);
   });
 
+  test('运行时发布识别 commit、Windows 包与通道', () {
+    const release = GithubReleaseInfo(
+      tag: 'runtime-9835066',
+      name: 'Portable Runtime runtime-9835066 (alpha)',
+      publishedAt: '2026-12-02T12:04:04Z',
+      assets: [
+        GithubReleaseAsset(
+          name: 'reims-runtime-src-9835066.tar.zst',
+          downloadUrl: 'https://example/src.tar.zst',
+          size: 10,
+        ),
+        GithubReleaseAsset(
+          name: 'reims-runtime-win-x64-9835066.tar.zst',
+          downloadUrl: 'https://example/win.tar.zst',
+          size: 50593792,
+        ),
+        GithubReleaseAsset(
+          name: 'SHA256SUMS.txt',
+          downloadUrl: 'https://example/SHA256SUMS.txt',
+          size: 64,
+        ),
+      ],
+    );
+    expect(ReimsGoService.runtimeCommitOf(release), '9835066');
+    expect(
+      ReimsGoService.runtimeAssetOf(release, '9835066')?.name,
+      'reims-runtime-win-x64-9835066.tar.zst',
+    );
+    expect(ReimsGoService.runtimeAssetOf(release, '8ae206e'), isNull);
+    expect(ReimsGoService.isAlphaRuntime(release), isTrue);
+    expect(
+      ReimsGoService.runtimeCommitOf(
+        const GithubReleaseInfo(
+          tag: 'v0.2.11',
+          name: 'Reims-Go v0.2.11',
+          publishedAt: '',
+          assets: [],
+        ),
+      ),
+      '',
+    );
+    expect(ReimsGoService.formatBytes(50593792), '48 MB');
+  });
+
+  test('CLI 的 TLS 错误会被识别为网络失败', () {
+    const message = 'list runtime releases: Get "https://api.github.com/repos/'
+        'yxc0915/reims-vgpu/releases?per_page=100": tls: failed to verify '
+        'certificate: x509: certificate signed by unknown authority';
+    expect(ReimsGoService.isNetworkFailure(message), isTrue);
+    expect(
+      ReimsGoService.isNetworkFailure(
+        'runtime 9835066 未安装，请先 run `reims-go runtime fetch`',
+      ),
+      isFalse,
+    );
+  });
+
   test('doctor 输出前后夹杂提示文本时仍能解析', () {
     const text = '''
 正在检查宿主环境...
