@@ -207,25 +207,28 @@ class _ClientCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: AppSpacing.sm),
-              DropdownButton<ReimsDownloadMirror>(
-                value: controller.mirror,
-                isDense: true,
-                underline: const SizedBox.shrink(),
-                items: [
-                  for (final mirror in ReimsDownloadMirror.options)
-                    DropdownMenuItem(
-                      value: mirror,
-                      child: Text(
-                        mirror.label,
-                        style: theme.textTheme.labelSmall,
+              Tooltip(
+                message: '所选镜像失败时会自动尝试其它镜像',
+                child: DropdownButton<ReimsDownloadMirror>(
+                  value: controller.mirror,
+                  isDense: true,
+                  underline: const SizedBox.shrink(),
+                  items: [
+                    for (final mirror in ReimsDownloadMirror.options)
+                      DropdownMenuItem(
+                        value: mirror,
+                        child: Text(
+                          mirror.label,
+                          style: theme.textTheme.labelSmall,
+                        ),
                       ),
-                    ),
-                ],
-                onChanged: controller.busy
-                    ? null
-                    : (value) {
-                        if (value != null) controller.setMirror(value);
-                      },
+                  ],
+                  onChanged: controller.busy
+                      ? null
+                      : (value) {
+                          if (value != null) controller.setMirror(value);
+                        },
+                ),
               ),
               const Spacer(),
               if (hasClient)

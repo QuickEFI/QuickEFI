@@ -404,6 +404,22 @@ class ReimsGoService {
     return null;
   }
 
+  /// 下载候选地址：所选镜像优先，其次其它镜像，最后直连。
+  ///
+  /// 单个镜像的证书或网络出问题时不必让用户手动切换。
+  static List<String> downloadCandidates(
+    String url,
+    ReimsDownloadMirror mirror,
+  ) {
+    final seen = <String>{};
+    return [
+      if (mirror.prefix.isEmpty) url else '${mirror.prefix}$url',
+      for (final option in ReimsDownloadMirror.options)
+        if (option.prefix.isNotEmpty) '${option.prefix}$url',
+      url,
+    ].where(seen.add).toList(growable: false);
+  }
+
   /// 下载并安装最新的 Reims-Go 客户端。
   Future<File> downloadClient({
     required GithubReleaseInfo release,
@@ -420,11 +436,13 @@ class ReimsGoService {
     final target = File(managedExe);
     await target.parent.create(recursive: true);
     final temp = File('${target.path}.download');
-    final urls = <String>[
-      if (mirror.prefix.isNotEmpty) '${mirror.prefix}${asset.downloadUrl}',
-      asset.downloadUrl,
-    ];
-    await UpdateHttp.download(urls, temp, onProgress: onProgress);
+    final urls = downloadCandidates(asset.downloadUrl, mirror);
+    await UpdateHttp.download(
+      urls,
+      temp,
+      onProgress: onProgress,
+      expectedBytes: asset.size,
+    );
     final length = await temp.length();
     if (length < 1024 * 1024) {
       try {

@@ -109,6 +109,7 @@ class UpdateHttp {
     File destination, {
     UpdateDownloadProgress? onProgress,
     Duration timeout = const Duration(seconds: 30),
+    int expectedBytes = 0,
   }) async {
     final errors = <String>[];
     for (final url in urls) {
@@ -159,6 +160,17 @@ class UpdateHttp {
         return;
       } catch (error) {
         errors.add('$url -> $error');
+        // 证书校验失败时 Dart 自带的 BoringSSL 读不到系统根证书，
+        // 换成系统 curl（Windows 走 Schannel）通常能通过企业代理/杀毒软件的根证书。
+        if (isCertificateError(error) &&
+            await _downloadWithCurl(
+              url,
+              destination,
+              onProgress: onProgress,
+              expectedBytes: expectedBytes,
+            )) {
+          return;
+        }
       } finally {
         try {
           await sink?.close();
@@ -172,9 +184,98 @@ class UpdateHttp {
       }
     }
 
+    final certificateBlocked =
+        errors.isNotEmpty && errors.every(isCertificateError);
     throw UpdateHttpException(
-      '下载失败，请切换下载镜像后重试',
+      certificateBlocked
+          ? '下载失败：HTTPS 证书校验未通过，通常是代理或杀毒软件在扫描加密流量；'
+              '请换个下载镜像，或暂时关闭系统的 HTTPS 扫描后重试'
+          : '下载失败，请切换下载镜像后重试',
       details: errors,
     );
+  }
+
+  /// 是否为 TLS 证书类错误。
+  static bool isCertificateError(Object error) {
+    if (error is HandshakeException || error is TlsException) return true;
+    final text = '$error';
+    return text.contains('CERTIFICATE') ||
+        text.contains('HandshakeException') ||
+        text.contains('TlsException');
+  }
+
+  /// 用系统 curl 兜底下载；成功返回 true。
+  static Future<bool> _downloadWithCurl(
+    String url,
+    File destination, {
+    UpdateDownloadProgress? onProgress,
+    int expectedBytes = 0,
+  }) async {
+    final part = File('${destination.path}.part');
+    final exe = Platform.isWindows ? 'curl.exe' : 'curl';
+    Process? process;
+    Timer? ticker;
+    try {
+      await destination.parent.create(recursive: true);
+      if (await part.exists()) await part.delete();
+      process = await Process.start(exe, [
+        '--location',
+        '--fail',
+        '--silent',
+        '--show-error',
+        '--retry',
+        '2',
+        '--retry-delay',
+        '1',
+        '--connect-timeout',
+        '15',
+        '--user-agent',
+        _userAgent,
+        '--output',
+        part.path,
+        url,
+      ]);
+      unawaited(process.stdout.drain<void>());
+      unawaited(process.stderr.drain<void>());
+
+      ticker = Timer.periodic(const Duration(milliseconds: 500), (_) {
+        var received = 0;
+        try {
+          if (part.existsSync()) received = part.lengthSync();
+        } catch (_) {}
+        onProgress?.call(
+          expectedBytes > 0 ? received / expectedBytes : null,
+          received,
+          expectedBytes,
+        );
+      });
+
+      final code = await process.exitCode;
+      ticker.cancel();
+      ticker = null;
+      if (code != 0 || !await part.exists()) return false;
+
+      final length = await part.length();
+      if (length == 0) return false;
+
+      if (await destination.exists()) await destination.delete();
+      await part.rename(destination.path);
+      onProgress?.call(
+        1,
+        length,
+        expectedBytes > 0 ? expectedBytes : length,
+      );
+      return true;
+    } catch (_) {
+      return false;
+    } finally {
+      ticker?.cancel();
+      process?.kill();
+      if (await part.exists()) {
+        try {
+          await part.delete();
+        } catch (_) {}
+      }
+    }
   }
 }

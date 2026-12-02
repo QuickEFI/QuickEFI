@@ -153,6 +153,31 @@ COMMIT       CHANNEL    PUBLISHED        SIZE  INSTALLED
     expect(report.runtimeCommit, '3731afd-p3');
   });
 
+  test('下载候选地址按镜像优先级回退且不重复', () {
+    const url =
+        'https://github.com/Nwflower/Reims-Go/releases/download/v0.2.11/reims-go-v0.2.11-windows-amd64.exe';
+    final urls = ReimsGoService.downloadCandidates(
+      url,
+      ReimsDownloadMirror.options[2],
+    );
+    expect(urls.first, 'https://gh-proxy.com/$url');
+    expect(urls.last, url);
+    expect(urls, contains('https://ghproxy.net/$url'));
+    expect(urls, contains('https://ghfast.top/$url'));
+    expect(urls.toSet().length, urls.length);
+  });
+
+  test('直连镜像也保留加速地址兜底', () {
+    const url =
+        'https://github.com/Nwflower/Reims-Go/releases/download/v1/a.exe';
+    final urls = ReimsGoService.downloadCandidates(
+      url,
+      ReimsDownloadMirror.options.first,
+    );
+    expect(urls.first, url);
+    expect(urls.length, 4);
+  });
+
   test('doctor 输出前后夹杂提示文本时仍能解析', () {
     const text = '''
 正在检查宿主环境...
