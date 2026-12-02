@@ -1,4 +1,5 @@
-import 'package:fluent_ui/fluent_ui.dart' hide Colors;
+import 'package:flutter/material.dart';
+import 'package:quickefi/pages/shared/widgets/setting_controls.dart';
 import 'package:quickefi/pages/shared/widgets/device_id_textfield.dart';
 import 'package:quickefi/pages/shared/widgets/path_textfield.dart';
 import 'package:quickefi/utils/hardware/analysis/gpu_compatibility_data.dart';
@@ -213,29 +214,23 @@ class _FakeGPUState extends State<FakeGPU> {
         final placeholderText =
             snapshot.hasError ? '显卡仿冒数据加载失败' : placeholder;
 
-        return ComboBox<String>(
-          isExpanded: false,
-          value: value,
+        return AppDropdown<String>(
+          width: 300,
+          value: value == placeholder ? null : value,
           items: [
-            ComboBoxItem(
-              value: placeholder,
-              child: Text(placeholderText),
-            ),
-            ...records.map((record) {
-              final gpuName = record.name.isNotEmpty ? record.name : record.id;
-              final label = '$gpuName  :  [${record.id}]';
-              return ComboBoxItem(
-                value: record.id,
-                child: Text(
-                  label,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              );
-            }),
+            for (final record in records) record.id,
           ],
+          labelBuilder: (id) {
+            final record = records.where((r) => r.id == id).firstOrNull;
+            final gpuName = record != null && record.name.isNotEmpty
+                ? record.name
+                : id;
+            return '$gpuName  :  [$id]';
+          },
+          hint: placeholderText,
           onChanged: (info) {
             GpuCompatibilityRecord? record;
-            if (info != null && info != placeholder) {
+            if (info != null) {
               for (final item in records) {
                 if (item.id == info) {
                   record = item;

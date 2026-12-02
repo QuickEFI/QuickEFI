@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:quickefi/pages/manual/widgets/usb/usb_mapping_dialog.dart';
+import 'package:quickefi/pages/shared/widgets/app_card.dart';
 import 'package:quickefi/pages/shared/widgets/app_ui.dart';
-import 'package:quickefi/pages/shared/widgets/kext_select_dropdown.dart';
 import 'package:quickefi/pages/shared/widgets/setting_controls.dart';
 import 'package:quickefi/utils/app_design.dart';
 import 'package:quickefi/utils/config/models/kernel/kernel_kext.dart';
@@ -87,19 +87,18 @@ class _USBWidgetState extends State<USBWidget> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        KextSelectDropdown(
-          label: 'USB 注入方式',
-          options: USBWidget.choices,
-          selected: usbDriverType,
-          allowNone: true,
+        AppDropdownRow<KernelKext>(
+          title: 'USB 注入方式',
+          description: 'USBToolBox 配合 UTBMap 使用；旧平台可用 USBInjectAll',
           info: 'USBInjectAll：传统端口注入，适合旧平台。\n'
               'USBToolBox：配合 UTBMap.kext 使用，推荐在下方“USB 定制”中扫描生成。',
+          hint: '不添加',
+          value: usbDriverType,
+          items: USBWidget.choices,
           labelBuilder: (kext) =>
               kext.bundlePath == ConfigKernel.USBToolBox.bundlePath
                   ? 'USBToolBox（推荐，配合 UTBMap）'
-                  : kext.bundlePath == ConfigKernel.USBInjectAll.bundlePath
-                      ? 'USBInjectAll（传统注入）'
-                      : kext.bundlePath,
+                  : 'USBInjectAll（传统注入）',
           onChanged: (kext) {
             setState(() => usbDriverType = kext);
             widget.onChanged.call(kext);
@@ -119,13 +118,8 @@ class _USBWidgetState extends State<USBWidget> {
     final palette = AppPalette.of(context);
     final hasPath = utbMapPath != null && utbMapPath!.trim().isNotEmpty;
 
-    return Container(
+    return AppSubPanel(
       padding: const EdgeInsets.all(AppSpacing.lg),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surface,
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        border: Border.all(color: palette.hairline),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

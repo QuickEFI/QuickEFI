@@ -1,15 +1,15 @@
 import 'package:flutter/material.dart';
-import 'package:quickefi/extension/list_extension.dart';
-import 'package:quickefi/utils/config/presets/sections/config_kernel.dart';
+import 'package:quickefi/pages/shared/widgets/setting_controls.dart';
+import 'package:quickefi/utils/app_design.dart';
 import 'package:quickefi/utils/config/models/kernel/kernel.dart';
-import 'package:quickefi/utils/config/presets/patches/kernel_patch.dart';
 import 'package:quickefi/utils/config/models/kernel/kernel_quirks.dart';
-import 'package:quickefi/pages/shared/widgets/choice_list.dart';
-import 'package:quickefi/pages/shared/widgets/scrollable_choice_list_panel.dart';
+import 'package:quickefi/utils/config/presets/patches/kernel_patch.dart';
+import 'package:quickefi/utils/config/presets/sections/config_kernel.dart';
 
 /// 内核设置的分组：内核页只放 Patch/Quirks，电源与 Trim 归到「其它」。
 enum KernelSection { all, kernelOnly, powerTrimOnly }
 
+/// 内核选项：短标题 + 说明 + 信息点，不再把整段说明做成选项标签。
 class KernelWidget extends StatefulWidget {
   const KernelWidget({
     super.key,
@@ -17,6 +17,7 @@ class KernelWidget extends StatefulWidget {
     required this.onChanged,
     this.section = KernelSection.all,
   });
+
   final Kernel kernel;
   final ValueChanged onChanged;
   final KernelSection section;
@@ -30,6 +31,12 @@ class _KernelWidgetState extends State<KernelWidget> {
   late List<String> selectedChoices;
   bool dummyPowerManagement = false;
   bool rtcWakeFix = false;
+
+  static const String powerManagementText =
+      '禁用电源管理(DummyPowerManagement),修复CPU电源管理导致的重启问题(表现为出现AppleIntelCPUPowerManagement内核崩溃日志,或卡开机Logo,或刚进入系统就重启等问题).对于4代及以上平台,是NullCpuPowerManagement.kext的首选替代品';
+
+  static String rtcWake = KernelPatch.fixRTCWakeScheduling.note;
+
   @override
   void initState() {
     super.initState();
@@ -39,7 +46,6 @@ class _KernelWidgetState extends State<KernelWidget> {
   @override
   void didUpdateWidget(covariant KernelWidget oldWidget) {
     super.didUpdateWidget(oldWidget);
-
     if (oldWidget.kernel != widget.kernel) {
       initializeChoices();
     }
@@ -61,71 +67,66 @@ class _KernelWidgetState extends State<KernelWidget> {
         .toList();
   }
 
-  static const String powerManagementText =
-      '禁用电源管理(DummyPowerManagement),修复CPU电源管理导致的重启问题(表现为出现AppleIntelCPUPowerManagement内核崩溃日志,或卡开机Logo,或刚进入系统就重启等问题).对于4代及以上平台,是NullCpuPowerManagement.kext的首选替代品';
-
-  static String rtcWake = KernelPatch.fixRTCWakeScheduling.note;
-
   @override
   Widget build(BuildContext context) {
-    return switch (widget.section) {
-      KernelSection.kernelOnly => ScrollableChoiceListPanel(
-          children: [
-            _buildKernelPatchesChoiceList(),
-            _buildQuirksChoiceList(),
-          ],
-        ),
-      KernelSection.powerTrimOnly => ScrollableChoiceListPanel(
-          children: [
-            _buildDummyPowerManagementChoiceList(),
-            _buildTrimChoiceList(),
-          ],
-        ),
-      KernelSection.all => ScrollableChoiceListPanel(
-          children: [
-            _buildKernelPatchesChoiceList(),
-            _buildDummyPowerManagementChoiceList(),
-            _buildTrimChoiceList(),
-            _buildQuirksChoiceList(),
-          ],
-        ),
-    };
+    final children = <Widget>[
+      if (widget.section != KernelSection.powerTrimOnly)
+        _buildKernelPatchRow(),
+      if (widget.section != KernelSection.kernelOnly) _buildPowerSwitch(),
+      if (widget.section != KernelSection.kernelOnly) _buildTrimRow(),
+      if (widget.section != KernelSection.powerTrimOnly) _buildQuirksList(),
+    ];
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: AppSpacing.md,
+      children: children,
+    );
   }
 
-  Widget _buildDummyPowerManagementChoiceList() {
-    return ChoiceList(
-      choices: [powerManagementText],
-      selectedChoices: [dummyPowerManagement ? powerManagementText : ''],
-      allowToggle: true,
-      layout: ChoiceListLayout.list,
-      subTitle: '电源管理',
-      onChanged: (value) {
-        // 提取更新状态和调用回调的逻辑到一个方法中
-        updateDummyPowerManagement(value.isEmpty);
+  Widget _buildPowerSwitch() {
+    return AppSwitchRow(
+      title: '禁用电源管理（DummyPowerManagement）',
+      description: '修复 CPU 电源管理导致的重启；4 代及以上平台优先用 NullCPUPowerManagement.kext',
+      info: powerManagementText,
+      value: dummyPowerManagement,
+      onChanged: (enabled) {
+        setState(() => dummyPowerManagement = enabled);
+        widget.onChanged.call(
+          widget.kernel.kernelEmulate
+              .copyWith(dummyPowerManagement: enabled),
+        );
       },
     );
   }
 
-  // 提取更新状态和调用回调的逻辑
-  void updateDummyPowerManagement(bool isDisabled) {
-    dummyPowerManagement = !isDisabled;
-    widget.onChanged.call(widget.kernel.kernelEmulate
-        .copyWith(dummyPowerManagement: dummyPowerManagement));
+  Widget _buildTrimRow() {
+    final trims = ConfigKernel.kernelTrims;
+    return AppSegmentedRow<int>(
+      title: 'SSD Trim 策略',
+      description: '默认保持 -1；仅在确认 SSD 与 TRIM 不兼容时改为 0',
+      options: [
+        for (final trim in trims)
+          AppSegmentOption<int>(trim.value, trim.title),
+      ],
+      selected: widget.kernel.kernelQuirks.setApfsTrimTimeout,
+      onChanged: (value) => widget.onChanged.call(value),
+      info: trims
+          .map((trim) => '${trim.title}\n${trim.note.join('\n')}')
+          .join('\n\n'),
+    );
   }
 
-  Widget _buildKernelPatchesChoiceList() {
-    return ChoiceList(
-      showTip: true,
-      choices: [rtcWake],
-      selectedChoices: [rtcWakeFix ? rtcWake : ''],
-      isMultipleSelection: true,
-      allowToggle: true,
-      layout: ChoiceListLayout.list,
-      subTitle: 'Kernel - Patch',
-      onChanged: (value) {
-        rtcWakeFix = value.any((e) => e == rtcWake);
+  Widget _buildKernelPatchRow() {
+    return AppCheckRow(
+      title: 'RTC 唤醒调度修复',
+      description: '修复部分主板因 RTC 唤醒计划导致的启动问题',
+      info: rtcWake,
+      value: rtcWakeFix,
+      onChanged: (enabled) {
+        setState(() => rtcWakeFix = enabled);
         final patches = widget.kernel.kernelPatchItems ?? [];
-        if (rtcWakeFix) {
+        if (enabled) {
           if (!patches.any(
               (e) => e.comment == KernelPatch.fixRTCWakeScheduling.comment)) {
             patches.add(KernelPatch.fixRTCWakeScheduling);
@@ -140,45 +141,20 @@ class _KernelWidgetState extends State<KernelWidget> {
     );
   }
 
-  Widget _buildQuirksChoiceList() {
-    return ChoiceList(
-      showTip: true,
-      choices: choices,
-      selectedChoices: selectedChoices,
-      isMultipleSelection: true,
-      allowToggle: true,
-      layout: ChoiceListLayout.list,
-      subTitle: 'Kernel - Quirks 建议保持默认配置,除非必要或者清楚每一项的含义',
-      onChanged: (value) {
-        selectedChoices = List<String>.from(value);
-        final selected = selectedChoices.toSet();
+  Widget _buildQuirksList() {
+    return AppOptionList<String>(
+      options: [
+        for (final key in choices)
+          AppOption<String>(value: key, title: key),
+      ],
+      selected: selectedChoices.toSet(),
+      multiple: true,
+      onChanged: (selected) {
+        setState(() => selectedChoices = selected.toList());
         final quirksMap = {
           for (final property in choices) property: selected.contains(property),
         };
         widget.onChanged.call(KernelQuirks.fromJson(quirksMap));
-      },
-    );
-  }
-
-  Widget _buildTrimChoiceList() {
-    final kernelTrims = ConfigKernel.kernelTrims;
-    return ChoiceList(
-      showTip: true,
-      choices: kernelTrims.map((e) => e.comment).toList(),
-      selectedChoices: kernelTrims
-          .where(
-              (e) => e.value == widget.kernel.kernelQuirks.setApfsTrimTimeout)
-          .map((e) => e.comment)
-          .toList(),
-      allowToggle: false,
-      layout: ChoiceListLayout.list,
-      subTitle: 'SSD固态硬盘Trim策略',
-      tiplist: kernelTrims.map((e) => e.note.description).toList(),
-      onChanged: (value) {
-        final selectedComment = value.first;
-        final selectedTrim =
-            kernelTrims.firstWhere((e) => e.comment == selectedComment);
-        widget.onChanged.call(selectedTrim.value);
       },
     );
   }

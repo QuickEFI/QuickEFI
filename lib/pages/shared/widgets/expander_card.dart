@@ -75,7 +75,8 @@ class _ExpanderCardState extends State<ExpanderCard> {
 
     return material.Container(
       decoration: material.BoxDecoration(
-        color: widget.backgroundColor ?? colors.surfaceContainerLow,
+        // 顶层卡片统一用 surface，不再出现发灰的 surfaceContainerLow。
+        color: widget.backgroundColor ?? colors.surface,
         borderRadius: radius,
         border: material.Border.all(color: palette.hairline),
       ),

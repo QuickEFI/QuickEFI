@@ -81,18 +81,11 @@ class _SettingPageState extends State<SettingPage> {
           }),
       TitleCard(
           title: '主题颜色',
-          content: Row(
-            children: [
-              const SizedBox(
-                width: 15,
-              ),
-              InkWellWidget(
-                height: 30,
-                width: 30,
-                radius: 6,
-                backgroundColor: appTheme.theme,
-              ),
-            ],
+          content: InkWellWidget(
+            height: 30,
+            width: 30,
+            radius: 6,
+            backgroundColor: appTheme.theme,
           ),
           expander: ThemeWidget(
               onTap: (primaryColor) {
@@ -118,16 +111,9 @@ class _SettingPageState extends State<SettingPage> {
       ),
       TitleCard(
         title: '应用字体',
-        content: Row(
-          children: [
-            const SizedBox(
-              width: 15,
-            ),
-            Text(appFontFamilyMap[appTheme.appFontFamily] ??
-                appTheme.appFontFamily ??
-                ''),
-          ],
-        ),
+        content: Text(appFontFamilyMap[appTheme.appFontFamily] ??
+            appTheme.appFontFamily ??
+            ''),
         expander: ChoiceList(
           isMultipleSelection: false,
           allowToggle: false,
@@ -405,38 +391,56 @@ class _UrlSourceCardState extends State<_UrlSourceCard> {
 
   @override
   Widget build(BuildContext context) {
+    final field = TextField(
+      controller: _controller,
+      decoration: InputDecoration(
+        isDense: true,
+        hintText: widget.hint,
+        border: const OutlineInputBorder(),
+      ),
+    );
+    final actions = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        OutlinedButton(
+          onPressed: _testing ? null : _test,
+          child: Text(_testing ? '测试中…' : '测试'),
+        ),
+        const SizedBox(width: 8),
+        FilledButton(
+          onPressed: () {
+            widget.onSave(_controller.text.trim());
+            showToast('已保存');
+          },
+          child: const Text('保存'),
+        ),
+      ],
+    );
+
     return TitleCard(
       title: widget.title,
-      content: SizedBox(
-        width: 460,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Expanded(
-              child: TextField(
-                controller: _controller,
-                decoration: InputDecoration(
-                  isDense: true,
-                  hintText: widget.hint,
-                  border: const OutlineInputBorder(),
-                ),
-              ),
-            ),
-            const SizedBox(width: 8),
-            OutlinedButton(
-              onPressed: _testing ? null : _test,
-              child: Text(_testing ? '测试中…' : '测试'),
-            ),
-            const SizedBox(width: 8),
-            FilledButton(
-              onPressed: () {
-                widget.onSave(_controller.text.trim());
-                showToast('已保存');
-              },
-              child: const Text('保存'),
-            ),
-          ],
-        ),
+      content: LayoutBuilder(
+        builder: (context, constraints) {
+          // 两列网格里输入框占满整行，按钮换到下一行，避免 URL 被截断。
+          if (constraints.maxWidth < 420) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                field,
+                const SizedBox(height: AppSpacing.sm),
+                Align(alignment: Alignment.centerRight, child: actions),
+              ],
+            );
+          }
+          return Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Expanded(child: field),
+              const SizedBox(width: AppSpacing.sm),
+              actions,
+            ],
+          );
+        },
       ),
       snippet: widget.snippet,
     );

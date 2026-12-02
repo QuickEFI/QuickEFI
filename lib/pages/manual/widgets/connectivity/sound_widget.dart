@@ -1,15 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:quickefi/utils/app_design.dart';
 import 'package:quickefi/utils/config/models/kernel/kernel_kext.dart';
 import 'package:quickefi/utils/config/presets/sections/config_kernel.dart';
 import 'package:quickefi/utils/config/services/apple_alc_resolver.dart';
 import 'package:quickefi/widgets/flutter_picker/flutter_picker.dart';
 import 'package:quickefi/widgets/number_input.dart';
 
-import 'package:quickefi/pages/shared/widgets/app_ui.dart';
+import 'package:quickefi/pages/shared/widgets/app_card.dart';
 import 'package:quickefi/pages/shared/widgets/custom_textfield.dart';
-import 'package:quickefi/pages/shared/widgets/kext_select_dropdown.dart';
-import 'package:quickefi/pages/shared/widgets/tip_switch.dart';
+import 'package:quickefi/pages/shared/widgets/setting_controls.dart';
 
 class SoundWidget extends StatefulWidget {
   final Function(KernelKext?, String, List<Object>?)? onChanged;
@@ -130,104 +130,80 @@ class _SoundWidgetState extends State<SoundWidget> {
   }
 
   Widget configalcid() {
-    final isDarkMode = Theme.of(context).brightness == Brightness.dark;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Text(
-                  'ALC布局ID:',
-                ),
-                IncrementalInput(
-                  number: _selectedLayoutId,
-                  onChanged: (number) {
-                    _lastPickerSelection = _selectionWithLayoutId(number);
-                    _emitChanged();
-                  },
-                ),
-                const SizedBox(
-                  width: 10,
-                ),
-                ActionChip(
-                  backgroundColor:
-                      isDarkMode ? Colors.grey[850] : Colors.grey[50],
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  label: const Text(
-                    "查询布局ID",
-                  ),
-                  onPressed: () {
-                    showPickerModal(context);
-                  },
-                ),
-              ],
-            ),
-            const SizedBox(height: 6),
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Text(
-                  'HPET 路径:',
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-                ),
-                const SizedBox(width: 2),
-                InfoDot(message: tip, size: 13),
-              ],
-            ),
-            const SizedBox(height: 4),
-            Row(
-              children: [
-                SizedBox(
-                  width: 290,
-                  child: CustomTextField(
-                    controller: _controller,
-                    focusNode: _focusNode,
-                    minWidth: 260,
-                    maxWidth: 360,
-                    expandWidth: true,
-                    adaptiveWidth: false,
-                    style: const TextStyle(fontSize: 12),
-                    inputFormatters: [
-                      FilteringTextInputFormatter.allow(
-                        RegExp(r'[a-zA-Z0-9_\\.]'),
-                      ),
-                    ],
-                    keyboardType: TextInputType.text,
-                    enabled: _enableHpetPatch,
-                    onChanged: (value, _) {
-                      hpet = value;
-                    },
-                  ),
-                ),
-                const SizedBox(width: 10),
-                TipSwitch(
-                  tip: tip,
-                  title: '修复IRQ',
-                  checked: _enableHpetPatch,
-                  onChanged: (value) {
-                    setState(() {
-                      if (value) {
-                        hpet = _controller.text.trim().isEmpty
-                            ? _defaultHpetPath
-                            : _controller.text.trim();
-                        _controller.text = hpet;
-                      } else {
-                        hpet = '';
-                        _controller.text = _defaultHpetPath;
-                      }
-                    });
-                    _emitChanged();
-                  },
-                ),
-              ],
-            ),
-          ],
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        AppControlRow(
+          title: 'ALC 布局 ID',
+          description: '按声卡芯片选择对应布局；不确定时可用右侧查询',
+          info: '不同布局 ID 对应不同输出端口组合，选错可能出现无声或插孔失效。',
+          control: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              IncrementalInput(
+                number: _selectedLayoutId,
+                onChanged: (number) {
+                  _lastPickerSelection = _selectionWithLayoutId(number);
+                  _emitChanged();
+                },
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              OutlinedButton.icon(
+                onPressed: () => showPickerModal(context),
+                icon: const Icon(Icons.search_rounded, size: 16),
+                label: const Text('查询布局ID'),
+              ),
+            ],
+          ),
         ),
-      );
+        AppSwitchRow(
+          title: '修复IRQ',
+          description: '部分声卡需要指定 HPET 路径修复 IRQ；没有 IRQ 问题不要开启',
+          info: tip,
+          value: _enableHpetPatch,
+          onChanged: (value) {
+            setState(() {
+              if (value) {
+                hpet = _controller.text.trim().isEmpty
+                    ? _defaultHpetPath
+                    : _controller.text.trim();
+                _controller.text = hpet;
+              } else {
+                hpet = '';
+                _controller.text = _defaultHpetPath;
+              }
+            });
+            _emitChanged();
+          },
+        ),
+        AppControlRow(
+          title: 'HPET 路径',
+          info: tip,
+          enabled: _enableHpetPatch,
+          control: SizedBox(
+            width: 290,
+            child: CustomTextField(
+              controller: _controller,
+              focusNode: _focusNode,
+              minWidth: 260,
+              maxWidth: 360,
+              expandWidth: true,
+              adaptiveWidth: false,
+              inputFormatters: [
+                FilteringTextInputFormatter.allow(
+                  RegExp(r'[a-zA-Z0-9_\\.]'),
+                ),
+              ],
+              keyboardType: TextInputType.text,
+              enabled: _enableHpetPatch,
+              onChanged: (value, _) {
+                hpet = value;
+              },
+            ),
+          ),
+        ),
+      ],
+    );
   }
 
   void showPickerModal(BuildContext context) {
@@ -287,131 +263,72 @@ class _SoundWidgetState extends State<SoundWidget> {
     final soundChoices = [ConfigKernel.AppleALC, ConfigKernel.VoodooHDA];
     final isAppleALC =
         soundDriverType?.bundlePath == ConfigKernel.AppleALC.bundlePath;
+    final supplements = <Widget>[
+      if (isAppleALC && widget.isTahoeOrNewer)
+        AppSwitchRow(
+          title: '使用 SimpleHDA 恢复原版 AppleHDA',
+          description: 'Tahoe 已移除 AppleHDA；需开启 DisableLinkeditJettison 并移除 OCLP 音频根补丁',
+          value: widget.simpleHdaEnabled,
+          onChanged: widget.onSimpleHdaChanged,
+        ),
+      if (widget.showTglDmic)
+        AppSwitchRow(
+          title: '内建麦克风（TGLDmic）',
+          description: 'Intel 10/11 代笔记本内置数字麦克风；自动添加 -tgldmiclilu，需 Lilu 与 AppleALC',
+          value: widget.tglDmicSelected,
+          onChanged: widget.onTglDmicChanged,
+        ),
+    ];
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: 10,
+      spacing: AppSpacing.sm,
       children: [
-        KextSelectDropdown(
-          label: '声卡驱动',
-          options: soundChoices,
-          selected: soundDriverType,
-          allowNone: true,
+        AppDropdownRow<KernelKext>(
+          title: '声卡驱动',
+          description: 'AppleALC 仿冒内置声卡；VoodooHDA 万能声卡仅引导加载',
           info: 'AppleALC：仿冒内置声卡，优先选择，需要匹配的 ALC 布局 ID。\n'
               'VoodooHDA：万能声卡，仅引导加载；Big Sur 11.2.3 以下可直接使用，'
               '更高版本需注入系统内核扩展。',
+          hint: '不添加',
+          value: soundDriverType,
+          items: soundChoices,
           labelBuilder: (kext) =>
               kext.bundlePath == ConfigKernel.AppleALC.bundlePath
                   ? 'AppleALC（仿冒内置声卡）'
-                  : kext.bundlePath == ConfigKernel.VoodooHDA.bundlePath
-                      ? 'VoodooHDA（万能声卡）'
-                      : kext.bundlePath,
+                  : 'VoodooHDA（万能声卡）',
           onChanged: (kext) {
             setState(() => soundDriverType = kext);
             _emitChanged();
           },
         ),
         if (isAppleALC) configalcid(),
-        if (isAppleALC && widget.isTahoeOrNewer)
-          _buildSupplementCard(
-            context,
-            children: [
-              _buildToggleRow(
-                context,
-                title: '使用 SimpleHDA 恢复原版 AppleHDA',
-                subtitle: 'Tahoe 已移除 AppleHDA，开启后自动加载 SimpleHDA.kext；'
-                    '需要开启 DisableLinkeditJettison 并移除 OCLP 音频根补丁。',
-                value: widget.simpleHdaEnabled,
-                onChanged: widget.onSimpleHdaChanged,
-              ),
-            ],
-          ),
-        if (widget.showTglDmic)
-          _buildSupplementCard(
-            context,
-            children: [
-              _buildToggleRow(
-                context,
-                title: '内建麦克风 (TGLDmic)',
-                subtitle: '适用于 Intel 10/11 代笔记本的内置数字麦克风；'
-                    '自动添加 -tgldmiclilu，需要 Lilu 与 AppleALC（Tahoe 还需 SimpleHDA）。',
-                value: widget.tglDmicSelected,
-                onChanged: widget.onTglDmicChanged,
-              ),
-            ],
-          ),
-      ],
-    );
-  }
-
-  Widget _buildSupplementCard(
-    BuildContext context, {
-    required List<Widget> children,
-  }) {
-    final theme = Theme.of(context);
-    return Container(
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerLowest,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: theme.dividerColor.withValues(alpha: 0.5)),
-      ),
-      padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            '附加驱动',
-            style: theme.textTheme.labelMedium?.copyWith(
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          const SizedBox(height: 6),
-          ...children,
-        ],
-      ),
-    );
-  }
-
-  Widget _buildToggleRow(
-    BuildContext context, {
-    required String title,
-    required String subtitle,
-    required bool value,
-    required ValueChanged<bool>? onChanged,
-  }) {
-    final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Switch(
-            value: value,
-            onChanged: onChanged,
-          ),
-          const SizedBox(width: 8),
-          Expanded(
+        if (supplements.isNotEmpty)
+          AppSubPanel(
+            padding: EdgeInsets.zero,
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Row(
-                  children: [
-                    Flexible(
-                      child: Text(
-                        title,
-                        style: theme.textTheme.bodyMedium?.copyWith(
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppLayout.rowHorizontalPadding,
+                    AppSpacing.sm + 2,
+                    AppLayout.rowHorizontalPadding,
+                    0,
+                  ),
+                  child: Text(
+                    '附加驱动',
+                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
                           fontWeight: FontWeight.w600,
                         ),
-                      ),
-                    ),
-                    const SizedBox(width: 3),
-                    InfoDot(message: subtitle, size: 13),
-                  ],
+                  ),
                 ),
+                ...supplements,
+                const SizedBox(height: AppSpacing.xs),
               ],
             ),
           ),
-        ],
-      ),
+      ],
     );
   }
 }

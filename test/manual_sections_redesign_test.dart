@@ -67,7 +67,10 @@ void main() {
 
     expect(find.text('声卡驱动'), findsOneWidget);
     expect(find.textContaining('默认使用AppleALC驱动'), findsNothing);
-    expect(find.byType(DropdownButtonFormField<String>), findsOneWidget);
+    expect(
+      find.byWidgetPredicate((widget) => widget is DropdownButton),
+      findsOneWidget,
+    );
     expect(tester.takeException(), isNull);
   });
 }

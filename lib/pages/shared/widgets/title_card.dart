@@ -147,7 +147,10 @@ class _TitleCardState extends State<TitleCard> {
 
                 return Row(
                   children: [
-                    SizedBox(width: 172, child: label),
+                    SizedBox(
+                      width: AppLayout.settingLabelWidth,
+                      child: label,
+                    ),
                     const SizedBox(width: AppSpacing.md),
                     Expanded(
                       child: Align(

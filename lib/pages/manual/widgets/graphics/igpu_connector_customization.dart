@@ -1,4 +1,3 @@
-import 'package:fluent_ui/fluent_ui.dart' as fluent;
 import 'package:flutter/material.dart';
 import 'package:quickefi/pages/shared/widgets/scrollable_choice_list_panel.dart';
 import 'package:quickefi/utils/config/support/intel_connector_patch.dart';
@@ -345,32 +344,30 @@ class _IgpuConnectorCustomizationState
     required String Function(T item) itemLabel,
     required ValueChanged<T> onChanged,
   }) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      spacing: 6,
-      children: [
-        Text(
-          label,
-          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+    return SizedBox(
+      width: 200,
+      child: DropdownButtonFormField<T>(
+        key: ValueKey('$label:${itemLabel(value)}'),
+        initialValue: items.contains(value) ? value : items.first,
+        isExpanded: true,
+        isDense: true,
+        decoration: InputDecoration(
+          labelText: label,
+          contentPadding:
+              const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          border: const OutlineInputBorder(),
         ),
-        fluent.ComboBox<T>(
-          isExpanded: false,
-          value: items.contains(value) ? value : items.first,
-          items: items
-              .map(
-                (item) => fluent.ComboBoxItem<T>(
-                  value: item,
-                  child: Text(itemLabel(item)),
-                ),
-              )
-              .toList(),
-          onChanged: (item) {
-            if (item != null) {
-              onChanged(item);
-            }
-          },
-        ),
-      ],
+        items: [
+          for (final item in items)
+            DropdownMenuItem<T>(
+              value: item,
+              child: Text(itemLabel(item), overflow: TextOverflow.ellipsis),
+            ),
+        ],
+        onChanged: (item) {
+          if (item != null) onChanged(item);
+        },
+      ),
     );
   }
 }

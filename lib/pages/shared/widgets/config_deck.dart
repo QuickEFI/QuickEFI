@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:quickefi/pages/shared/widgets/app_card.dart';
 import 'package:quickefi/utils/app_design.dart';
 
 /// 标记子树内的 [TitleCard] / [ExpanderCard] 使用“配置行”样式：
@@ -26,6 +27,8 @@ class ConfigDeckScope extends InheritedWidget {
 }
 
 /// 分组标题：序号 + 标题 + 说明，可选右侧操作。
+///
+/// 已统一到 [AppSectionHeader]，保留此类仅为兼容旧引用。
 class ConfigSectionIntro extends StatelessWidget {
   const ConfigSectionIntro({
     super.key,
@@ -47,51 +50,13 @@ class ConfigSectionIntro extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final palette = AppPalette.of(context);
-
     return Padding(
       padding: padding,
-      child: Row(
-        children: [
-          if (index != null && index!.isNotEmpty) ...[
-            Text(
-              index!,
-              style: monoStyle(context, fontSize: 11).copyWith(
-                color: palette.accentStrong,
-                fontWeight: FontWeight.w600,
-                letterSpacing: 0.6,
-                height: 1.2,
-              ),
-            ),
-            const SizedBox(width: AppSpacing.sm + 2),
-          ],
-          Text(
-            title,
-            style: theme.textTheme.titleSmall?.copyWith(
-              fontSize: 15,
-              fontWeight: FontWeight.w600,
-              letterSpacing: -0.1,
-            ),
-          ),
-          if (description != null && description!.trim().isNotEmpty) ...[
-            const SizedBox(width: AppSpacing.md),
-            Flexible(
-              child: Text(
-                description!,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ),
-          ],
-          if (trailing != null) ...[
-            const SizedBox(width: AppSpacing.sm),
-            trailing!,
-          ],
-        ],
+      child: AppSectionHeader(
+        index: index,
+        title: title,
+        description: description,
+        trailing: trailing,
       ),
     );
   }
@@ -100,6 +65,7 @@ class ConfigSectionIntro extends StatelessWidget {
 /// 一个配置分组：标题 + 单一面板，面板内每行之间有 1px 发丝分隔线。
 ///
 /// 面板内的 [TitleCard] 会自动切换为扁平配置行，避免出现“卡片套卡片”。
+/// 卡片表面统一由 [AppCard] 提供。
 class ConfigDeck extends StatelessWidget {
   const ConfigDeck({
     super.key,
@@ -118,7 +84,6 @@ class ConfigDeck extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final palette = AppPalette.of(context);
 
     final rows = <Widget>[];
@@ -139,13 +104,8 @@ class ConfigDeck extends StatelessWidget {
 
     final hasTitle = title != null && title!.isNotEmpty;
 
-    return Container(
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surface,
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        border: Border.all(color: palette.hairline),
-      ),
-      clipBehavior: Clip.antiAlias,
+    return AppCard(
+      padding: EdgeInsets.zero,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -158,12 +118,11 @@ class ConfigDeck extends StatelessWidget {
                 AppSpacing.lg + 2,
                 AppSpacing.md,
               ),
-              child: ConfigSectionIntro(
+              child: AppSectionHeader(
                 index: index,
                 title: title!,
                 description: description,
                 trailing: trailing,
-                padding: EdgeInsets.zero,
               ),
             ),
             Divider(

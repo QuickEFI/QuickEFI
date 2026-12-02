@@ -29,6 +29,33 @@ abstract final class AppLayout {
   /// 桌面窗口较宽时，过窄的居中内容会留下大片空白；
   /// 统一在这里调整，避免各页面各自写死数值。
   static const double contentMaxWidth = 1180;
+
+  /// 页面级最大宽度（别名，语义更明确）。
+  static const double pageMaxWidth = contentMaxWidth;
+
+  /// 宽版页面（仅硬件仪表盘等数据密集页）。
+  static const double widePageMaxWidth = 1560;
+
+  /// 卡片统一内边距。
+  static const double cardPadding = 16;
+
+  /// 设置行水平内边距。
+  static const double rowHorizontalPadding = 16;
+
+  /// 输入框/下拉统一高度。
+  static const double controlHeight = 36;
+
+  /// 主要操作按钮高度。
+  static const double buttonHeight = 40;
+
+  /// 页面级主 Tab 高度。
+  static const double primaryTabHeight = 44;
+
+  /// 卡片内子 Tab / 胶囊分段高度。
+  static const double secondaryTabHeight = 36;
+
+  /// 设置行左侧标签列宽度。
+  static const double settingLabelWidth = 160;
 }
 
 abstract final class AppRadius {
@@ -439,6 +466,83 @@ ThemeData buildAppMaterialTheme({
       selectionColor: scheme.primary.withValues(alpha: 0.24),
       selectionHandleColor: scheme.primary,
     ),
+    switchTheme: SwitchThemeData(
+      thumbColor: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.selected)) return scheme.onPrimary;
+        return scheme.onSurfaceVariant;
+      }),
+      trackColor: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.selected)) return scheme.primary;
+        return scheme.surfaceContainerHighest;
+      }),
+      trackOutlineColor: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.selected)) return scheme.primary;
+        return hairline;
+      }),
+    ),
+    radioTheme: RadioThemeData(
+      fillColor: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.selected)) return scheme.primary;
+        return scheme.onSurfaceVariant.withValues(alpha: 0.6);
+      }),
+      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+    ),
+    dropdownMenuTheme: DropdownMenuThemeData(
+      menuStyle: MenuStyle(
+        backgroundColor: WidgetStatePropertyAll(scheme.surface),
+        surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
+        elevation: const WidgetStatePropertyAll(8),
+        shape: WidgetStatePropertyAll(
+          RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppRadius.md),
+            side: BorderSide(color: hairline),
+          ),
+        ),
+      ),
+    ),
+    menuTheme: MenuThemeData(
+      style: MenuStyle(
+        backgroundColor: WidgetStatePropertyAll(scheme.surface),
+        surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
+        elevation: const WidgetStatePropertyAll(8),
+        shape: WidgetStatePropertyAll(
+          RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppRadius.md),
+            side: BorderSide(color: hairline),
+          ),
+        ),
+      ),
+    ),
+    segmentedButtonTheme: SegmentedButtonThemeData(
+      style: ButtonStyle(
+        minimumSize: const WidgetStatePropertyAll(
+          Size(0, AppLayout.secondaryTabHeight),
+        ),
+        visualDensity: VisualDensity.compact,
+        textStyle: WidgetStatePropertyAll(
+          textTheme.labelLarge?.copyWith(fontSize: 12.5),
+        ),
+        side: WidgetStatePropertyAll(BorderSide(color: hairline)),
+        shape: WidgetStatePropertyAll(
+          RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppRadius.sm)),
+        ),
+        backgroundColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) {
+            return scheme.primary.withValues(
+              alpha: brightness == Brightness.dark ? 0.24 : 0.12,
+            );
+          }
+          return scheme.surfaceContainerHighest.withValues(
+            alpha: brightness == Brightness.dark ? 0.24 : 0.35,
+          );
+        }),
+        foregroundColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) return accentText;
+          return scheme.onSurfaceVariant;
+        }),
+      ),
+    ),
     focusColor: scheme.primary.withValues(alpha: 0.12),
     hoverColor: scheme.onSurface.withValues(alpha: 0.04),
     highlightColor: scheme.primary.withValues(alpha: 0.08),
@@ -456,17 +560,17 @@ ColorScheme _translucentScheme(ColorScheme scheme, Brightness brightness) {
   Color glass(Color color, double alpha) => color.withValues(alpha: alpha);
 
   return scheme.copyWith(
-    surface: glass(scheme.surface, dark ? 0.80 : 0.50),
-    surfaceDim: glass(scheme.surfaceDim, dark ? 0.80 : 0.50),
-    surfaceBright: glass(scheme.surfaceBright, dark ? 0.80 : 0.50),
+    surface: glass(scheme.surface, dark ? 0.80 : 0.44),
+    surfaceDim: glass(scheme.surfaceDim, dark ? 0.80 : 0.44),
+    surfaceBright: glass(scheme.surfaceBright, dark ? 0.80 : 0.44),
     surfaceContainerLowest:
-        glass(scheme.surfaceContainerLowest, dark ? 0.74 : 0.40),
-    surfaceContainerLow: glass(scheme.surfaceContainerLow, dark ? 0.76 : 0.42),
-    surfaceContainer: glass(scheme.surfaceContainer, dark ? 0.74 : 0.40),
+        glass(scheme.surfaceContainerLowest, dark ? 0.74 : 0.34),
+    surfaceContainerLow: glass(scheme.surfaceContainerLow, dark ? 0.76 : 0.36),
+    surfaceContainer: glass(scheme.surfaceContainer, dark ? 0.74 : 0.34),
     surfaceContainerHigh:
-        glass(scheme.surfaceContainerHigh, dark ? 0.70 : 0.36),
+        glass(scheme.surfaceContainerHigh, dark ? 0.70 : 0.30),
     surfaceContainerHighest:
-        glass(scheme.surfaceContainerHighest, dark ? 0.66 : 0.32),
+        glass(scheme.surfaceContainerHighest, dark ? 0.66 : 0.26),
   );
 }
 

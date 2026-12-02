@@ -1,3 +1,4 @@
+import 'package:quickefi/pages/shared/widgets/choice_list.dart';
 import 'package:quickefi/pages/shared/widgets/kext_group_choice_list.dart';
 import 'package:quickefi/utils/config/models/kernel/kext_group.dart';
 import 'package:quickefi/utils/config/models/kernel/kernel_kext.dart';
@@ -24,6 +25,7 @@ class TouchPad extends StatelessWidget {
       selectedKexts: selectedKexts,
       isMultipleSelection: false,
       allowToggle: true,
+      layout: ChoiceListLayout.list,
       subTitle: '键盘触摸板驱动',
       onChanged: (value) {
         onChanged?.call(value);

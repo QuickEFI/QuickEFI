@@ -2,6 +2,7 @@ import 'package:quickefi/utils/config/models/kernel/kernel_kext.dart';
 import 'package:quickefi/utils/config/presets/sections/config_kernel.dart';
 import 'package:flutter/material.dart';
 import 'package:quickefi/pages/shared/formatters/kext_label.dart';
+import 'package:quickefi/pages/shared/widgets/choice_list.dart';
 import 'package:quickefi/pages/shared/widgets/kext_choice_list.dart';
 
 class Sensor extends StatelessWidget {
@@ -27,6 +28,7 @@ class Sensor extends StatelessWidget {
       choices: choices,
       selectedChoices: choices.where(selectedKexts.contains).toList(),
       showBundleNameTips: true,
+      layout: ChoiceListLayout.list,
       isMultipleSelection: true,
       allowToggle: true,
       subTitle: '传感器驱动(除非必要,否则不建议勾选)',

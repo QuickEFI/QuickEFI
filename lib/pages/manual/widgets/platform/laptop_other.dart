@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:quickefi/pages/shared/formatters/kext_label.dart';
+import 'package:quickefi/pages/shared/widgets/choice_list.dart';
 import 'package:quickefi/pages/shared/widgets/kext_choice_list.dart';
 import 'package:quickefi/utils/config/models/kernel/kernel_kext.dart';
 import 'package:quickefi/utils/config/presets/sections/config_kernel.dart';
@@ -27,6 +28,7 @@ class _LaptopOtherState extends State<LaptopOther> {
       choices: choices,
       selectedChoices: choices.where(widget.selectedKexts.contains).toList(),
       showBundleNameTips: true,
+      layout: ChoiceListLayout.list,
       isMultipleSelection: true,
       allowToggle: true,
       subTitle: '其他修复(除非必要,否则不建议勾选)',

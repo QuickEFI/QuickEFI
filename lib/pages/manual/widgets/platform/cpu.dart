@@ -1,15 +1,10 @@
-import 'package:quickefi/pages/shared/widgets/title_card.dart';
-import 'package:quickefi/widgets/button_segment_widget.dart';
 import 'package:flutter/material.dart';
-import 'package:quickefi/pages/shared/widgets/tip_switch.dart';
+import 'package:quickefi/pages/shared/widgets/setting_controls.dart';
+import 'package:quickefi/pages/shared/widgets/title_card.dart';
+import 'package:quickefi/utils/app_design.dart';
 import 'package:quickefi/utils/config/models/enums/cpu_type_enum.dart';
 
 class CPUWidget extends StatefulWidget {
-  final ValueChanged onChanged;
-  final CpuType cpuType;
-  final bool pentiumOrCeleron;
-  final ValueChanged? onPentiumChanged;
-
   const CPUWidget({
     super.key,
     required this.onChanged,
@@ -17,6 +12,11 @@ class CPUWidget extends StatefulWidget {
     this.pentiumOrCeleron = false,
     this.onPentiumChanged,
   });
+
+  final ValueChanged onChanged;
+  final CpuType cpuType;
+  final bool pentiumOrCeleron;
+  final ValueChanged? onPentiumChanged;
 
   @override
   State<CPUWidget> createState() => _CPUWidgetState();
@@ -27,13 +27,11 @@ class _CPUWidgetState extends State<CPUWidget> {
 
   final choices = CpuType.values
       .where((e) => e != CpuType.unknown)
-      .map((e) => e.text.title)
       .toList();
 
   @override
   void didUpdateWidget(covariant CPUWidget oldWidget) {
     super.didUpdateWidget(oldWidget);
-
     if (oldWidget.cpuType != widget.cpuType) {
       cpuType = widget.cpuType;
     }
@@ -41,49 +39,43 @@ class _CPUWidgetState extends State<CPUWidget> {
 
   @override
   Widget build(BuildContext context) {
-    return TitleCard(
-      title: "CPU 选择",
-      content: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ButtonSegmentWidget(
-              labels: choices,
-              initialSelection: {cpuType.text.title},
-              onSelectionChanged: (value) {
-                final selectedValue = value.first;
-
-                final selectedCpuType = CpuType.values.firstWhere(
-                  (type) => type.text.title == selectedValue,
-                  orElse: () => CpuType.intel,
-                );
-
-                if (cpuType == selectedCpuType) {
-                  return;
-                }
-
-                setState(() {
-                  cpuType = selectedCpuType;
-                });
-
-                widget.onChanged.call(cpuType);
-              },
-            ),
-            const SizedBox(width: 10),
-            if (cpuType == CpuType.intel)
-              TipSwitch(
-                tip: "奔腾或赛扬处理器需要仿冒CPU,请务必开启!\n注意:奔腾赛扬核显通常是无法驱动的!!!",
-                title: '奔腾赛扬',
-                checked: widget.pentiumOrCeleron,
-                onChanged: (value) {
-                  widget.onPentiumChanged?.call(value);
-                },
-              ),
-          ],
+    final palette = AppPalette.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        TitleCard(
+          title: 'CPU 选择',
+          content: AppSegmentedControl<CpuType>(
+            options: [
+              for (final type in choices)
+                AppSegmentOption<CpuType>(type, type.text.title),
+            ],
+            selected: cpuType,
+            onChanged: (value) {
+              if (cpuType == value) return;
+              setState(() => cpuType = value);
+              widget.onChanged.call(cpuType);
+            },
+          ),
         ),
-      ),
+        if (cpuType == CpuType.intel) ...[
+          Divider(
+            height: 1,
+            thickness: 1,
+            color: palette.hairline.withValues(
+              alpha: palette.isDark ? 0.5 : 0.62,
+            ),
+          ),
+          TitleCard(
+            title: '奔腾/赛扬',
+            snippet: '奔腾或赛扬处理器需要仿冒 CPU，请务必开启；\n注意：奔腾赛扬核显通常无法驱动。',
+            content: Switch(
+              value: widget.pentiumOrCeleron,
+              onChanged: (value) => widget.onPentiumChanged?.call(value),
+            ),
+          ),
+        ],
+      ],
     );
   }
 }

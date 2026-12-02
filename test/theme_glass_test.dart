@@ -19,7 +19,7 @@ void main() {
 
       // 浅色要足够透，深色要足够实，避免重蹈“看不清/看不出透明”的问题。
       if (brightness == Brightness.light) {
-        expect(scheme.surfaceContainerLow.a, lessThanOrEqualTo(0.45));
+        expect(scheme.surfaceContainerLow.a, lessThanOrEqualTo(0.40));
       } else {
         expect(scheme.surfaceContainerLow.a, greaterThanOrEqualTo(0.7));
       }

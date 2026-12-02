@@ -6,6 +6,8 @@ import 'package:quickefi/pages/hardware/widgets/efi_build_progress_dialog.dart';
 import 'package:quickefi/pages/manual/advanced/advanced_config_view.dart';
 import 'package:quickefi/pages/manual/manual_config_controller.dart';
 import 'package:quickefi/pages/manual/sections/manual_sections.dart';
+import 'package:quickefi/pages/shared/widgets/app_card.dart';
+import 'package:quickefi/pages/shared/widgets/app_tabs.dart';
 import 'package:quickefi/pages/shared/widgets/app_ui.dart';
 import 'package:quickefi/pages/shared/widgets/guide_step_bar.dart';
 import 'package:quickefi/utils/app_design.dart';
@@ -486,11 +488,13 @@ class _ManualPageBodyState extends State<_ManualPageBody>
             controller: _sectionController,
             physics: const NeverScrollableScrollPhysics(),
             children: [
-              for (final tab in ManualSections.tabs)
+              for (var i = 0; i < ManualSections.tabs.length; i++)
                 StateKeepContainer(
                   child: _ManualTabScroll(
-                    carded: tab.carded,
-                    child: tab.content,
+                    carded: ManualSections.tabs[i].carded,
+                    index: (i + 1).toString().padLeft(2, '0'),
+                    title: ManualSections.tabs[i].title,
+                    child: ManualSections.tabs[i].content,
                   ),
                 ),
             ],
@@ -501,7 +505,7 @@ class _ManualPageBodyState extends State<_ManualPageBody>
   }
 }
 
-/// 顶部分类 Tab：平台 / 显卡 / 连接 / 高级。
+/// 顶部分类 Tab：平台 / 预设 / 核显 …，统一使用 [AppTabs] 下划线样式。
 class _ManualSectionTabs extends StatelessWidget {
   const _ManualSectionTabs({required this.controller});
 
@@ -509,51 +513,23 @@ class _ManualSectionTabs extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final palette = AppPalette.of(context);
-
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.pageGutter,
-        AppSpacing.xs,
-        AppSpacing.pageGutter,
-        0,
-      ),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(
-            maxWidth: AppLayout.contentMaxWidth,
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(
+          maxWidth: AppLayout.contentMaxWidth,
+        ),
+        child: AppTabs(
+          variant: AppTabVariant.underline,
+          controller: controller,
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.pageGutter,
+            AppSpacing.xs,
+            AppSpacing.pageGutter,
+            0,
           ),
-          child: SizedBox(
-            height: 46,
-            child: TabBar(
-              controller: controller,
-              isScrollable: true,
-              tabAlignment: TabAlignment.start,
-              dividerHeight: 1,
-              dividerColor: palette.hairline,
-              indicatorSize: TabBarIndicatorSize.label,
-              indicatorWeight: 2,
-              labelPadding: const EdgeInsets.symmetric(horizontal: 14),
-              labelColor: theme.colorScheme.onSurface,
-              unselectedLabelColor: theme.colorScheme.onSurfaceVariant,
-              labelStyle: theme.textTheme.labelLarge?.copyWith(
-                fontSize: 13.5,
-                fontWeight: FontWeight.w600,
-              ),
-              unselectedLabelStyle: theme.textTheme.labelLarge?.copyWith(
-                fontSize: 13.5,
-                fontWeight: FontWeight.w400,
-              ),
-              splashFactory: NoSplash.splashFactory,
-              overlayColor: WidgetStatePropertyAll(
-                theme.colorScheme.onSurface.withValues(alpha: 0.035),
-              ),
-              tabs: [
-                for (final tab in ManualSections.tabs) Tab(text: tab.label),
-              ],
-            ),
-          ),
+          tabs: [
+            for (final tab in ManualSections.tabs) Tab(text: tab.label),
+          ],
         ),
       ),
     );
@@ -562,12 +538,19 @@ class _ManualSectionTabs extends StatelessWidget {
 
 /// 分类页滚动容器：限制内容宽度并统一留白。
 ///
-/// 所有非平台分类都由这里套同一个整体卡片，保证切换 Tab 时
-/// 内容起点、背景与圆角完全一致。
+/// 所有非平台分类都由这里套同一个整体卡片（AppCard + 分组标题），
+/// 保证切换 Tab 时内容起点、背景与圆角完全一致。
 class _ManualTabScroll extends StatefulWidget {
-  const _ManualTabScroll({required this.child, this.carded = true});
+  const _ManualTabScroll({
+    required this.child,
+    required this.index,
+    required this.title,
+    this.carded = true,
+  });
 
   final Widget child;
+  final String index;
+  final String title;
 
   /// 平台页自身是 ConfigDeck，已带卡片，回调时不再重复包一层。
   final bool carded;
@@ -587,13 +570,45 @@ class _ManualTabScrollState extends State<_ManualTabScroll> {
 
   @override
   Widget build(BuildContext context) {
+    final palette = AppPalette.of(context);
     final content = Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(
           maxWidth: AppLayout.contentMaxWidth,
         ),
         child: widget.carded
-            ? _ManualSectionCard(child: widget.child)
+            ? AppCard(
+                padding: EdgeInsets.zero,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        AppSpacing.lg,
+                        AppSpacing.md + 2,
+                        AppSpacing.lg,
+                        AppSpacing.md,
+                      ),
+                      child: AppSectionHeader(
+                        index: widget.index,
+                        title: widget.title,
+                      ),
+                    ),
+                    Divider(
+                      height: 1,
+                      thickness: 1,
+                      color: palette.hairline.withValues(
+                        alpha: palette.isDark ? 0.5 : 0.62,
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.all(AppSpacing.lg),
+                      child: widget.child,
+                    ),
+                  ],
+                ),
+              )
             : widget.child,
       ),
     );
@@ -609,33 +624,6 @@ class _ManualTabScrollState extends State<_ManualTabScroll> {
           AppSpacing.xxl,
         ),
         child: content,
-      ),
-    );
-  }
-}
-
-/// 一级分类的统一外框：与平台页的 ConfigDeck 使用相同表面、边框与圆角。
-class _ManualSectionCard extends StatelessWidget {
-  const _ManualSectionCard({required this.child});
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final palette = AppPalette.of(context);
-
-    return Container(
-      width: double.infinity,
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surface,
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        border: Border.all(color: palette.hairline),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        child: child,
       ),
     );
   }

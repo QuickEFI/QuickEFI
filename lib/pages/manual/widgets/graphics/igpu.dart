@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:quickefi/pages/manual/widgets/graphics/igpu_advance.dart';
 import 'package:quickefi/pages/manual/widgets/graphics/igpu_base.dart';
+import 'package:quickefi/pages/shared/widgets/app_card.dart';
 import 'package:quickefi/utils/app_design.dart';
 import 'package:quickefi/utils/config/models/device_properties/device_property_item.dart';
 import 'package:quickefi/utils/config/models/device_properties/igpu_model.dart';
@@ -31,7 +32,6 @@ class IgpuWidget extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final palette = AppPalette.of(context);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -44,13 +44,8 @@ class IgpuWidget extends StatelessWidget {
           selectedDevicePropertyItems: selectedDevicePropertyItems,
         ),
         const SizedBox(height: 12),
-        Container(
-          decoration: BoxDecoration(
-            color: theme.colorScheme.surface,
-            borderRadius: BorderRadius.circular(AppRadius.md),
-            border: Border.all(color: palette.hairline),
-          ),
-          clipBehavior: Clip.antiAlias,
+        AppSubPanel(
+          padding: EdgeInsets.zero,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [

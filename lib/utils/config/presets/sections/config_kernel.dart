@@ -2326,6 +2326,7 @@ class ConfigKernel {
   static List<KernelTrim> kernelTrims = [
     const KernelTrim(
         value: -1,
+        title: '默认（SetApfsTrimTimeout = -1）',
         comment: '默认配置TRIM策略(即设置SetApfsTrimTimeout = -1)',
         note: [
           '1.APFS系统根据macOS的默认TRIM超时时间来执行TRIM操作,适用于大部分支持TRIM的SSD',
@@ -2335,6 +2336,7 @@ class ConfigKernel {
         ]),
     const KernelTrim(
         value: 0,
+        title: '完全禁用（SetApfsTrimTimeout = 0）',
         comment: '完全禁用TRIM功能(即设置SetApfsTrimTimeout = 0)',
         note: [
           '禁用TRIM好处:',

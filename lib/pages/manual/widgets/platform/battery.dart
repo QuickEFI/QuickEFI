@@ -2,6 +2,7 @@ import 'package:quickefi/utils/config/models/kernel/kernel_kext.dart';
 import 'package:quickefi/utils/config/presets/sections/config_kernel.dart';
 import 'package:flutter/material.dart';
 import 'package:quickefi/pages/shared/formatters/kext_label.dart';
+import 'package:quickefi/pages/shared/widgets/choice_list.dart';
 import 'package:quickefi/pages/shared/widgets/kext_choice_list.dart';
 
 class Battery extends StatelessWidget {
@@ -31,6 +32,7 @@ class Battery extends StatelessWidget {
       choices: choices,
       selectedChoices: selected,
       showBundleNameTips: true,
+      layout: ChoiceListLayout.list,
       isMultipleSelection: false,
       allowToggle: true,
       subTitle: '电池驱动',
