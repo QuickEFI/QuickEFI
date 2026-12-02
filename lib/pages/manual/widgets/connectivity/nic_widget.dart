@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'package:quickefi/pages/shared/formatters/kext_label.dart';
 import 'package:quickefi/pages/shared/widgets/app_ui.dart';
+import 'package:quickefi/pages/shared/widgets/choice_list.dart';
 import 'package:quickefi/pages/shared/widgets/kext_choice_list.dart';
 
 class NicWidget extends StatefulWidget {
@@ -64,6 +65,7 @@ class _NicWidgetState extends State<NicWidget> {
           isMultipleSelection: true,
           allowToggle: true,
           showTip: true,
+          layout: ChoiceListLayout.list,
           tiplist: ethernetOptions
               .map((kext) => kext.note.join('\n'))
               .toList(),

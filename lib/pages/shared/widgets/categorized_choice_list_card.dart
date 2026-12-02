@@ -34,6 +34,7 @@ class CategorizedChoiceListCard<T> extends StatelessWidget {
     this.isMultipleSelection = true,
     this.allowToggle = true,
     this.showHeader = true,
+    this.layout = ChoiceListLayout.wrap,
   });
 
   final String title;
@@ -44,6 +45,7 @@ class CategorizedChoiceListCard<T> extends StatelessWidget {
   final bool isMultipleSelection;
   final bool allowToggle;
   final bool showHeader;
+  final ChoiceListLayout layout;
 
   @override
   Widget build(BuildContext context) {
@@ -69,6 +71,7 @@ class CategorizedChoiceListCard<T> extends StatelessWidget {
           selectedChoices: category.selectedChoices,
           isMultipleSelection: isMultipleSelection,
           allowToggle: allowToggle,
+          layout: layout,
           labelBuilder: category.labelBuilder,
           onChanged: category.onChanged,
         ),

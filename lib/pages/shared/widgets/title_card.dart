@@ -16,7 +16,8 @@ class TitleCard extends StatefulWidget {
       this.snippet,
       this.initiallyExpanded = false,
       this.keepAlive = true,
-      this.stacked = false});
+      this.stacked = false,
+      this.inlineExpander = false});
   final String title;
   final String? subTitle;
   final Widget? content;
@@ -27,6 +28,11 @@ class TitleCard extends StatefulWidget {
 
   /// 为 true 时内容放在标题下方并占满整行，适合较长的选项列表。
   final bool stacked;
+
+  /// 在 [ConfigDeck] 内也把 [expander] 直接铺在行下方，而不是收进信息弹窗。
+  ///
+  /// 主题色板、字体列表这类需要常驻可见的内容使用此模式。
+  final bool inlineExpander;
   @override
   State<TitleCard> createState() => _TitleCardState();
 }
@@ -92,13 +98,18 @@ class _TitleCardState extends State<TitleCard> {
 
   /// 面板内的一行：标签 + 控件；说明收进行尾的信息图标。
   Widget _buildDeckRow(BuildContext context) {
-    final hasSnippet = widget.snippet != null && widget.snippet!.trim().isNotEmpty;
-    final hasInfo = hasSnippet || widget.expander != null;
+    final hasSnippet =
+        widget.snippet != null && widget.snippet!.trim().isNotEmpty;
+    final hasInlineExpander = widget.inlineExpander && widget.expander != null;
+    final hasInfo =
+        hasSnippet || (widget.expander != null && !hasInlineExpander);
     final inlineInfo = hasInfo
         ? (hasSnippet
             ? InfoDot(message: widget.snippet!, size: 14)
             : _buildExpanderInfo(context))
         : null;
+    final colors = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Material(
       color: Colors.transparent,
@@ -152,6 +163,20 @@ class _TitleCardState extends State<TitleCard> {
                 );
               },
             ),
+            if (hasInlineExpander) ...[
+              const SizedBox(height: AppSpacing.sm + 2),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(AppSpacing.sm + 2),
+                decoration: BoxDecoration(
+                  color: colors.surfaceContainerHighest.withValues(
+                    alpha: isDark ? 0.22 : 0.32,
+                  ),
+                  borderRadius: BorderRadius.circular(AppRadius.sm),
+                ),
+                child: widget.expander!,
+              ),
+            ],
           ],
         ),
       ),

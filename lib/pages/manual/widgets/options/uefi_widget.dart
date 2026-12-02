@@ -55,6 +55,7 @@ class _UEFIWidgetState extends State<UEFIWidget> {
           choices: choices,
           selectedChoices: selectedChoices,
           allowToggle: false,
+          layout: ChoiceListLayout.list,
           onChanged: (value) {
             if (value.isEmpty) {
               return;
@@ -77,6 +78,7 @@ class _UEFIWidgetState extends State<UEFIWidget> {
                 : ''
           ],
           allowToggle: true,
+          layout: ChoiceListLayout.list,
           onChanged: (value) {
             widget.onChanged.call(
               widget.uefi.uefiOutput

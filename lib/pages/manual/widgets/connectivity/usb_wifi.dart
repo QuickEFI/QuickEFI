@@ -62,6 +62,7 @@ class _USBWiFiState extends State<USBWiFi> {
         selectedChoices: [enableUSBWiFi ? usbWiFiText : ''],
         isMultipleSelection: true,
         allowToggle: true,
+        layout: ChoiceListLayout.list,
         onChanged: (List<String> value) {
           final validValues = value.where((item) => item.isNotEmpty).toList();
           enableUSBWiFi = validValues.isNotEmpty;

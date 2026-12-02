@@ -1,7 +1,8 @@
-import 'package:fluent_ui/fluent_ui.dart';
-import 'package:flutter/material.dart' show Theme;
+import 'package:flutter/material.dart';
 import 'package:quickefi/pages/manual/widgets/connectivity/bluetooth_widget.dart';
 import 'package:quickefi/pages/manual/widgets/connectivity/brcm_wifi.dart';
+import 'package:quickefi/pages/shared/widgets/categorized_tab_view.dart';
+import 'package:quickefi/pages/shared/widgets/choice_list.dart';
 import 'package:quickefi/pages/shared/widgets/kext_group_choice_list.dart';
 import 'package:quickefi/pages/shared/widgets/scrollable_choice_list_panel.dart';
 import 'package:quickefi/pages/manual/widgets/connectivity/usb_wifi.dart';
@@ -64,9 +65,12 @@ class WifiCard extends StatefulWidget {
   State<WifiCard> createState() => _WifiCardState();
 }
 
-class _WifiCardState extends State<WifiCard> {
-  int currentIndex = 0;
-  List<Tab>? tabs;
+class _WifiCardState extends State<WifiCard>
+    with SingleTickerProviderStateMixin {
+  late final TabController _tabController = TabController(
+    length: 6,
+    vsync: this,
+  );
   late List<KernelKext> choices = widget.choices ?? [];
 
   late final List<KernelKext> intelAirportOptions = [
@@ -106,10 +110,6 @@ class _WifiCardState extends State<WifiCard> {
     _selectedKexts.where((kext) => mediatekOptions.contains(kext)),
   );
 
-  TabWidthBehavior tabWidthBehavior = TabWidthBehavior.sizeToContent;
-  CloseButtonVisibilityMode closeButtonVisibilityMode =
-      CloseButtonVisibilityMode.never;
-  bool showScrollButtons = true;
   List<String> titles = [
     "英特尔(Intel)",
     "博通(Brcm)",
@@ -119,14 +119,11 @@ class _WifiCardState extends State<WifiCard> {
     "蓝牙驱动"
   ];
 
-  List<IconData> iconDatas = [
-    FluentIcons.wifi,
-    FluentIcons.wifi,
-    FluentIcons.wifi,
-    FluentIcons.wifi,
-    FluentIcons.usb,
-    FluentIcons.bluetooth,
-  ];
+  @override
+  void dispose() {
+    _tabController.dispose();
+    super.dispose();
+  }
 
   List<KernelKext> get _selectedKexts => widget.configModel.kernel.kernelKexts;
 
@@ -277,6 +274,7 @@ class _WifiCardState extends State<WifiCard> {
               choices: ConfigKextGroups.mediatekWifiGroups,
               selectedKexts: _selectedKexts,
               isMultipleSelection: false,
+              layout: ChoiceListLayout.list,
               labelBuilder: (group) => group.title,
               tooltips: ConfigKextGroups.mediatekWifiGroups
                   .map((group) => group.description)
@@ -320,45 +318,33 @@ class _WifiCardState extends State<WifiCard> {
       ),
     ];
 
-    tabs = List.generate(titles.length, (index) {
-      return Tab(
-        text: Text(titles[index]),
-        icon: Icon(iconDatas[index]),
-        body: subviews[index],
-      );
-    });
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(10, 6, 10, 4),
-          child: Row(
-            children: [
-              Text(
-                '无线方案',
-                style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
-              ),
-              const SizedBox(width: 3),
-              const InfoDot(
-                message: '无线方案互斥：Intel、Broadcom、MediaTek、Atheros、USB Wi-Fi 只能保留一种；'
-                    '切换方案会自动清除其他驱动。蓝牙可独立配置。',
-                size: 13,
-              ),
-            ],
-          ),
+        Row(
+          children: [
+            Text(
+              '无线方案',
+              style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+            ),
+            const SizedBox(width: 3),
+            const InfoDot(
+              message: '无线方案互斥：Intel、Broadcom、MediaTek、Atheros、USB Wi-Fi 只能保留一种；'
+                  '切换方案会自动清除其他驱动。蓝牙可独立配置。',
+              size: 13,
+            ),
+          ],
         ),
+        const SizedBox(height: 8),
         SizedBox(
           height: 330,
-          child: TabView(
-            tabs: tabs!,
-            currentIndex: currentIndex,
-            onChanged: (index) => setState(() => currentIndex = index),
-            tabWidthBehavior: tabWidthBehavior,
-            closeButtonVisibility: closeButtonVisibilityMode,
-            showScrollButtons: showScrollButtons,
+          child: CategorizedTabView(
+            controller: _tabController,
+            padding: EdgeInsets.zero,
+            tabs: [for (final title in titles) Tab(text: title)],
+            children: subviews,
           ),
         ),
       ],

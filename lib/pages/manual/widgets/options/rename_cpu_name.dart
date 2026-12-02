@@ -91,6 +91,7 @@ class _RenameCPUNameWidgetState extends State<RenameCPUNameWidget> {
           selectedChoices: [processorType.text.description],
           isMultipleSelection: false,
           allowToggle: true,
+          layout: ChoiceListLayout.list,
           subTitle: "可选项-自定义CPU名称",
           header: processorType != ProcessorType.none
               ? cpunameText()

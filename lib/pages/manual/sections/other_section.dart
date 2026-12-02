@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:quickefi/pages/manual/manual_config_controller.dart';
+import 'package:quickefi/pages/shared/widgets/app_ui.dart';
 import 'package:quickefi/pages/shared/widgets/categorized_tab_view.dart';
 import 'package:quickefi/pages/manual/widgets/options/acpi_ssdt_widget.dart';
 import 'package:quickefi/pages/manual/widgets/options/boot_args.dart';
@@ -21,23 +22,9 @@ import 'package:quickefi/utils/config/models/uefi/uefi_output.dart';
 import 'package:quickefi/utils/config/models/uefi/uefi_quirks.dart';
 import 'package:quickefi/utils/config/presets/sections/config_booter.dart';
 
-/// 引导：启动参数 / 卡EB修复 两个子页。
-class BootSectionView extends StatefulWidget {
+/// 引导：启动参数分类 + 卡EB修复，同一排分类标签。
+class BootSectionView extends StatelessWidget {
   const BootSectionView({super.key});
-
-  @override
-  State<BootSectionView> createState() => _BootSectionViewState();
-}
-
-class _BootSectionViewState extends State<BootSectionView>
-    with SingleTickerProviderStateMixin {
-  late final TabController _tabs = TabController(length: 2, vsync: this);
-
-  @override
-  void dispose() {
-    _tabs.dispose();
-    super.dispose();
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -50,33 +37,18 @@ class _BootSectionViewState extends State<BootSectionView>
 
         return SizedBox(
           height: 560,
-          child: CategorizedTabView(
-          controller: _tabs,
-          tabs: const [
-            Tab(text: '启动参数'),
-            Tab(text: '卡EB修复'),
-          ],
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.pageGutter,
-            AppSpacing.xs,
-            AppSpacing.pageGutter,
-            AppSpacing.sm,
-          ),
-          children: [
-            BootArgs(revision: revision),
-            Padding(
-              padding: const EdgeInsets.only(top: AppSpacing.xs),
-              child: BooterWidget(
-                booterQuirkTypes: ConfigBooter.booterQuirkTypes,
-                booter: model.booter,
-                onChanged: (value) {
-                  controller.update(
-                    (editor) => editor.updateBooterQuirks(value),
-                  );
-                },
-              ),
+          child: BootArgs(
+            revision: revision,
+            extraLabel: '卡EB修复',
+            extraPage: BooterWidget(
+              booterQuirkTypes: ConfigBooter.booterQuirkTypes,
+              booter: model.booter,
+              onChanged: (value) {
+                controller.update(
+                  (editor) => editor.updateBooterQuirks(value),
+                );
+              },
             ),
-          ],
           ),
         );
       },
@@ -98,6 +70,7 @@ class KextSectionView extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             _KextGuidance(),
+            const SizedBox(height: AppSpacing.sm),
             SizedBox(
               height: 520,
               child: OptionalKextWidget(revision: revision),
@@ -109,62 +82,34 @@ class KextSectionView extends StatelessWidget {
   }
 }
 
-/// KEXT 页顶部的分组说明：用列表说明必选/按平台/按硬件三类。
+/// KEXT 页顶部说明：只保留一行提示，详细分类收进信息图标。
 class _KextGuidance extends StatelessWidget {
   const _KextGuidance();
+
+  static const String _details = '必选：Lilu、VirtualSMC，几乎所有配置都要，关掉会导致无法启动。\n'
+      '按平台：CPU 电源管理、SMC 传感器，按 CPU 代际选，通常由平台页自动勾选。\n'
+      '按硬件：网卡、声卡、USB、读卡器等，只勾选实际存在的设备，多余的 kext 会拖慢启动。';
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final palette = AppPalette.of(context);
-    const items = [
-      ('必选', 'Lilu、VirtualSMC：几乎所有配置都要，关掉会导致无法启动。'),
-      ('按平台', 'CPU 电源管理、SMC 传感器：按 CPU 代际选，通常由平台页自动勾选。'),
-      ('按硬件', '网卡、声卡、USB、读卡器等：只勾选实际存在的设备，多余的 kext 会拖慢启动。'),
-    ];
-    return Container(
-      margin: const EdgeInsets.fromLTRB(
-        AppSpacing.pageGutter,
-        AppSpacing.xs,
-        AppSpacing.pageGutter,
-        AppSpacing.sm,
-      ),
-      padding: const EdgeInsets.all(AppSpacing.md),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surface,
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        border: Border.all(color: palette.hairline),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          for (var i = 0; i < items.length; i++) ...[
-            if (i > 0) const SizedBox(height: 6),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                SizedBox(
-                  width: 52,
-                  child: Text(
-                    items[i].$1,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ),
-                Expanded(
-                  child: Text(
-                    items[i].$2,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      height: 1.5,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ],
-      ),
+    return Row(
+      children: [
+        Icon(
+          Icons.extension_rounded,
+          size: 15,
+          color: theme.colorScheme.onSurfaceVariant,
+        ),
+        const SizedBox(width: AppSpacing.xs),
+        Text(
+          '可选驱动（非必要不添加）',
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+        const SizedBox(width: 2),
+        const InfoDot(message: _details, size: 13),
+      ],
     );
   }
 }
@@ -238,12 +183,7 @@ class _MiscSectionViewState extends State<MiscSectionView>
               Tab(text: '电源与存储'),
               Tab(text: 'ACPI 与 UEFI'),
             ],
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.pageGutter,
-              AppSpacing.xs,
-              AppSpacing.pageGutter,
-              AppSpacing.sm,
-            ),
+            padding: EdgeInsets.zero,
             children: [
               _MiscPage(
                 children: [

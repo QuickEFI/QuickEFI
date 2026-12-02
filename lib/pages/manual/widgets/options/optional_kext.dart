@@ -6,6 +6,7 @@ import 'package:quickefi/utils/config/services/config_option_provider.dart';
 import 'package:flutter/material.dart';
 
 import 'package:quickefi/pages/shared/widgets/categorized_choice_list_card.dart';
+import 'package:quickefi/pages/shared/widgets/choice_list.dart';
 
 class OptionalKextWidget extends StatefulWidget {
   const OptionalKextWidget({super.key, this.revision = 0});
@@ -150,6 +151,8 @@ class _OptionalKextWidgetState extends State<OptionalKextWidget>
         title: "可选Kexts驱动:",
         subTitle: "(可选驱动,非必要不添加)",
         showHeader: false,
+        height: 520,
+        layout: ChoiceListLayout.list,
         controller: _tabController,
         categories: _categories
             .map((category) => _buildChoiceListCategory(category, provider))

@@ -9,9 +9,18 @@ import 'package:quickefi/utils/config/services/config_option_provider.dart';
 import 'package:quickefi/pages/shared/widgets/boot_arg_choice_list.dart';
 
 class BootArgs extends StatefulWidget {
-  const BootArgs({super.key, this.revision = 0});
+  const BootArgs({
+    super.key,
+    this.revision = 0,
+    this.extraLabel,
+    this.extraPage,
+  });
 
   final int revision;
+
+  /// 追加在最后一个启动参数分类之后的分类（目前用于「卡EB修复」）。
+  final String? extraLabel;
+  final Widget? extraPage;
 
   @override
   State<BootArgs> createState() => _BootArgsState();
@@ -120,7 +129,10 @@ class _BootArgsState extends State<BootArgs> with TickerProviderStateMixin {
         ],
       ),
     ];
-    _tabController = TabController(vsync: this, length: _categories.length);
+    _tabController = TabController(
+      vsync: this,
+      length: _categories.length + (widget.extraPage == null ? 0 : 1),
+    );
   }
 
   @override
@@ -134,12 +146,15 @@ class _BootArgsState extends State<BootArgs> with TickerProviderStateMixin {
     return Consumer<ConfigOptionProvider>(builder: (context, provider, child) {
       return CategorizedTabView(
         controller: _tabController,
+        padding: EdgeInsets.zero,
         tabs: [
           for (final category in _categories) Tab(text: category.name),
+          if (widget.extraPage != null) Tab(text: widget.extraLabel ?? '其它'),
         ],
         children: [
           for (final category in _categories)
             _BootArgSwitchList(category: category, provider: provider),
+          if (widget.extraPage != null) widget.extraPage!,
         ],
       );
     });
@@ -178,10 +193,10 @@ class _BootArgSwitchList extends StatelessWidget {
 
     return ListView.separated(
       padding: const EdgeInsets.fromLTRB(
-        AppSpacing.pageGutter,
+        0,
         AppSpacing.xs,
-        AppSpacing.pageGutter,
-        AppSpacing.xl,
+        0,
+        AppSpacing.lg,
       ),
       itemCount: category.options.length,
       separatorBuilder: (_, __) => Divider(
@@ -191,7 +206,7 @@ class _BootArgSwitchList extends StatelessWidget {
       itemBuilder: (context, index) {
         final option = category.options[index];
         final enabled = selected.contains(option.comment);
-        return AppSwitchRow(
+        return AppCheckRow(
           title: option.arg,
           description: _summary(option.comment),
           value: enabled,

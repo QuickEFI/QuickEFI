@@ -22,6 +22,15 @@ abstract final class AppSpacing {
   static const double section = 12;
 }
 
+/// 页面骨架尺寸。
+abstract final class AppLayout {
+  /// 设置向导等内容页的最大内容宽度。
+  ///
+  /// 桌面窗口较宽时，过窄的居中内容会留下大片空白；
+  /// 统一在这里调整，避免各页面各自写死数值。
+  static const double contentMaxWidth = 1180;
+}
+
 abstract final class AppRadius {
   static const double xs = 4;
   static const double sm = 8;
@@ -95,23 +104,29 @@ class AppPalette {
 /// 生成 Material 主题。
 ///
 /// 全应用共享一套组件样式，避免各页面出现大小/圆角/配色不一致的按钮与输入框。
+///
+/// [glass] 为 true 时（窗口开启亚克力/云母），所有表面色改为半透明，
+/// 让系统在窗口下方做的模糊透出来；文字与强调色保持不透明。
 ThemeData buildAppMaterialTheme({
   required Color accent,
   required Brightness brightness,
   String? fontFamily,
+  bool glass = false,
 }) {
   final seededScheme = ColorScheme.fromSeed(
     seedColor: accent,
     brightness: brightness,
   );
-  final effectivePrimary = brightness == Brightness.dark &&
-          accent.computeLuminance() < 0.3
-      ? Color.lerp(accent, Colors.white, 0.38) ?? accent
-      : accent;
-  final scheme = seededScheme.copyWith(
+  final effectivePrimary =
+      brightness == Brightness.dark && accent.computeLuminance() < 0.3
+          ? Color.lerp(accent, Colors.white, 0.38) ?? accent
+          : accent;
+  final baseScheme = seededScheme.copyWith(
     primary: effectivePrimary,
     onPrimary: _onAccent(effectivePrimary),
   );
+  final scheme =
+      glass ? _translucentScheme(baseScheme, brightness) : baseScheme;
   final accentText = brightness == Brightness.dark
       ? scheme.primary
       : Color.lerp(scheme.primary, Colors.black, 0.24) ?? scheme.primary;
@@ -294,7 +309,8 @@ ThemeData buildAppMaterialTheme({
       hintStyle: textTheme.bodyMedium?.copyWith(
         color: scheme.onSurfaceVariant.withValues(alpha: 0.8),
       ),
-      labelStyle: textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+      labelStyle:
+          textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(AppRadius.sm),
         borderSide: BorderSide(color: hairline),
@@ -427,6 +443,30 @@ ThemeData buildAppMaterialTheme({
     hoverColor: scheme.onSurface.withValues(alpha: 0.04),
     highlightColor: scheme.primary.withValues(alpha: 0.08),
     disabledColor: scheme.onSurface.withValues(alpha: 0.38),
+  );
+}
+
+/// 亚克力模式下的表面色：同一色相降低不透明度，形成层层玻璃面板。
+///
+/// 浅色模式尽量透出背景（卡片约 4 成白），深色模式则提高不透明度，
+/// 保证白色文字在亮色壁纸/浅色亚克力上仍然清晰。文字色不变。
+ColorScheme _translucentScheme(ColorScheme scheme, Brightness brightness) {
+  final dark = brightness == Brightness.dark;
+
+  Color glass(Color color, double alpha) => color.withValues(alpha: alpha);
+
+  return scheme.copyWith(
+    surface: glass(scheme.surface, dark ? 0.80 : 0.50),
+    surfaceDim: glass(scheme.surfaceDim, dark ? 0.80 : 0.50),
+    surfaceBright: glass(scheme.surfaceBright, dark ? 0.80 : 0.50),
+    surfaceContainerLowest:
+        glass(scheme.surfaceContainerLowest, dark ? 0.74 : 0.40),
+    surfaceContainerLow: glass(scheme.surfaceContainerLow, dark ? 0.76 : 0.42),
+    surfaceContainer: glass(scheme.surfaceContainer, dark ? 0.74 : 0.40),
+    surfaceContainerHigh:
+        glass(scheme.surfaceContainerHigh, dark ? 0.70 : 0.36),
+    surfaceContainerHighest:
+        glass(scheme.surfaceContainerHighest, dark ? 0.66 : 0.32),
   );
 }
 

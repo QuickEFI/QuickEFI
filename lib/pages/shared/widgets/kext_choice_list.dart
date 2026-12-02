@@ -25,6 +25,7 @@ class KextChoiceList extends StatelessWidget {
     this.expandTitle,
     this.alwaysShowTitle = true,
     this.showBorder = false,
+    this.layout = ChoiceListLayout.wrap,
     this.labelBuilder = kextDescriptionLabel,
   });
 
@@ -46,6 +47,7 @@ class KextChoiceList extends StatelessWidget {
   final String? expandTitle;
   final bool alwaysShowTitle;
   final bool showBorder;
+  final ChoiceListLayout layout;
   final String Function(KernelKext choice)? labelBuilder;
 
   @override
@@ -70,6 +72,7 @@ class KextChoiceList extends StatelessWidget {
       expandTitle: expandTitle,
       alwaysShowTitle: alwaysShowTitle,
       showBorder: showBorder,
+      layout: layout,
       labelBuilder: labelBuilder,
       onChanged: onChanged,
     );

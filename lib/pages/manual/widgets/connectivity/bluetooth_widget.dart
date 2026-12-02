@@ -53,6 +53,7 @@ class _BluetoothWidgetState extends State<BluetoothWidget> {
             if (selectedNvramOption != null) selectedNvramOption.title
           ],
           allowToggle: true,
+          layout: ChoiceListLayout.list,
           onChanged: (value) {
             final title = value.firstOrNull;
             final option = nvramOptions

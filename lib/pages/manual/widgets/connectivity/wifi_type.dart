@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:quickefi/pages/shared/formatters/kext_label.dart';
+import 'package:quickefi/pages/shared/widgets/choice_list.dart';
 import 'package:quickefi/pages/shared/widgets/kext_choice_list.dart';
 import 'package:quickefi/utils/config/models/kernel/kernel_kext.dart';
 
@@ -47,6 +48,7 @@ class _WifiTypeWidgetState extends State<WifiTypeWidget> {
       allowToggle: widget.allowToggle,
       expandTitle: widget.expandTitle,
       initiallyExpanded: widget.initiallyExpanded,
+      layout: ChoiceListLayout.list,
       labelBuilder: kextTitleLabel,
       showTip: true,
       tiplist: widget.choices.map((kext) => kext.note.join('\n')).toList(),

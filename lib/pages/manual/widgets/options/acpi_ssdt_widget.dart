@@ -67,6 +67,7 @@ class _AcpiSsdtWidgetState extends State<AcpiSsdtWidget> {
       selectedChoices: selectedPatchChoices,
       isMultipleSelection: true,
       allowToggle: true,
+      layout: ChoiceListLayout.list,
       subTitle: 'ACPI - Patch补丁',
       labelBuilder: (patch) => patch.note,
       onChanged: (value) {
@@ -82,6 +83,7 @@ class _AcpiSsdtWidgetState extends State<AcpiSsdtWidget> {
       selectedChoices: selectedSsdtChoices,
       isMultipleSelection: true,
       allowToggle: true,
+      layout: ChoiceListLayout.list,
       subTitle: 'ACPI - SSDT补丁',
       onChanged: (value) {
         final fixAcpiItems =

@@ -13,6 +13,7 @@ class KextGroupChoiceList extends StatelessWidget {
     this.subTitle = '',
     this.isMultipleSelection = false,
     this.allowToggle = true,
+    this.layout = ChoiceListLayout.wrap,
     this.labelBuilder = kextGroupTitleDescriptionLabel,
     this.tooltips,
   });
@@ -23,6 +24,7 @@ class KextGroupChoiceList extends StatelessWidget {
   final String subTitle;
   final bool isMultipleSelection;
   final bool allowToggle;
+  final ChoiceListLayout layout;
   final String Function(KextGroup group)? labelBuilder;
   final List<String>? tooltips;
 
@@ -39,6 +41,7 @@ class KextGroupChoiceList extends StatelessWidget {
       isMultipleSelection: isMultipleSelection,
       allowToggle: allowToggle,
       subTitle: subTitle,
+      layout: layout,
       labelBuilder: labelBuilder,
       tooltips: tooltips,
       onChanged: (value) {

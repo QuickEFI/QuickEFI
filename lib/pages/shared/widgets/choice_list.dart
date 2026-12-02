@@ -1,6 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:quickefi/pages/shared/widgets/app_ui.dart';
 import 'package:quickefi/pages/shared/widgets/choice_chip_tile.dart';
 import 'package:quickefi/utils/app_design.dart';
+
+/// 选项的排布方式。
+///
+/// - [wrap]：紧凑胶囊（适合选项很短、数量很少的场景）。
+/// - [list]：整行复选/单选列表（向导内的配置项统一使用）。
+enum ChoiceListLayout { wrap, list }
 
 class ChoiceList<T> extends StatefulWidget {
   final List<String>? tips; // 可选
@@ -20,6 +27,7 @@ class ChoiceList<T> extends StatefulWidget {
   final String? expandTitle;
   final bool alwaysShowTitle;
   final bool showBorder;
+  final ChoiceListLayout layout;
   final String Function(T choice)? labelBuilder;
   final ValueChanged<List<T>>? onChanged;
 
@@ -44,6 +52,7 @@ class ChoiceList<T> extends StatefulWidget {
     this.initiallyExpanded = false,
     this.alwaysShowTitle = true,
     this.expandTitle,
+    this.layout = ChoiceListLayout.wrap,
   }) : assert(
           tips == null || tips.length == choices.length,
           'tips 长度必须和 choices 一致',
@@ -181,19 +190,188 @@ class _ChoiceListState<T> extends State<ChoiceList<T>> {
       );
     }).toList();
 
+    final listLayout = widget.layout == ChoiceListLayout.list;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         widget.header,
         if (widget.title.isNotEmpty || widget.subTitle.isNotEmpty)
           _buildTitle(),
-        if (widget.expandTitle != null && widget.expandTitle!.isNotEmpty)
-          _buildExpandableContent(subWidgets)
-        else
-          Wrap(children: subWidgets),
+        if (listLayout) _buildListLayout() else ...[
+          if (widget.expandTitle != null && widget.expandTitle!.isNotEmpty)
+            _buildExpandableContent(subWidgets)
+          else
+            Wrap(children: subWidgets),
+        ],
         widget.footer,
       ],
     );
+  }
+
+  /// 整行列表：复选框/单选 + 标题 + 说明 + 信息点。
+  ///
+  /// 与设置页的 AppCheckRow 同源，避免同一向导里一半胶囊一半开关。
+  Widget _buildListLayout() {
+    final theme = Theme.of(context);
+    final palette = AppPalette.of(context);
+    final rows = <Widget>[];
+
+    if (widget.expandTitle != null && widget.expandTitle!.isNotEmpty) {
+      rows.add(
+        InkWell(
+          onTap: widget.isMultipleSelection ? _toggleAllSelection : null,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.xxs,
+              AppSpacing.xs,
+              AppSpacing.xxs,
+              AppSpacing.sm,
+            ),
+            child: Row(
+              children: [
+                if (widget.isMultipleSelection) ...[
+                  Checkbox(
+                    tristate: true,
+                    value: _isAllSelected
+                        ? true
+                        : _isNoneSelected
+                            ? false
+                            : null,
+                    onChanged: (_) => _toggleAllSelection(),
+                    visualDensity: VisualDensity.compact,
+                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                ],
+                Expanded(
+                  child: Text(
+                    widget.expandTitle!,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      rows.add(
+        Divider(
+          height: 1,
+          thickness: 1,
+          color: palette.hairline.withValues(alpha: 0.55),
+        ),
+      );
+    }
+
+    for (var index = 0; index < widget.choices.length; index++) {
+      final choice = widget.choices[index];
+      final label = widget.labelBuilder?.call(choice) ?? choice.toString();
+      final tip = widget.tips?[index] ?? '';
+      final tooltip = widget.tooltips?[index] ??
+          (widget.showTip && widget.tiplist.isNotEmpty
+              ? widget.tiplist[index]
+              : '');
+      final selected = _selectedChoices.contains(choice);
+      final description = tip.trim().isNotEmpty
+          ? tip.trim()
+          : _firstLine(tooltip);
+
+      if (index > 0) {
+        rows.add(
+          Divider(
+            height: 1,
+            thickness: 1,
+            color: palette.hairline.withValues(alpha: 0.55),
+          ),
+        );
+      }
+
+      rows.add(
+        InkWell(
+          onTap: () => _handleChipSelection(choice, !selected),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.xs,
+              vertical: AppSpacing.sm,
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(top: 1),
+                  child: widget.isMultipleSelection
+                      ? Checkbox(
+                          value: selected,
+                          onChanged: (value) =>
+                              _handleChipSelection(choice, value ?? false),
+                          visualDensity: VisualDensity.compact,
+                          materialTapTargetSize:
+                              MaterialTapTargetSize.shrinkWrap,
+                        )
+                      : Icon(
+                          selected
+                              ? Icons.radio_button_checked_rounded
+                              : Icons.radio_button_unchecked_rounded,
+                          size: 18,
+                          color: selected
+                              ? palette.accent
+                              : theme.colorScheme.onSurfaceVariant
+                                  .withValues(alpha: 0.6),
+                        ),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        label,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          fontWeight:
+                              selected ? FontWeight.w600 : FontWeight.w400,
+                          color: selected
+                              ? palette.accentStrong
+                              : theme.colorScheme.onSurface,
+                        ),
+                      ),
+                      if (description.isNotEmpty) ...[
+                        const SizedBox(height: 1),
+                        Text(
+                          description,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                if (tooltip.trim().isNotEmpty) ...[
+                  const SizedBox(width: AppSpacing.xs),
+                  InfoDot(message: tooltip, size: 13),
+                ],
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: rows,
+    );
+  }
+
+  String _firstLine(String text) {
+    final trimmed = text.trim();
+    if (trimmed.isEmpty) return '';
+    return trimmed.split(RegExp(r'[\n。；]')).first.trim();
   }
 
   Widget _buildTitle() {

@@ -146,6 +146,8 @@ class _AppHost extends StatelessWidget {
       accent: appTheme.theme,
       brightness: isDarkMode ? Brightness.dark : Brightness.light,
       fontFamily: appTheme.appFontFamily,
+      // 亚克力开启时让所有 surface 半透明，否则卡片会盖住窗口的模糊背景。
+      glass: appTheme.windowEffect != flutter_acrylic.WindowEffect.disabled,
     );
   }
 
@@ -166,7 +168,7 @@ class _AppHost extends StatelessWidget {
   }
 }
 
-class _AppChrome extends StatelessWidget {
+class _AppChrome extends StatefulWidget {
   const _AppChrome({
     required this.appTheme,
     required this.child,
@@ -176,32 +178,59 @@ class _AppChrome extends StatelessWidget {
   final Widget child;
 
   @override
+  State<_AppChrome> createState() => _AppChromeState();
+}
+
+class _AppChromeState extends State<_AppChrome> {
+  bool? _appliedDark;
+  bool? _appliedAcrylic;
+
+  @override
   Widget build(BuildContext context) {
     _syncAndroidSystemUi(context);
+    _syncWindowEffect(context);
 
     return Directionality(
-      textDirection: appTheme.textDirection,
+      textDirection: widget.appTheme.textDirection,
       child: NavigationPaneTheme(
         data: NavigationPaneThemeData(
-          backgroundColor:
-              appTheme.windowEffect != flutter_acrylic.WindowEffect.disabled
-                  ? material.Colors.transparent
-                  : null,
+          backgroundColor: widget.appTheme.windowEffect !=
+                  flutter_acrylic.WindowEffect.disabled
+              ? material.Colors.transparent
+              : null,
         ),
         child: MediaQuery(
           data: MediaQuery.of(context).copyWith(
             textScaler: const TextScaler.linear(1.0),
           ),
-          child: child,
+          child: widget.child,
         ),
       ),
     );
   }
 
+  /// 主题明暗或透明开关变化后，重新应用窗口材质。
+  ///
+  /// 亚克力的明暗底色是窗口级参数，不随 Flutter 主题自动变化；
+  /// 若只在设置页切换开关时调用，深色模式会继续使用浅色毛玻璃，
+  /// 页面与卡片的文字对比度会明显变差。
+  void _syncWindowEffect(BuildContext context) {
+    final isDark = material.Theme.of(context).brightness == Brightness.dark;
+    final acrylic = widget.appTheme.acrylicEnabled;
+    if (_appliedDark == isDark && _appliedAcrylic == acrylic) return;
+
+    _appliedDark = isDark;
+    _appliedAcrylic = acrylic;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      widget.appTheme.applyWindowEffect(context, dark: isDark);
+    });
+  }
+
   void _syncAndroidSystemUi(BuildContext context) {
     if (!Device.isAndroid) return;
 
-    final isDarkMode = _AppHost._isDarkMode(context, appTheme);
+    final isDarkMode = _AppHost._isDarkMode(context, widget.appTheme);
 
     SystemChrome.setSystemUIOverlayStyle(
       isDarkMode ? _darkSystemUiStyle : _lightSystemUiStyle,

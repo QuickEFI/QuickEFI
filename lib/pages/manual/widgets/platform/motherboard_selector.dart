@@ -1,24 +1,24 @@
-import 'package:fluent_ui/fluent_ui.dart' hide Checkbox, FilledButton, Tab;
-import 'package:flutter/material.dart' hide Colors, Tooltip;
+import 'package:flutter/material.dart';
 import 'package:oktoast/oktoast.dart';
-import 'package:quickefi/pages/shared/widgets/expander_card.dart';
+import 'package:quickefi/utils/app_design.dart';
 import 'package:quickefi/utils/config/models/motherboard/mbconf_model.dart';
 import 'package:quickefi/utils/config/support/mbconf_service.dart';
 
-/// 主板型号选择 + 可勾选条目应用 Widget
-/// 外观与 SMBIOS、核显等区块保持一致（ExpanderCard + ComboBox）
+/// 主板型号选择 + 可勾选条目应用。
+///
+/// 作为「预设」页的内容直接放在页面统一卡片里，不再自己套一层卡片：
+/// 四个下拉在顶部一行，下面用可换行的分类标签切换要查看的配置项。
 class MotherboardSelectorWidget extends StatefulWidget {
-  final Function(List<MbConfSelectableItem> selected)? onApply;
-
   const MotherboardSelectorWidget({super.key, this.onApply});
+
+  final Function(List<MbConfSelectableItem> selected)? onApply;
 
   @override
   State<MotherboardSelectorWidget> createState() =>
       _MotherboardSelectorWidgetState();
 }
 
-class _MotherboardSelectorWidgetState
-    extends State<MotherboardSelectorWidget> {
+class _MotherboardSelectorWidgetState extends State<MotherboardSelectorWidget> {
   List<MbConfPlatform> _platforms = [];
   bool _navLoading = true;
 
@@ -30,6 +30,7 @@ class _MotherboardSelectorWidgetState
   MbConfEntry? _entry;
   bool _entryLoading = false;
   Set<int> _checked = {};
+  MbItemCategory? _category;
 
   @override
   void initState() {
@@ -53,20 +54,36 @@ class _MotherboardSelectorWidgetState
     final entry = await MbConfService.instance
         .getEntry(_selPlatform!, _selVendor!, _selModel!);
     if (mounted) {
+      final categories = _categoriesOf(entry);
       setState(() {
         _entry = entry;
         _entryLoading = false;
         _checked = Set<int>.from(
-            List.generate(entry?.items.length ?? 0, (i) => i));
+          List.generate(entry?.items.length ?? 0, (i) => i),
+        );
+        _category = categories.firstOrNull;
       });
     }
   }
 
-  List<MbConfPlatform> get filteredPlatforms => _cpuVendor == null
+  List<MbItemCategory> _categoriesOf(MbConfEntry? entry) {
+    if (entry == null) return const [];
+    final seen = <MbItemCategory>{};
+    final result = <MbItemCategory>[];
+    for (final item in entry.items) {
+      if (seen.add(item.category)) result.add(item.category);
+    }
+    return result;
+  }
+
+  List<MbConfPlatform> get _filteredPlatforms => _cpuVendor == null
       ? _platforms
       : _platforms
-          .where((p) => p.name.toLowerCase().startsWith(
-              _cpuVendor == 'AMD' ? 'amd' : 'intel'))
+          .where(
+            (p) => p.name.toLowerCase().startsWith(
+                  _cpuVendor == 'AMD' ? 'amd' : 'intel',
+                ),
+          )
           .toList();
 
   void _onCpuVendorChanged(String? v) {
@@ -77,6 +94,7 @@ class _MotherboardSelectorWidgetState
       _selModel = null;
       _entry = null;
       _checked = {};
+      _category = null;
     });
   }
 
@@ -87,6 +105,7 @@ class _MotherboardSelectorWidgetState
       _selModel = null;
       _entry = null;
       _checked = {};
+      _category = null;
     });
     // 该平台没有预设时给出提示，避免品牌/型号区域一片空白。
     final platform = _platforms.where((item) => item.name == v).firstOrNull;
@@ -100,6 +119,7 @@ class _MotherboardSelectorWidgetState
         _selModel = null;
         _entry = null;
         _checked = {};
+        _category = null;
       });
 
   void _onModelChanged(String? v) {
@@ -107,6 +127,7 @@ class _MotherboardSelectorWidgetState
       _selModel = v;
       _entry = null;
       _checked = {};
+      _category = null;
     });
     if (v != null) _loadEntry();
   }
@@ -115,8 +136,7 @@ class _MotherboardSelectorWidgetState
     if (_entry == null) return;
     setState(() {
       _checked = select
-          ? Set<int>.from(
-              List.generate(_entry!.items.length, (i) => i))
+          ? Set<int>.from(List.generate(_entry!.items.length, (i) => i))
           : {};
     });
   }
@@ -125,392 +145,505 @@ class _MotherboardSelectorWidgetState
     if (_entry == null || _checked.isEmpty) return;
     final selected = _checked.map((i) => _entry!.items[i]).toList();
     widget.onApply?.call(selected);
-    showToast('已从 $_selModel 应用 ${selected.length} 项配置',
-        duration: const Duration(seconds: 3));
+    showToast(
+      '已从 $_selModel 应用 ${selected.length} 项配置',
+      duration: const Duration(seconds: 3),
+    );
   }
 
   // ─────────────────────────────────────────────────────────────────────────
   @override
   Widget build(BuildContext context) {
-    final vendorList = _platforms
-            .where((p) => p.name == _selPlatform)
-            .firstOrNull
-            ?.vendors ??
-        [];
+    final vendorList =
+        _platforms.where((p) => p.name == _selPlatform).firstOrNull?.vendors ??
+            [];
     final modelList =
         vendorList.where((v) => v.name == _selVendor).firstOrNull?.models ?? [];
+    final categories = _categoriesOf(_entry);
 
-    return ExpanderCard(
-      // "详细信息" 区域：条目勾选列表（仅在选中主板后显示）
-      header: const Text('选择应用的配置项'),
-      expander: (_entry != null || _entryLoading)
-          ? _buildExpanderContent()
-          : null,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _buildSummaryRow(context),
+        const SizedBox(height: AppSpacing.md),
+        if (_navLoading)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: AppSpacing.xl),
+            child: Center(
+              child: SizedBox(
+                width: 20,
+                height: 20,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+            ),
+          )
+        else
+          Wrap(
+            spacing: AppSpacing.md,
+            runSpacing: AppSpacing.sm + 2,
+            crossAxisAlignment: WrapCrossAlignment.end,
             children: [
-              Icon(
-                FluentIcons.settings,
-                size: 14,
-                color:
-                    FluentTheme.of(context).resources.textFillColorSecondary,
+              _PresetDropdown(
+                label: 'CPU 厂商',
+                width: 120,
+                value: _cpuVendor,
+                hint: '请选择',
+                items: const ['Intel', 'AMD'],
+                labelBuilder: (value) => value,
+                onChanged: _onCpuVendorChanged,
               ),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Text(
-                  _selModel != null
-                      ? '已选：$_selModel'
-                      : '选择平台代数、品牌与主板型号',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: FluentTheme.of(context)
-                        .resources
-                        .textFillColorSecondary,
-                  ),
-                ),
+              _PresetDropdown(
+                label: '平台代数',
+                width: 260,
+                value: _selPlatform,
+                hint: '请选择',
+                items: _filteredPlatforms.map((p) => p.name).toList(),
+                labelBuilder: (value) => value,
+                onChanged:
+                    _filteredPlatforms.isEmpty ? null : _onPlatformChanged,
               ),
-              if (_checked.isNotEmpty)
-                TextButton.icon(
-                  onPressed: () => _toggleAll(false),
-                  icon: const Icon(Icons.clear_all_rounded, size: 15),
-                  label: const Text('清空所选'),
-                ),
+              _PresetDropdown(
+                label: '品牌',
+                width: 150,
+                value: _selVendor,
+                hint: '请选择',
+                items: vendorList.map((v) => v.name).toList(),
+                labelBuilder: (value) => value,
+                onChanged: vendorList.isEmpty ? null : _onVendorChanged,
+              ),
+              _PresetDropdown(
+                label: '主板型号',
+                width: 300,
+                value: _selModel,
+                hint: '请选择',
+                items: modelList,
+                labelBuilder: (value) => value,
+                onChanged: modelList.isEmpty ? null : _onModelChanged,
+              ),
             ],
           ),
-          const SizedBox(height: 12),
-          // ── 厂商 → 平台 → 品牌 → 型号 ─────────────────────────
-          if (_navLoading)
-            const Center(child: ProgressRing())
-          else
+        if (_entry != null || _entryLoading) ...[
+          const SizedBox(height: AppSpacing.md),
+          Divider(height: 1, color: AppPalette.of(context).hairline),
+          const SizedBox(height: AppSpacing.md),
+          if (_entryLoading)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: AppSpacing.xl),
+              child: Center(
+                child: SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+              ),
+            )
+          else ...[
+            _buildSelectAllRow(context),
+            const SizedBox(height: AppSpacing.sm + 2),
             Wrap(
-              spacing: 12,
-              runSpacing: 8,
-              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: AppSpacing.sm,
+              runSpacing: AppSpacing.sm,
               children: [
-                // CPU 厂商：先过滤 Intel / AMD
-                _buildComboBox<String>(
-                  label: 'CPU 厂商',
-                  width: 120,
-                  value: _cpuVendor,
-                  items: const [
-                    ComboBoxItem(value: 'Intel', child: Text('Intel')),
-                    ComboBoxItem(value: 'AMD', child: Text('AMD')),
-                  ],
-                  onChanged: _onCpuVendorChanged,
-                ),
-                // 平台代数：按厂商过滤
-                _buildComboBox<String>(
-                  label: '平台代数',
-                  width: 260,
-                  value: _selPlatform,
-                  items: filteredPlatforms
-                      .map((p) => ComboBoxItem(
-                          value: p.name,
-                          child: Text(p.name,
-                              overflow: TextOverflow.ellipsis)))
-                      .toList(),
-                  onChanged: filteredPlatforms.isEmpty
-                      ? null
-                      : _onPlatformChanged,
-                ),
-                // 品牌
-                _buildComboBox<String>(
-                  label: '品牌',
-                  width: 140,
-                  value: _selVendor,
-                  items: vendorList
-                      .map((v) =>
-                          ComboBoxItem(value: v.name, child: Text(v.name)))
-                      .toList(),
-                  onChanged: vendorList.isEmpty ? null : _onVendorChanged,
-                ),
-                // 主板型号
-                _buildComboBox<String>(
-                  label: '主板型号',
-                  width: 300,
-                  value: _selModel,
-                  items: modelList
-                      .map((m) => ComboBoxItem(
-                          value: m,
-                          child: Text(m,
-                              overflow: TextOverflow.ellipsis)))
-                      .toList(),
-                  onChanged: modelList.isEmpty ? null : _onModelChanged,
-                ),
+                for (final category in categories)
+                  _CategoryChip(
+                    label: _catLabel(category),
+                    count: _entry!.items
+                        .where((item) => item.category == category)
+                        .length,
+                    selected: _category == category,
+                    onTap: () => setState(() => _category = category),
+                  ),
               ],
             ),
+            const SizedBox(height: AppSpacing.sm + 2),
+            _buildItemList(context),
+            const SizedBox(height: AppSpacing.md),
+            _buildApplyBar(context),
+          ],
         ],
-      ),
+      ],
     );
   }
 
-  // ── ComboBox 封装 ───────────────────────────────────────────────────────
-  Widget _buildComboBox<T>({
-    required String label,
-    required double width,
-    required T? value,
-    required List<ComboBoxItem<T>> items,
-    required ValueChanged<T?>? onChanged,
-  }) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
+  Widget _buildSummaryRow(BuildContext context) {
+    final theme = Theme.of(context);
+    final palette = AppPalette.of(context);
+    return Row(
       children: [
-        Text(
-          label,
-          style: TextStyle(
-            fontSize: 12,
-            color: FluentTheme.of(context).resources.textFillColorSecondary,
-          ),
+        Icon(
+          Icons.tune_rounded,
+          size: 16,
+          color: theme.colorScheme.onSurfaceVariant,
         ),
-        const SizedBox(height: 4),
-        SizedBox(
-          width: width,
-          child: ComboBox<T>(
-            isExpanded: true,
-            value: value,
-            placeholder: const Text('请选择'),
-            items: items,
-            onChanged: onChanged,
+        const SizedBox(width: AppSpacing.sm),
+        Expanded(
+          child: Text(
+            _selModel != null ? '已选：$_selModel' : '选择平台代数、品牌与主板型号',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: _selModel != null
+                  ? palette.accentStrong
+                  : theme.colorScheme.onSurfaceVariant,
+              fontWeight: _selModel != null ? FontWeight.w600 : null,
+            ),
           ),
         ),
       ],
     );
   }
 
-  // ── 展开区域内容 ─────────────────────────────────────────────────────────
-  Widget _buildExpanderContent() {
-    if (_entryLoading) {
-      return const Padding(
-        padding: EdgeInsets.all(20),
-        child: Center(child: ProgressRing()),
-      );
-    }
+  Widget _buildSelectAllRow(BuildContext context) {
+    final theme = Theme.of(context);
     final items = _entry!.items;
-    final allSel = _checked.length == items.length;
-    final noneSel = _checked.isEmpty;
+    final allSelected = _checked.length == items.length;
+    final noneSelected = _checked.isEmpty;
 
-    // 按 category 分组
-    final grouped = <MbItemCategory, List<int>>{};
-    for (var i = 0; i < items.length; i++) {
-      grouped.putIfAbsent(items[i].category, () => []).add(i);
-    }
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // 全选行
-          _buildSelectAllRow(allSel, noneSel, items.length),
-          const SizedBox(height: 6),
-          // 各分组：改用 Tab，避免长列表被挤出可视区
-          SizedBox(
-            height: 260,
-            child: DefaultTabController(
-              length: grouped.entries.length,
-              child: Column(
-                children: [
-                  TabBar(
-                    isScrollable: true,
-                    tabAlignment: TabAlignment.start,
-                    dividerHeight: 1,
-                    labelPadding:
-                        const EdgeInsets.symmetric(horizontal: 10),
-                    tabs: [
-                      for (final e in grouped.entries)
-                        Tab(
-                          text: '${_catLabel(e.key)} ${e.value.length}',
-                        ),
-                    ],
-                  ),
-                  Expanded(
-                    child: TabBarView(
-                      children: [
-                        for (final e in grouped.entries)
-                          SingleChildScrollView(
-                            child: _buildGroup(e.key, e.value, items),
-                          ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 8),
-          // 应用按钮
-          _buildApplyBar(),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildSelectAllRow(bool allSel, bool noneSel, int total) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: () => _toggleAll(!allSel),
-        borderRadius: BorderRadius.circular(4),
-        child: Row(children: [
-          Checkbox(
-            tristate: true,
-            value: allSel ? true : noneSel ? false : null,
-            onChanged: (v) => _toggleAll(v == true),
-          ),
-          const Text('全选 / 全不选',
-              style:
-                  TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-          const SizedBox(width: 8),
-          Text(
-            '(${_checked.length}/$total 已选)',
-            style: TextStyle(
-              fontSize: 12,
-              color: FluentTheme.of(context).resources.textFillColorSecondary,
-            ),
-          ),
-        ]),
-      ),
-    );
-  }
-
-  Widget _buildGroup(
-    MbItemCategory cat,
-    List<int> indices,
-    List<MbConfSelectableItem> items,
-  ) {
-    final groupAllSel = indices.every(_checked.contains);
-    final groupNoneSel = indices.every((i) => !_checked.contains(i));
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        // 分组标题
-        Material(
-          color: Colors.transparent,
-          child: InkWell(
-            onTap: () => setState(() => groupAllSel
-                ? _checked.removeAll(indices)
-                : _checked.addAll(indices)),
-            borderRadius: BorderRadius.circular(4),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 2),
-              child: Row(children: [
-                Checkbox(
-                  tristate: true,
-                  value: groupAllSel
-                      ? true
-                      : groupNoneSel
-                          ? false
-                          : null,
-                  onChanged: (v) => setState(() => v == true
-                      ? _checked.addAll(indices)
-                      : _checked.removeAll(indices)),
-                  visualDensity: VisualDensity.compact,
-                  materialTapTargetSize:
-                      MaterialTapTargetSize.shrinkWrap,
-                ),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: 8, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: _catColor(cat).withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                  child: Text(
-                    _catLabel(cat),
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      color: _catColor(cat),
-                    ),
-                  ),
-                ),
-              ]),
-            ),
-          ),
-        ),
-        ...indices.map((idx) => _buildRow(idx, items[idx])),
-        const SizedBox(height: 2),
-      ],
-    );
-  }
-
-  Widget _buildRow(int idx, MbConfSelectableItem item) {
-    final checked = _checked.contains(idx);
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: () => setState(
-            () => checked ? _checked.remove(idx) : _checked.add(idx)),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-          child: Row(children: [
+    return InkWell(
+      onTap: () => _toggleAll(!allSelected),
+      borderRadius: BorderRadius.circular(AppRadius.xs),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 2),
+        child: Row(
+          children: [
             Checkbox(
-              value: checked,
-              onChanged: (v) => setState(() =>
-                  v == true ? _checked.add(idx) : _checked.remove(idx)),
+              tristate: true,
+              value: allSelected ? true : noneSelected ? false : null,
+              onChanged: (value) => _toggleAll(value == true),
               visualDensity: VisualDensity.compact,
               materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
             ),
-            Expanded(
-              child: Text(
-                item.label,
-                style: const TextStyle(
-                    fontSize: 12, fontFamily: 'monospace'),
-                overflow: TextOverflow.ellipsis,
+            const SizedBox(width: AppSpacing.sm),
+            Text(
+              '全选 / 全不选',
+              style: theme.textTheme.bodyMedium?.copyWith(
+                fontWeight: FontWeight.w600,
               ),
             ),
-          ]),
+            const SizedBox(width: AppSpacing.sm),
+            Text(
+              '(${_checked.length}/${items.length} 已选)',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
         ),
       ),
     );
   }
 
-  Widget _buildApplyBar() {
-    return Row(mainAxisAlignment: MainAxisAlignment.end, children: [
-      Button(
-        onPressed: () => _toggleAll(false),
-        child: const Text('清空所选'),
+  Widget _buildItemList(BuildContext context) {
+    final theme = Theme.of(context);
+    final palette = AppPalette.of(context);
+    final indices = <int>[
+      for (var i = 0; i < _entry!.items.length; i++)
+        if (_entry!.items[i].category == _category) i,
+    ];
+
+    // 列表高度跟随窗口，让预设卡片基本填满页面，避免下方空一大截。
+    final listHeight =
+        (MediaQuery.sizeOf(context).height * 0.45).clamp(280.0, 520.0);
+
+    return Container(
+      height: listHeight,
+      decoration: BoxDecoration(
+        color: palette.surfaceMuted.withValues(
+          alpha: palette.isDark ? 0.16 : 0.24,
+        ),
+        borderRadius: BorderRadius.circular(AppRadius.sm),
+        border: Border.all(color: palette.hairline),
       ),
-      const SizedBox(width: 8),
-      FilledButton(
-        onPressed: _checked.isNotEmpty ? _apply : null,
-        child: Text('应用选中 (${_checked.length} 项)'),
+      clipBehavior: Clip.antiAlias,
+      child: indices.isEmpty
+          ? Center(
+              child: Text(
+                '该分类没有可应用的配置项',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            )
+          : ListView.separated(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.sm + 2,
+                vertical: AppSpacing.sm,
+              ),
+              itemCount: indices.length,
+              separatorBuilder: (_, __) => Divider(
+                height: 1,
+                color: palette.hairline.withValues(alpha: 0.55),
+              ),
+              itemBuilder: (context, index) => _buildItemRow(indices[index]),
+            ),
+    );
+  }
+
+  Widget _buildItemRow(int index) {
+    final theme = Theme.of(context);
+    final item = _entry!.items[index];
+    final checked = _checked.contains(index);
+
+    return InkWell(
+      onTap: () => setState(() {
+        if (checked) {
+          _checked.remove(index);
+        } else {
+          _checked.add(index);
+        }
+      }),
+      borderRadius: BorderRadius.circular(AppRadius.xs),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.xs,
+          vertical: 3,
+        ),
+        child: Row(
+          children: [
+            Checkbox(
+              value: checked,
+              onChanged: (value) => setState(() {
+                if (value == true) {
+                  _checked.add(index);
+                } else {
+                  _checked.remove(index);
+                }
+              }),
+              visualDensity: VisualDensity.compact,
+              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    item.label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: monoStyle(context, fontSize: 12).copyWith(
+                      color: checked
+                          ? theme.colorScheme.onSurface
+                          : theme.colorScheme.onSurface.withValues(alpha: 0.7),
+                    ),
+                  ),
+                  if (item.description.trim().isNotEmpty)
+                    Text(
+                      item.description.trim(),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        fontSize: 11,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
-    ]);
+    );
+  }
+
+  Widget _buildApplyBar(BuildContext context) {
+    final theme = Theme.of(context);
+    final total = _entry!.items.length;
+    return Row(
+      children: [
+        Text(
+          '${_checked.length}/$total 项已选',
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+        const Spacer(),
+        OutlinedButton(
+          onPressed: _checked.isEmpty ? null : () => _toggleAll(false),
+          child: const Text('清空所选'),
+        ),
+        const SizedBox(width: AppSpacing.sm),
+        FilledButton.icon(
+          onPressed: _checked.isEmpty ? null : _apply,
+          icon: const Icon(Icons.playlist_add_check_rounded, size: 17),
+          label: Text('应用选中（${_checked.length} 项）'),
+        ),
+      ],
+    );
   }
 
   // ── 辅助 ─────────────────────────────────────────────────────────────────
   String _catLabel(MbItemCategory cat) => switch (cat) {
-        MbItemCategory.acpiAdd      => 'ACPI',
-        MbItemCategory.kextAdd      => 'Kext',
-        MbItemCategory.kernelPatch  => 'Kernel.Patch',
-        MbItemCategory.kernelQuirk  => 'Kernel.Quirks',
-        MbItemCategory.booterQuirk  => 'Booter.Quirks',
-        MbItemCategory.dpPath       => 'DeviceProperties',
-        MbItemCategory.miscBoot     => 'Misc.Boot',
+        MbItemCategory.acpiAdd => 'ACPI',
+        MbItemCategory.kextAdd => 'Kext',
+        MbItemCategory.kernelPatch => 'Kernel.Patch',
+        MbItemCategory.kernelQuirk => 'Kernel.Quirks',
+        MbItemCategory.booterQuirk => 'Booter.Quirks',
+        MbItemCategory.dpPath => 'DeviceProperties',
+        MbItemCategory.miscBoot => 'Misc.Boot',
         MbItemCategory.miscSecurity => 'Misc.Security',
-        MbItemCategory.nvramGuid    => 'NVRAM',
+        MbItemCategory.nvramGuid => 'NVRAM',
         MbItemCategory.platformInfo => 'PlatformInfo',
-        MbItemCategory.uefiQuirk    => 'UEFI.Quirks',
+        MbItemCategory.uefiQuirk => 'UEFI.Quirks',
       };
+}
 
-  Color _catColor(MbItemCategory cat) => switch (cat) {
-        MbItemCategory.acpiAdd      => const Color(0xFF2196F3), // blue
-        MbItemCategory.kextAdd      => const Color(0xFF9C27B0), // purple
-        MbItemCategory.kernelPatch  => const Color(0xFFF44336), // red
-        MbItemCategory.kernelQuirk  => const Color(0xFFFF9800), // orange
-        MbItemCategory.booterQuirk  => const Color(0xFF009688), // teal
-        MbItemCategory.dpPath       => const Color(0xFF1565C0), // dark blue
-        MbItemCategory.miscBoot     => const Color(0xFF795548), // brown
-        MbItemCategory.miscSecurity => const Color(0xFFE65100), // deep orange
-        MbItemCategory.nvramGuid    => const Color(0xFF4CAF50), // green
-        MbItemCategory.platformInfo => const Color(0xFF00BCD4), // cyan
-        MbItemCategory.uefiQuirk    => const Color(0xFFE91E63), // pink
-      };
+/// 顶部下拉：标签在上，控件在下，宽度固定，便于整行换行。
+class _PresetDropdown extends StatelessWidget {
+  const _PresetDropdown({
+    required this.label,
+    required this.width,
+    required this.value,
+    required this.hint,
+    required this.items,
+    required this.labelBuilder,
+    required this.onChanged,
+  });
+
+  final String label;
+  final double width;
+  final String? value;
+  final String hint;
+  final List<String> items;
+  final String Function(String value) labelBuilder;
+  final ValueChanged<String?>? onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final palette = AppPalette.of(context);
+    final enabled = onChanged != null;
+    final effectiveValue = items.contains(value) ? value : null;
+
+    return SizedBox(
+      width: width,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            label,
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Container(
+            height: 36,
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            decoration: BoxDecoration(
+              color: theme.colorScheme.surface,
+              borderRadius: BorderRadius.circular(AppRadius.sm),
+              border: Border.all(color: palette.hairline),
+            ),
+            child: DropdownButtonHideUnderline(
+              child: DropdownButton<String>(
+                value: effectiveValue,
+                isExpanded: true,
+                hint: Text(
+                  hint,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                icon: Icon(
+                  Icons.expand_more_rounded,
+                  size: 18,
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+                style: theme.textTheme.bodyMedium,
+                items: [
+                  for (final item in items)
+                    DropdownMenuItem<String>(
+                      value: item,
+                      child: Text(
+                        labelBuilder(item),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                ],
+                onChanged: enabled ? onChanged : null,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 分类标签：可换行，所有分类始终可见，不再被横向裁切。
+class _CategoryChip extends StatelessWidget {
+  const _CategoryChip({
+    required this.label,
+    required this.count,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final int count;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final palette = AppPalette.of(context);
+    final accent = palette.accentStrong;
+
+    return Material(
+      color: Colors.transparent,
+      borderRadius: BorderRadius.circular(AppRadius.sm),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(AppRadius.sm),
+        child: AnimatedContainer(
+          duration: AppMotion.fast,
+          curve: AppMotion.curve,
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.sm + 2,
+            vertical: 6,
+          ),
+          decoration: BoxDecoration(
+            color: selected
+                ? palette.accent.withValues(alpha: palette.isDark ? 0.22 : 0.12)
+                : palette.surfaceMuted.withValues(
+                    alpha: palette.isDark ? 0.16 : 0.35,
+                  ),
+            borderRadius: BorderRadius.circular(AppRadius.sm),
+            border: Border.all(
+              color: selected ? palette.accent.withValues(alpha: 0.38) : palette.hairline,
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                label,
+                style: theme.textTheme.labelMedium?.copyWith(
+                  fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                  color: selected
+                      ? accent
+                      : theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(width: 6),
+              Text(
+                '$count',
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: selected
+                      ? accent.withValues(alpha: 0.85)
+                      : theme.colorScheme.onSurfaceVariant.withValues(
+                          alpha: 0.75,
+                        ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }

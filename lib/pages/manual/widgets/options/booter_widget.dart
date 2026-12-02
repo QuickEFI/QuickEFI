@@ -5,6 +5,7 @@ import 'package:quickefi/utils/config/models/booter/booter_quirk_type.dart';
 import 'package:quickefi/utils/config/models/booter/booter_quirks.dart';
 import 'package:quickefi/widgets/radio_option_group.dart';
 import 'package:quickefi/pages/shared/widgets/scrollable_choice_list_panel.dart';
+import 'package:quickefi/utils/app_design.dart';
 
 class BooterWidget extends StatefulWidget {
   const BooterWidget({
@@ -93,18 +94,28 @@ class _BooterWidgetState extends State<BooterWidget> {
 
   @override
   Widget build(BuildContext context) {
+    final types = widget.booterQuirkTypes;
+    final byComment = {
+      for (final type in types) type.comment: type,
+    };
+
     return ScrollableChoiceListPanel(
+      padding: const EdgeInsets.only(bottom: AppSpacing.lg),
       child: ChoiceList(
         showTip: true,
         choices: choices,
         selectedChoices: selectedChoices,
         isMultipleSelection: true,
         allowToggle: true,
+        layout: ChoiceListLayout.list,
+        labelBuilder: (comment) => byComment[comment]?.name ?? comment,
+        tooltips: types.map((type) => type.comment).toList(),
         header: Padding(
-          padding: const EdgeInsets.all(8.0),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            spacing: 8.0,
+          padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+          child: Wrap(
+            spacing: AppSpacing.sm,
+            runSpacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               const Text('卡EB修复（默认不启用，遇到卡 EB 再逐项打开）:'),
               RadioOptionGroup(

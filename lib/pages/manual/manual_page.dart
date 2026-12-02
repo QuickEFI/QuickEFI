@@ -333,7 +333,9 @@ class _ConfigModeBar extends StatelessWidget {
       ),
       child: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 960),
+          constraints: const BoxConstraints(
+            maxWidth: AppLayout.contentMaxWidth,
+          ),
           child: Row(
             children: [
               if (showAdvanced) ...[
@@ -486,7 +488,10 @@ class _ManualPageBodyState extends State<_ManualPageBody>
             children: [
               for (final tab in ManualSections.tabs)
                 StateKeepContainer(
-                  child: _ManualTabScroll(child: tab.content),
+                  child: _ManualTabScroll(
+                    carded: tab.carded,
+                    child: tab.content,
+                  ),
                 ),
             ],
           ),
@@ -516,7 +521,9 @@ class _ManualSectionTabs extends StatelessWidget {
       ),
       child: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 960),
+          constraints: const BoxConstraints(
+            maxWidth: AppLayout.contentMaxWidth,
+          ),
           child: SizedBox(
             height: 46,
             child: TabBar(
@@ -554,10 +561,16 @@ class _ManualSectionTabs extends StatelessWidget {
 }
 
 /// 分类页滚动容器：限制内容宽度并统一留白。
+///
+/// 所有非平台分类都由这里套同一个整体卡片，保证切换 Tab 时
+/// 内容起点、背景与圆角完全一致。
 class _ManualTabScroll extends StatefulWidget {
-  const _ManualTabScroll({required this.child});
+  const _ManualTabScroll({required this.child, this.carded = true});
 
   final Widget child;
+
+  /// 平台页自身是 ConfigDeck，已带卡片，回调时不再重复包一层。
+  final bool carded;
 
   @override
   State<_ManualTabScroll> createState() => _ManualTabScrollState();
@@ -574,6 +587,17 @@ class _ManualTabScrollState extends State<_ManualTabScroll> {
 
   @override
   Widget build(BuildContext context) {
+    final content = Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(
+          maxWidth: AppLayout.contentMaxWidth,
+        ),
+        child: widget.carded
+            ? _ManualSectionCard(child: widget.child)
+            : widget.child,
+      ),
+    );
+
     return Scrollbar(
       controller: _controller,
       child: SingleChildScrollView(
@@ -584,12 +608,34 @@ class _ManualTabScrollState extends State<_ManualTabScroll> {
           AppSpacing.pageGutter,
           AppSpacing.xxl,
         ),
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 960),
-            child: widget.child,
-          ),
-        ),
+        child: content,
+      ),
+    );
+  }
+}
+
+/// 一级分类的统一外框：与平台页的 ConfigDeck 使用相同表面、边框与圆角。
+class _ManualSectionCard extends StatelessWidget {
+  const _ManualSectionCard({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final palette = AppPalette.of(context);
+
+    return Container(
+      width: double.infinity,
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surface,
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        border: Border.all(color: palette.hairline),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        child: child,
       ),
     );
   }

@@ -218,9 +218,8 @@ class AppTheme extends ChangeNotifier {
     notifyListeners();
   }
 
-  WindowEffect get windowEffect => acrylicEnabled
-      ? WindowEffect.acrylic
-      : WindowEffect.disabled;
+  WindowEffect get windowEffect =>
+      acrylicEnabled ? WindowEffect.acrylic : WindowEffect.disabled;
 
   /// 透明（亚克力）效果开关，重启后保持。
   bool get acrylicEnabled {
@@ -250,14 +249,19 @@ class AppTheme extends ChangeNotifier {
   }
 
   /// 按当前设置刷新窗口透明效果，设置页切换时调用。
-  Future<void> applyWindowEffect(BuildContext context) async {
+  ///
+  /// [dark] 由调用方按当前渲染亮度传入；不传时回退到 Material 主题。
+  /// 主题切换后必须重新应用，否则亚克力会保持上一种明暗底色。
+  Future<void> applyWindowEffect(BuildContext context, {bool? dark}) async {
     try {
+      final isDark =
+          dark ?? material.Theme.of(context).brightness == Brightness.dark;
       await Window.setEffect(
         effect: windowEffect,
         color: FluentTheme.of(context).micaBackgroundColor.withValues(
-          alpha: 0.05,
-        ),
-        dark: FluentTheme.of(context).brightness == Brightness.dark,
+              alpha: 0.05,
+            ),
+        dark: isDark,
       );
     } catch (_) {
       // 平台不支持亚克力时忽略，界面仍然是纯色。

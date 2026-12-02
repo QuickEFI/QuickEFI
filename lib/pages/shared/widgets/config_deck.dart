@@ -137,32 +137,52 @@ class ConfigDeck extends StatelessWidget {
       rows.add(children[i]);
     }
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (title != null && title!.isNotEmpty)
-          ConfigSectionIntro(
-            index: index,
-            title: title!,
-            description: description,
-            trailing: trailing,
-          ),
-        Container(
-          decoration: BoxDecoration(
-            color: theme.colorScheme.surface,
-            borderRadius: BorderRadius.circular(AppRadius.md),
-            border: Border.all(color: palette.hairline),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: ConfigDeckScope(
+    final hasTitle = title != null && title!.isNotEmpty;
+
+    return Container(
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surface,
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        border: Border.all(color: palette.hairline),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (hasTitle) ...[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.lg + 2,
+                AppSpacing.md + 2,
+                AppSpacing.lg + 2,
+                AppSpacing.md,
+              ),
+              child: ConfigSectionIntro(
+                index: index,
+                title: title!,
+                description: description,
+                trailing: trailing,
+                padding: EdgeInsets.zero,
+              ),
+            ),
+            Divider(
+              height: 1,
+              thickness: 1,
+              color: palette.hairline.withValues(
+                alpha: palette.isDark ? 0.5 : 0.62,
+              ),
+            ),
+          ],
+          ConfigDeckScope(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: rows,
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

@@ -142,6 +142,7 @@ class _IgpuAdvanceState extends State<IgpuAdvance> {
           choices: groupOptions,
           selectedChoices: _selectedOptions(groupOptions, selectedItems),
           isMultipleSelection: true,
+          layout: ChoiceListLayout.list,
           subTitle: widgets.isEmpty ? category : '',
           labelBuilder: (option) => option.title,
           onChanged: (value) => _updateSelectedOptions(
@@ -158,6 +159,7 @@ class _IgpuAdvanceState extends State<IgpuAdvance> {
           choices: groupOptions,
           selectedChoices: _selectedOptions(groupOptions, selectedItems),
           subTitle: multipleOptions.isEmpty && widgets.isEmpty ? category : '',
+          layout: ChoiceListLayout.list,
           labelBuilder: (option) => option.title,
           allowToggle: true,
           onChanged: (value) => _updateSelectedOptions(

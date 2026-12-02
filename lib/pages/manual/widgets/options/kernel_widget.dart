@@ -97,6 +97,7 @@ class _KernelWidgetState extends State<KernelWidget> {
       choices: [powerManagementText],
       selectedChoices: [dummyPowerManagement ? powerManagementText : ''],
       allowToggle: true,
+      layout: ChoiceListLayout.list,
       subTitle: '电源管理',
       onChanged: (value) {
         // 提取更新状态和调用回调的逻辑到一个方法中
@@ -119,6 +120,7 @@ class _KernelWidgetState extends State<KernelWidget> {
       selectedChoices: [rtcWakeFix ? rtcWake : ''],
       isMultipleSelection: true,
       allowToggle: true,
+      layout: ChoiceListLayout.list,
       subTitle: 'Kernel - Patch',
       onChanged: (value) {
         rtcWakeFix = value.any((e) => e == rtcWake);
@@ -145,6 +147,7 @@ class _KernelWidgetState extends State<KernelWidget> {
       selectedChoices: selectedChoices,
       isMultipleSelection: true,
       allowToggle: true,
+      layout: ChoiceListLayout.list,
       subTitle: 'Kernel - Quirks 建议保持默认配置,除非必要或者清楚每一项的含义',
       onChanged: (value) {
         selectedChoices = List<String>.from(value);
@@ -168,6 +171,7 @@ class _KernelWidgetState extends State<KernelWidget> {
           .map((e) => e.comment)
           .toList(),
       allowToggle: false,
+      layout: ChoiceListLayout.list,
       subTitle: 'SSD固态硬盘Trim策略',
       tiplist: kernelTrims.map((e) => e.note.description).toList(),
       onChanged: (value) {

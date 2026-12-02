@@ -6,6 +6,7 @@ import 'package:quickefi/extension/color_extension.dart';
 import 'package:quickefi/pages/settings/out_efi_options.dart';
 import 'package:quickefi/pages/shared/widgets/app_ui.dart';
 import 'package:quickefi/pages/shared/widgets/choice_list.dart';
+import 'package:quickefi/pages/shared/widgets/config_deck.dart';
 import 'package:quickefi/pages/shared/widgets/settings_choice_card.dart';
 import 'package:quickefi/pages/shared/widgets/title_card.dart';
 import 'package:quickefi/utils/app_design.dart';
@@ -16,10 +17,6 @@ import 'package:quickefi/utils/theme.dart';
 import 'package:quickefi/pages/settings/theme_widget.dart';
 import 'package:quickefi/widgets/inkwell_widget.dart';
 import 'package:sp_util/sp_util.dart';
-
-
-
-
 
 class SettingPage extends StatefulWidget {
   const SettingPage({super.key});
@@ -49,21 +46,27 @@ class _SettingPageState extends State<SettingPage> {
         name: 'EFI压缩成Zip文件'),
   ];
 
-  List<Widget> get appearanceChildren {
+  Widget get languageCard {
+    return SettingsChoiceCard<String>(
+        title: L10n.t('settings.language'),
+        choices: [
+          for (final language in AppLanguage.values) language.nativeName
+        ],
+        selectedChoices: [appTheme.language.nativeName],
+        onChanged: (List<String> value) {
+          final selected = value.firstOrNull;
+          if (selected == null) return;
+          final language = AppLanguage.values.firstWhere(
+            (item) => item.nativeName == selected,
+            orElse: () => appTheme.language,
+          );
+          setState(() => appTheme.language = language);
+        });
+  }
+
+  /// 深色模式、主题颜色、透明效果与应用字体共用一个设置面板。
+  List<Widget> get appearanceGroupChildren {
     return [
-      SettingsChoiceCard<String>(
-          title: L10n.t('settings.language'),
-          choices: [for (final language in AppLanguage.values) language.nativeName],
-          selectedChoices: [appTheme.language.nativeName],
-          onChanged: (List<String> value) {
-            final selected = value.firstOrNull;
-            if (selected == null) return;
-            final language = AppLanguage.values.firstWhere(
-              (item) => item.nativeName == selected,
-              orElse: () => appTheme.language,
-            );
-            setState(() => appTheme.language = language);
-          }),
       SettingsChoiceCard<String>(
           title: '深色模式',
           choices: themeModeCHMap.values.toList(),
@@ -99,7 +102,8 @@ class _SettingPageState extends State<SettingPage> {
               primary: appTheme.theme,
               defaultPrimary: Colors.blue,
               defaultCustomPrimary:
-                  Theme.of(context).colorScheme.primary.toMaterialColor())),
+                  Theme.of(context).colorScheme.primary.toMaterialColor()),
+          inlineExpander: true),
       TitleCard(
         title: '透明效果（亚克力）',
         content: Switch(
@@ -109,7 +113,7 @@ class _SettingPageState extends State<SettingPage> {
             await appTheme.applyWindowEffect(context);
           },
         ),
-        snippet: '开启后窗口使用系统亚克力材质，页面背景变为半透明；'
+        snippet: '开启后窗口、卡片与面板使用系统亚克力（毛玻璃）材质；'
             'Windows 10/11 生效，其它平台或关闭系统透明效果时不显示。',
       ),
       TitleCard(
@@ -119,7 +123,9 @@ class _SettingPageState extends State<SettingPage> {
             const SizedBox(
               width: 15,
             ),
-            Text(appFontFamilyMap[appTheme.appFontFamily] ?? appTheme.appFontFamily ?? ''),
+            Text(appFontFamilyMap[appTheme.appFontFamily] ??
+                appTheme.appFontFamily ??
+                ''),
           ],
         ),
         expander: ChoiceList(
@@ -143,6 +149,7 @@ class _SettingPageState extends State<SettingPage> {
                 '',
           ],
         ),
+        inlineExpander: true,
       ),
     ];
   }
@@ -302,15 +309,38 @@ class _SettingPageState extends State<SettingPage> {
             leading: const AppIconBadge(icon: Icons.settings_rounded),
           ),
           const AppSectionLabel('外观'),
-          ..._withGaps(appearanceChildren),
+          languageCard,
+          const SizedBox(height: AppSpacing.sm + 2),
+          ConfigDeck(children: appearanceGroupChildren),
           const AppSectionLabel('输出'),
           ..._withGaps(outputChildren),
           const AppSectionLabel('资源源'),
-          ..._withGaps(sourceChildren),
+          _buildSourceGrid(),
           const AppSectionLabel('系统'),
-          ..._withGaps(systemChildren),
+          ConfigDeck(children: systemChildren),
         ],
       ),
+    );
+  }
+
+  /// 资源 URL 在宽屏下两列排布，窄屏退回单列。
+  Widget _buildSourceGrid() {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        const gap = AppSpacing.md;
+        final twoColumns = constraints.maxWidth >= 720;
+        final itemWidth = twoColumns
+            ? (constraints.maxWidth - gap) / 2
+            : constraints.maxWidth;
+        return Wrap(
+          spacing: gap,
+          runSpacing: AppSpacing.sm + 2,
+          children: [
+            for (final card in sourceChildren)
+              SizedBox(width: itemWidth, child: card),
+          ],
+        );
+      },
     );
   }
 
@@ -325,7 +355,6 @@ class _SettingPageState extends State<SettingPage> {
     return result;
   }
 }
-
 
 /// 可保存、可测试的 URL 资源源卡片。
 class _UrlSourceCard extends StatefulWidget {

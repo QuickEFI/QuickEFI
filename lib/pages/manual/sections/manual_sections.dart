@@ -10,10 +10,16 @@ class ManualSectionTab {
   const ManualSectionTab({
     required this.label,
     required this.content,
+    this.carded = true,
   });
 
   final String label;
   final Widget content;
+
+  /// 是否由页面统一套一层整体卡片。
+  ///
+  /// 平台页自身就是一个包含多行的 ConfigDeck，避免出现卡片套卡片。
+  final bool carded;
 }
 
 class ManualSections {
@@ -23,6 +29,7 @@ class ManualSections {
     ManualSectionTab(
       label: '平台',
       content: PlatformBaseSectionView(),
+      carded: false,
     ),
     ManualSectionTab(
       label: '预设',

@@ -33,12 +33,12 @@ void main() {
     expect(find.text('主板型号'), findsOneWidget);
 
     // 选 AMD 后，平台下拉里只剩 AMD 平台
-    await tester.tap(find.text('请选择').first);
+    await tester.tap(find.byType(DropdownButton<String>).at(0));
     await tester.pumpAndSettle();
     await tester.tap(find.text('AMD').last);
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('请选择').first);
+    await tester.tap(find.byType(DropdownButton<String>).at(1));
     await tester.pumpAndSettle();
     expect(find.textContaining('AMD Zen'), findsWidgets);
     expect(find.textContaining('Intel 8th Gen'), findsNothing);
