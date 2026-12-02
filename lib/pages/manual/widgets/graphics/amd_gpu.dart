@@ -122,9 +122,8 @@ class _AMDGPUState extends State<AMDGPU> {
               runSpacing: 4,
               children: [
                 CustomLinkButton(
-                  url:
-                      'https://git.chefkiss.dev/AppleHax/-/packages/generic/nootrx/nightly',
-                  buttonText: '获取 NootRX 最新构建',
+                  url: 'https://github.com/ChefKissInc/NootRX',
+                  buttonText: 'NootRX 上游仓库',
                   icon: Icons.open_in_new_rounded,
                   iconSize: 16,
                 ),

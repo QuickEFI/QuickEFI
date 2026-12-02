@@ -348,7 +348,7 @@ class _AmdApuCard extends StatelessWidget {
       content: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         child: CustomLinkButton(
-          url: 'https://git.chefkiss.dev/AppleHax/NootedRed/releases',
+          url: 'https://github.com/ChefKissInc/NootedRed/releases',
           buttonText: '获取 NootedRed（ChefKiss）',
           icon: Icons.open_in_new_rounded,
         ),

@@ -24,7 +24,7 @@ class KextUpdateEntry {
   final String group;
   final String note;
 
-  /// 仓库所在站点，例如 `https://git.chefkiss.dev`。
+  /// 仓库所在站点，例如 `https://git.example.com`（Gitea 等非 GitHub 实例）。
   final String host;
 
   /// 没有 Release、只提供 Generic 包时，直接指定包的下载地址。
@@ -289,23 +289,19 @@ class KextUpdateCatalog {
     ),
     KextUpdateEntry(
       id: 'NootRX',
-      owner: 'AppleHax',
+      owner: 'ChefKissInc',
       repo: 'NootRX',
-      host: 'https://git.chefkiss.dev',
-      packageUrl:
-          'https://git.chefkiss.dev/api/packages/AppleHax/generic/NootRX/nightly/Artifacts.zip',
       bundles: ['NootRX'],
       group: groupOther,
-      note: 'AMD RX 显卡（ChefKiss nightly 包）',
+      note: 'AMD RX 显卡（上游已归档，内置 1.0.0 为最后正式构建）',
     ),
     KextUpdateEntry(
       id: 'NootedRed',
-      owner: 'AppleHax',
+      owner: 'ChefKissInc',
       repo: 'NootedRed',
-      host: 'https://git.chefkiss.dev',
       bundles: ['NootedRed'],
       group: groupOther,
-      note: 'AMD APU 核显（ChefKiss 发布）',
+      note: 'AMD APU 核显',
     ),
     KextUpdateEntry(
       id: 'SMCAMDProcessor',

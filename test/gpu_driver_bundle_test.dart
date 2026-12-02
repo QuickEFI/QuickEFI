@@ -9,6 +9,7 @@ import 'package:quickefi/utils/config/presets/sections/config_kernel.dart';
 import 'package:quickefi/utils/update/kext_update_catalog.dart';
 import 'package:quickefi/utils/update/oc_kext_update_service.dart';
 import 'package:quickefi/utils/update/update_mirror.dart';
+import 'package:quickefi/utils/update/update_release.dart';
 
 void main() {
   final amdDrivers = <String, KernelKext>{
@@ -32,37 +33,80 @@ void main() {
     }
   });
 
-  test('Noot 系列驱动使用 ChefKiss 仓库地址', () {
+  test('Noot 系列驱动使用 GitHub 上游仓库地址', () {
     expect(
-        ConfigKernel.NootRX.url, contains('git.chefkiss.dev/AppleHax/NootRX'));
+      ConfigKernel.NootRX.url,
+      'https://github.com/ChefKissInc/NootRX',
+    );
     expect(
       ConfigKernel.NootedRed.url,
-      contains('git.chefkiss.dev/AppleHax/NootedRed'),
+      'https://github.com/ChefKissInc/NootedRed',
     );
   });
 
-  test('Noot 系列驱动的更新源指向 ChefKiss', () async {
-    final nootRx = KextUpdateCatalog.entries.firstWhere(
-      (entry) => entry.id == 'NootRX',
-    );
-    expect(nootRx.host, 'https://git.chefkiss.dev');
-    expect(nootRx.owner, 'AppleHax');
-    expect(nootRx.isRolling, isTrue);
-    expect(nootRx.packageUrl, contains('/api/packages/AppleHax/generic/'));
-
-    final release = await OcKextUpdateService()
-        .fetchLatestKextRelease(nootRx, UpdateMirror.auto);
-    expect(release, isNotNull);
-    expect(release!.version, 'nightly');
-    expect(release.assets.single.downloadUrl, nootRx.packageUrl);
+  test('Noot 系列驱动的更新源指向 GitHub，不再依赖需人机验证的站点', () async {
+    for (final id in ['NootRX', 'NootedRed']) {
+      final entry = KextUpdateCatalog.entries.firstWhere((e) => e.id == id);
+      expect(entry.isGithub, isTrue, reason: '$id 应使用 GitHub 源');
+      expect(entry.host, KextUpdateEntry.githubHost);
+      expect(entry.owner, 'ChefKissInc');
+      expect(entry.isRolling, isFalse);
+      expect(entry.releasesUrl, startsWith('https://github.com/ChefKissInc/'));
+    }
 
     final nootedRed = KextUpdateCatalog.entries.firstWhere(
       (entry) => entry.id == 'NootedRed',
     );
-    expect(nootedRed.host, 'https://git.chefkiss.dev');
-    expect(nootedRed.isRolling, isFalse);
-    expect(
-        nootedRed.releasesUrl, contains('git.chefkiss.dev/AppleHax/NootedRed'));
+    expect(nootedRed.releasesUrl, contains('NootedRed/releases'));
+  });
+
+  test('Generic 包（rolling）仍可构造出 nightly 发布记录', () async {
+    const rolling = KextUpdateEntry(
+      id: 'RollingDemo',
+      owner: 'owner',
+      repo: 'demo',
+      host: 'https://git.example.com',
+      packageUrl:
+          'https://git.example.com/api/packages/owner/generic/demo/nightly/Artifacts.zip',
+      bundles: ['Demo'],
+      group: KextUpdateCatalog.groupOther,
+    );
+    expect(rolling.isRolling, isTrue);
+
+    final release =
+        await OcKextUpdateService().fetchLatestKextRelease(rolling, UpdateMirror.auto);
+    expect(release, isNotNull);
+    expect(release!.version, 'nightly');
+    expect(release.assets.single.name, 'Artifacts.zip');
+    expect(release.assets.single.downloadUrl, rolling.packageUrl);
+  });
+
+  test('NootedRed 发布只选 RELEASE 包，排除 DEBUG 与 RESEARCH_RELEASE', () {
+    final release = UpdateRelease.fromJson({
+      'tag_name': 'v0.8.10',
+      'assets': [
+        {
+          'name': 'NootedRed-0.8.10-DEBUG.zip',
+          'browser_download_url': 'https://example.com/debug.zip',
+          'size': 1056120,
+        },
+        {
+          'name': 'NootedRed-0.8.10-RESEARCH_RELEASE.zip',
+          'browser_download_url': 'https://example.com/research.zip',
+          'size': 1027547,
+        },
+        {
+          'name': 'NootedRed-0.8.10-RELEASE.zip',
+          'browser_download_url': 'https://example.com/release.zip',
+          'size': 1257970,
+        },
+      ],
+    });
+
+    final assets = release.kextAssets;
+    expect(assets, hasLength(1));
+    expect(assets.single.name, 'NootedRed-0.8.10-RELEASE.zip');
+    expect(assets.single.downloadUrl, 'https://example.com/release.zip');
   });
 
   test('Garnet 兼容驱动只在 macOS 26 及以上加载', () {

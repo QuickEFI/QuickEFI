@@ -78,12 +78,24 @@ class UpdateRelease {
     return candidates.first;
   }
 
-  /// Kext 发布包：排除 DEBUG 与符号文件，优先体积较小的正式包。
+  /// Kext 发布包：只要正式包，排除 DEBUG / RESEARCH / 符号文件，RELEASE 优先。
+  ///
+  /// NootedRed 会同时给出 `-RELEASE`、`-DEBUG`、`-RESEARCH_RELEASE` 三种包，
+  /// 其中 RESEARCH_RELEASE 体积最小，若只按体积排序会被误选成安装目标。
   List<UpdateAsset> get kextAssets {
-    final candidates = assets
-        .where((asset) => asset.isZip && !asset.isDebug)
-        .toList()
-      ..sort((a, b) => a.size.compareTo(b.size));
+    final candidates = assets.where((asset) {
+      final lower = asset.name.toLowerCase();
+      return asset.isZip &&
+          !asset.isDebug &&
+          !lower.contains('research') &&
+          !lower.contains('dsym');
+    }).toList()
+      ..sort((a, b) {
+        final aRelease = a.name.toLowerCase().contains('release') ? 0 : 1;
+        final bRelease = b.name.toLowerCase().contains('release') ? 0 : 1;
+        if (aRelease != bRelease) return aRelease.compareTo(bRelease);
+        return a.size.compareTo(b.size);
+      });
     return candidates.take(4).toList();
   }
 }
