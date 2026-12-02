@@ -470,6 +470,49 @@ class _SsdtPageState extends State<SsdtPage>
 
   Future<void> _addExtracted(List<File> files) async {
     if (files.isEmpty) return;
+    final baseNames = _activeBaseNames();
+    final conflicts = <String>{};
+    for (final file in files) {
+      final inspection = _inspections[p.basename(file.path)];
+      if (inspection == null) continue;
+      conflicts.addAll(
+        conflictingBaseNames(baseNames: baseNames, inspection: inspection),
+      );
+    }
+    if (conflicts.isNotEmpty) {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('检测到 SSDT 冲突'),
+          content: Text(
+            '以下 SSDT 库项目与将要加入的提取表冲突：\n'
+            '${conflicts.join('、')}\n\n'
+            '是否加入提取表，并关闭 SSDT 库中的冲突项？',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: const Text('取消'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: const Text('关闭冲突项并加入'),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true) return;
+      for (final entry in _entries) {
+        if (!conflicts.contains(entry.name)) continue;
+        if (entry.isAuto) {
+          _session.setBaseExcluded(entry.autoItem!.path, true);
+        } else if (entry.catalogItem != null) {
+          _session.toggleCatalogKey(entry.catalogItem!.key, false);
+        } else if (entry.assetName != null) {
+          _session.toggleAssetName(entry.assetName!, false);
+        }
+      }
+    }
     setState(() => _generating = true);
     try {
       final staging = await _session.ensureStaging();
@@ -701,6 +744,38 @@ class _SsdtPageState extends State<SsdtPage>
     );
   }
 
+  ({String label, AppTone tone})? _libraryConflictLabel(
+    SsdtCatalogEntry entry,
+  ) {
+    final entryKeys = SsdtCatalogMetadata.featureKeysOf(entry.name);
+    if (entryKeys.isEmpty) return null;
+    final added = <SsdtInspection>[];
+    final pending = <SsdtInspection>[];
+    for (final file in _extractedFiles) {
+      final name = p.basename(file.path);
+      final inspection = _inspections[name];
+      if (inspection == null) continue;
+      if (inspection.featureKeys.intersection(entryKeys).isEmpty) continue;
+      if (_session.ownedFiles.contains(name)) {
+        added.add(inspection);
+      } else {
+        pending.add(inspection);
+      }
+    }
+    if (added.isEmpty && pending.isEmpty) return null;
+    final selected = _isEntrySelected(entry);
+    if (selected && added.isNotEmpty) {
+      return (label: '与提取 SSDT 冲突', tone: AppTone.danger);
+    }
+    if (selected && pending.isNotEmpty) {
+      return (label: '提取表可能冲突', tone: AppTone.warning);
+    }
+    if (!selected && (added.isNotEmpty || pending.isNotEmpty)) {
+      return (label: '提取表待确认', tone: AppTone.neutral);
+    }
+    return null;
+  }
+
   Widget _buildEntryRow(BuildContext context, SsdtCatalogEntry entry) {
     final owned = _entryOwned(entry);
     final description = [
@@ -722,6 +797,14 @@ class _SsdtPageState extends State<SsdtPage>
             onChanged: (selected) => _toggleEntry(entry, selected),
           ),
         ),
+        if (_libraryConflictLabel(entry) != null)
+          Padding(
+            padding: const EdgeInsets.only(right: AppSpacing.xs),
+            child: AppPill(
+              _libraryConflictLabel(entry)!.label,
+              tone: _libraryConflictLabel(entry)!.tone,
+            ),
+          ),
         Padding(
           padding: const EdgeInsets.only(right: AppSpacing.sm),
           child: IconButton(
@@ -744,7 +827,13 @@ class _SsdtPageState extends State<SsdtPage>
 
   Widget _buildOwnedList(BuildContext context) {
     final staging = _session.stagingDirectory;
-    final owned = _session.ownedFiles.toList()..sort();
+    final extractedNames = {
+      for (final file in _extractedFiles) p.basename(file.path),
+    };
+    final owned = _session.ownedFiles
+        .where((name) => !extractedNames.contains(name))
+        .toList()
+      ..sort();
     if (owned.isEmpty) {
       return const AppInfoBanner(
         title: '尚未加入文件',
@@ -970,6 +1059,9 @@ class _SsdtPageState extends State<SsdtPage>
                                 .contains(p.basename(_extractedFiles[i].path)),
                             busy: _generating,
                             onAdd: () => _addExtracted([_extractedFiles[i]]),
+                            onRemove: () => _session.unregisterAmlFiles(
+                              [p.basename(_extractedFiles[i].path)],
+                            ),
                             onEdit: () => _editExtracted(_extractedFiles[i]),
                           ),
                         ],
@@ -1010,6 +1102,7 @@ class _ExtractRow extends StatelessWidget {
     required this.added,
     required this.busy,
     required this.onAdd,
+    required this.onRemove,
     required this.onEdit,
   });
 
@@ -1019,11 +1112,11 @@ class _ExtractRow extends StatelessWidget {
   final bool added;
   final bool busy;
   final VoidCallback onAdd;
+  final VoidCallback onRemove;
   final VoidCallback onEdit;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final size = file.existsSync() ? file.lengthSync() : 0;
     final type = inspection?.typeLabel ?? '正在检测';
     final header = inspection?.header;
@@ -1051,28 +1144,36 @@ class _ExtractRow extends StatelessWidget {
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
           ),
-          if (conflicts.isNotEmpty)
-            Text(
-              '与已选 ${conflicts.join('、')} 可能冲突',
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.labelSmall?.copyWith(
-                color: appToneColor(context, AppTone.warning),
-              ),
-            ),
+
         ],
       ),
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
+          if (conflicts.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(right: AppSpacing.xs),
+              child: AppPill(
+                added ? '冲突·已启用' : '可能冲突',
+                tone: added ? AppTone.danger : AppTone.warning,
+              ),
+            ),
           IconButton(
             tooltip: '编辑 AML 源码',
             onPressed: onEdit,
             icon: const Icon(Icons.code_rounded, size: 18),
           ),
-          TextButton(
-            onPressed: added || busy ? null : onAdd,
-            child: Text(added ? '已加入' : '加入'),
+          Switch(
+            value: added,
+            onChanged: busy
+                ? null
+                : (value) {
+                    if (value) {
+                      onAdd();
+                    } else {
+                      onRemove();
+                    }
+                  },
           ),
         ],
       ),

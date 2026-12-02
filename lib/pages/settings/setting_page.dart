@@ -254,7 +254,7 @@ class _SettingPageState extends State<SettingPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const AppSectionLabel('资源源'),
+        const AppSectionLabel('下载'),
         LayoutBuilder(
           builder: (context, constraints) {
             const gap = AppSpacing.md;
@@ -344,11 +344,30 @@ class _SettingPageState extends State<SettingPage> {
           children: [
             _appearanceSection(),
             const SizedBox(height: AppSpacing.section + 4),
-            _outputSection(),
+            LayoutBuilder(
+              builder: (context, constraints) {
+                if (constraints.maxWidth < 900) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _outputSection(),
+                      const SizedBox(height: AppSpacing.section + 4),
+                      _systemSection(),
+                    ],
+                  );
+                }
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(child: _outputSection()),
+                    const SizedBox(width: AppSpacing.lg),
+                    Expanded(child: _systemSection()),
+                  ],
+                );
+              },
+            ),
             const SizedBox(height: AppSpacing.section + 4),
             _sourceSection(),
-            const SizedBox(height: AppSpacing.section + 4),
-            _systemSection(),
           ],
         ),
       ),
@@ -450,9 +469,13 @@ class _UrlSourceCardState extends State<_UrlSourceCard> {
             ),
           ),
           const SizedBox(height: AppSpacing.md),
-          field,
-          const SizedBox(height: AppSpacing.sm),
-          Align(alignment: Alignment.centerRight, child: actions),
+          Row(
+            children: [
+              Expanded(child: field),
+              const SizedBox(width: AppSpacing.sm),
+              actions,
+            ],
+          ),
         ],
       ),
     );

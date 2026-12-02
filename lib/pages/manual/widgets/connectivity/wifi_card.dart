@@ -340,7 +340,8 @@ class _WifiCardState extends State<WifiCard>
         ),
         const SizedBox(height: 8),
         SizedBox(
-          height: 330,
+          height:
+              (MediaQuery.sizeOf(context).height * 0.58).clamp(420.0, 720.0),
           child: CategorizedTabView(
             controller: _tabController,
             padding: EdgeInsets.zero,

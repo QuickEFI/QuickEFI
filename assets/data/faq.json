@@ -304,6 +304,51 @@
           "url": "https://dortania.github.io/OpenCore-Install-Guide/"
         }
       ]
+    },
+    {
+      "title": "常见故障与排错",
+      "items": [
+        {
+          "q": "卡 EB、卡代码或启动到一半重启怎么办？",
+          "a": "先加 -v keepsyms=1 debug=0x100 看最后一行日志。常见原因是 CFG Lock 未关闭：能在 BIOS 关闭就关闭，不能关闭时在 Kernel → Quirks 开启 AppleXcpmCfgLock（10.10 及更早用 AppleCpuPmCfgLock）。同时确认 SecureBootModel、ResizeAppleGpuBars 和显卡 WhateverGreen 配置没有冲突。参考国光教程：https://apple.sqlsec.com/"
+        },
+        {
+          "q": "提取的 SSDT 和 SSDT 库冲突怎么处理？",
+          "a": "提取表会按 EC、USBX、PLUG、PNLF、GPRW 等类型识别；与本工具已选平台 SSDT 重叠时会显示橙色/红色标签。只保留一侧：在「提取 SSDT」关闭冲突表，或在 SSDT 库取消对应项；同时启用两份相同功能的表可能导致重复设备、ACPI 报错或无法启动。"
+        },
+        {
+          "q": "USB 端口超过 15 个，定制后仍不完整？",
+          "a": "macOS 默认限制 15 个端口。安装阶段可临时开启 Kernel → Quirks → XhciPortLimit，装好后应关闭，并用「定制 XHCI」生成 UTBMap.kext、配合 USBToolBox 使用。不要同时使用 USBInjectAll 和 UTBMap。"
+        },
+        {
+          "q": "声卡没有声音或插孔不对应怎么办？",
+          "a": "先用 AppleALC，并在「声卡」页选择与芯片匹配的 ALC 布局 ID（行内下拉或查询布局 ID）。无声还可能是 HPET IRQ 冲突：在 SSDT 库勾选 SSDT-HPET，并按提示应用 ACPI 重命名补丁。VoodooHDA 仅作为万能回退方案。"
+        },
+        {
+          "q": "核显黑屏、花屏或没有硬件加速？",
+          "a": "检查 PlatformInfo 机型、AAPL,ig-platform-id 与接口定制是否匹配。笔记本背光需要 SSDT-PNLF；HDMI/DP 不亮时按「显示接口」的推荐值逐个测试总线 ID。11 代以上 Xe 核显需使用 WhateverXe 方案，不能与 WhateverGreen 同时启用。"
+        },
+        {
+          "q": "睡眠秒醒或唤醒后黑屏？",
+          "a": "多数是 USB 控制器 GPRW/UPRW 唤醒导致：在 SSDT 库勾选 SSDT-GPRW 或 SSDT-UPRW，并应用对应 ACPI 重命名补丁。若唤醒后必须按键亮屏，可加 SSDT-WakeScreen；不支持 S3 的 AOAC 机器可考虑 SSDT-S3-DISABLE。"
+        },
+        {
+          "q": "安装器里键盘鼠标不能用？",
+          "a": "先确认 BIOS 已开启 XHCI Hand-off，并在定制 XHCI 中把实际使用的 USB 端口设为正确类型。安装阶段可以临时开启 XhciPortLimit；如果使用 USB 2.0 端口，检查是否被主板固件接管。"
+        },
+        {
+          "q": "Intel 无线网卡应该选哪个驱动？",
+          "a": "按 macOS 版本选择 AirportItlwm：Tahoe 26.x、Sequoia 15.x、Sonoma 14.4+、Sonoma 14.0–14.3、Ventura、Monterey 各有对应版本；也可以使用 itlwm + HeliPort。Broadcom 卡在 Sonoma 之后需要 OCLP 或 SimpleBCM 方案，不能与 Intel 驱动同时启用。"
+        },
+        {
+          "q": "NVIDIA 显卡在新系统还能驱动吗？",
+          "a": "macOS Mojave 之后没有官方 NVIDIA Web Driver；仅部分 Kepler 老卡可免驱，较新的 NVIDIA 卡无法在 Catalina 及以上获得硬件加速。建议使用 AMD 免驱卡或使用核显输出。"
+        },
+        {
+          "q": "升级 OpenCore 后配置还能用吗？",
+          "a": "可以，但要保留原 config.plist 并逐项对照新版 Sample.plist。资源更新页只替换 OpenCore 文件与模板，不会改你已生成的 config.plist；升级后建议用 ocvalidate 检查，并确认 Kext、Drivers 与 Quirks 兼容新版本。"
+        }
+      ]
     }
   ]
 }

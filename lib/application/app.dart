@@ -399,12 +399,24 @@ class _AppState extends State<App> {
   }
 
   List<NavigationPaneItem> _buildPaneItems({required bool compact}) {
+    if (!compact) {
+      return [
+        _paneItem(hardwareNav, compact: false),
+        if (guideNavGroup.hasVisibleEntries)
+          _paneExpander(guideNavGroup, compact: false),
+        if (toolsNavGroup.hasVisibleEntries)
+          _paneExpander(toolsNavGroup, compact: false),
+      ];
+    }
+    // 折叠时直接展示子菜单，用分割线区分主分组，避免只剩三个主菜单。
     return [
-      _paneItem(hardwareNav, compact: compact),
-      if (guideNavGroup.hasVisibleEntries)
-        _paneExpander(guideNavGroup, compact: compact),
-      if (toolsNavGroup.hasVisibleEntries)
-        _paneExpander(toolsNavGroup, compact: compact),
+      _paneItem(hardwareNav, compact: true),
+      PaneItemSeparator(),
+      for (final entry in guideNavGroup.visibleEntries)
+        _paneItem(entry, compact: true),
+      PaneItemSeparator(),
+      for (final entry in toolsNavGroup.visibleEntries)
+        _paneItem(entry, compact: true),
     ];
   }
 
@@ -452,8 +464,20 @@ class _AppState extends State<App> {
     if (!compact) return icon;
     return _buildCompactLabelIcon(
       icon: icon,
-      label: entry.shortTitle ?? entry.title,
+      label: _compactLabel(entry),
     );
+  }
+
+  String _compactLabel(NavEntry entry) {
+    final short = entry.shortTitle?.trim() ?? '';
+    if (short.isNotEmpty) return short;
+    final runes = entry.title.runes.toList();
+    if (runes.isEmpty) return '';
+    if (runes.first <= 0x7f) {
+      return entry.title.substring(0, entry.title.length >= 2 ? 2 : 1)
+          .toUpperCase();
+    }
+    return String.fromCharCodes(runes.take(2));
   }
 
   Widget _buildCompactLabelIcon({

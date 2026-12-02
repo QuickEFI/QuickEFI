@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:oktoast/oktoast.dart';
 import 'package:quickefi/pages/shared/widgets/app_frame.dart';
-import 'package:quickefi/pages/shared/widgets/app_tabs.dart';
 import 'package:quickefi/pages/shared/widgets/app_toolbar.dart';
 import 'package:quickefi/pages/shared/widgets/app_ui.dart';
 import 'package:quickefi/utils/app_design.dart';
@@ -197,14 +196,64 @@ class _FaqPageState extends State<FaqPage> with SingleTickerProviderStateMixin {
   }
 
   Widget _buildTabs(BuildContext context, AppPalette palette) {
-    return AppTabs(
-      variant: AppTabVariant.underline,
-      controller: _tabs!,
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.pageGutter),
-      tabs: [
-        for (final section in _sections)
-          Tab(text: '${section.title} ${section.items.length}'),
-      ],
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.pageGutter,
+        AppSpacing.xs,
+        AppSpacing.pageGutter,
+        AppSpacing.sm,
+      ),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: AppLayout.pageMaxWidth),
+          child: AnimatedBuilder(
+            animation: _tabs!,
+            builder: (context, _) {
+              return Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (var i = 0; i < _sections.length; i++)
+                    InkWell(
+                      borderRadius: BorderRadius.circular(AppRadius.pill),
+                      onTap: () => _tabs!.animateTo(i),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 11,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: _tabs!.index == i
+                              ? palette.soft(palette.accent)
+                              : theme.colorScheme.surface,
+                          borderRadius:
+                              BorderRadius.circular(AppRadius.pill),
+                          border: Border.all(
+                            color: _tabs!.index == i
+                                ? palette.accent.withValues(alpha: 0.35)
+                                : palette.hairline,
+                          ),
+                        ),
+                        child: Text(
+                          '${_sections[i].title} ${_sections[i].items.length}',
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: _tabs!.index == i
+                                ? palette.accentStrong
+                                : theme.colorScheme.onSurfaceVariant,
+                            fontWeight: _tabs!.index == i
+                                ? FontWeight.w600
+                                : FontWeight.w400,
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              );
+            },
+          ),
+        ),
+      ),
     );
   }
 

@@ -129,6 +129,53 @@ class _SoundWidgetState extends State<SoundWidget> {
     );
   }
 
+  List<int> _inlineLayouts() {
+    final selection = _lastPickerSelection;
+    if (selection == null || selection.length != 3) return const [];
+    final codec = selection[1];
+    if (codec is! String || codec.trim().isEmpty) return const [];
+    try {
+      return AppleALCResolver.findLayoutsByCodecSync(codec);
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  Widget _buildInlineLayoutDropdown() {
+    final layouts = _inlineLayouts();
+    if (layouts.isEmpty) return const SizedBox.shrink();
+    final selection = _lastPickerSelection!;
+    final value = layouts.contains(_selectedLayoutId)
+        ? _selectedLayoutId
+        : null;
+    return SizedBox(
+      width: 112,
+      child: DropdownButtonFormField<int>(
+        initialValue: value,
+        isDense: true,
+        decoration: const InputDecoration(
+          labelText: '布局',
+          isDense: true,
+          contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+        ),
+        items: [
+          for (final id in layouts)
+            DropdownMenuItem<int>(value: id, child: Text('$id')),
+        ],
+        onChanged: (id) {
+          if (id == null) return;
+          _lastPickerSelection = [
+            selection[0],
+            selection[1],
+            id,
+          ];
+          setState(() {});
+          _emitChanged();
+        },
+      ),
+    );
+  }
+
   Widget configalcid() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -140,6 +187,8 @@ class _SoundWidgetState extends State<SoundWidget> {
           control: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
+              _buildInlineLayoutDropdown(),
+              const SizedBox(width: AppSpacing.sm),
               IncrementalInput(
                 number: _selectedLayoutId,
                 onChanged: (number) {

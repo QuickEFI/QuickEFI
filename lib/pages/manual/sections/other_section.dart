@@ -36,7 +36,8 @@ class BootSectionView extends StatelessWidget {
         final model = controller.model;
 
         return SizedBox(
-          height: 560,
+          height:
+              (MediaQuery.sizeOf(context).height * 0.64).clamp(420.0, 760.0),
           child: BootArgs(
             revision: revision,
             extraLabel: '卡EB修复',
@@ -72,7 +73,8 @@ class KextSectionView extends StatelessWidget {
             _KextGuidance(),
             const SizedBox(height: AppSpacing.sm),
             SizedBox(
-              height: 520,
+              height: (MediaQuery.sizeOf(context).height * 0.64)
+                  .clamp(420.0, 760.0),
               child: OptionalKextWidget(revision: revision),
             ),
           ],
@@ -175,7 +177,8 @@ class _MiscSectionViewState extends State<MiscSectionView>
         final model = controller.model;
 
         return SizedBox(
-          height: 620,
+          height:
+              (MediaQuery.sizeOf(context).height * 0.68).clamp(420.0, 780.0),
           child: CategorizedTabView(
             controller: _tabs,
             tabs: const [
