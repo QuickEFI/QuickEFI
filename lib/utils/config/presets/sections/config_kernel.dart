@@ -305,6 +305,7 @@ class ConfigKernel {
         'NootRX源码支持Navi 21(Big Sur及以上)、Navi 22/23(Monterey及以上)，但原生或可仿冒显卡无需改用NootRX',
         '首次安装macOS时添加此驱动可能导致无法进入系统,建议完成安装后再添加',
         '与 Garnet、NootedRed 互斥;需要 Lilu,勾选时会自动加入',
+        '最新构建由 ChefKiss 发布在 git.chefkiss.dev(Generic nightly 包),可在「资源更新」中直接安装',
       ]);
 
   static KernelKext NootedRed = KernelKext(
@@ -323,6 +324,7 @@ class ConfigKernel {
         '与 WhateverGreen、NootRX、Garnet 互斥,勾选时会自动移除这些驱动;需要 Lilu 1.7.0 及以上,会自动加入',
         '安装阶段默认关闭,生成的 config-after-post.plist 会在系统装好后启用,避免首次安装卡住',
         'macOS Tahoe 26 起 AppleGFXHDA 与 AppleALC 存在冲突,需要音频时请按 NootedRed 0.8.10 上游说明处理',
+        '发布与更新源: git.chefkiss.dev/AppleHax/NootedRed',
       ]);
 
   static KernelKext XeGfx = KernelKext(
