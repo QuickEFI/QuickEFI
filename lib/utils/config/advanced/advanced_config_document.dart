@@ -110,6 +110,23 @@ class AdvancedConfigDocument extends ChangeNotifier {
     applyNow();
   }
 
+  /// 在 map 中新增一个键（例如 NVRAM 的 GUID 分组）。
+  void addMapKey(
+    List<Object> mapPath,
+    String key,
+    Map<String, dynamic> value,
+  ) {
+    final map = _nodeAt(mapPath);
+    final name = key.trim();
+    if (map is! Map<String, dynamic> || name.isEmpty || map.containsKey(name)) {
+      return;
+    }
+    map[name] = _clone(value);
+    _dirty = true;
+    _markPathEdited(mapPath, map, const [], structural: true);
+    applyNow();
+  }
+
   void addPrimitive(List<Object> listPath, Object? value) {
     final list = _nodeAt(listPath);
     if (list is! List) return;

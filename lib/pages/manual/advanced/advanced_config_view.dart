@@ -329,6 +329,55 @@ class _AdvancedConfigViewState extends State<AdvancedConfigView>
     setState(() => _query = '');
   }
 
+  Future<void> _addNvramGuid() async {
+    final controller = TextEditingController();
+    final value = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: const Text('添加 NVRAM GUID'),
+          content: SizedBox(
+            width: 460,
+            child: TextField(
+              controller: controller,
+              autofocus: true,
+              decoration: const InputDecoration(
+                labelText: 'GUID',
+                hintText: '例如 7C436110-AB2A-4BBB-A880-FE41995C9F82',
+                helperText: '添加后可继续用「快速添加」选择常用变量。',
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('取消'),
+            ),
+            FilledButton(
+              onPressed: () =>
+                  Navigator.of(dialogContext).pop(controller.text.trim()),
+              child: const Text('添加'),
+            ),
+          ],
+        );
+      },
+    );
+    controller.dispose();
+    if (value == null || value.isEmpty) return;
+    final normalized = value.toUpperCase();
+    if (!RegExp(
+      r'^[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}$',
+    ).hasMatch(normalized)) {
+      showToast('GUID 格式不正确');
+      return;
+    }
+    _doc.addMapKey(
+      ['nvram', 'Add'],
+      normalized,
+      {'addList': <dynamic>[]},
+    );
+  }
+
   static const Set<String> _ssdtAssetNames = {
     'SSDT-ALS0',
     'SSDT-AWAC',
@@ -849,6 +898,12 @@ class _AdvancedConfigViewState extends State<AdvancedConfigView>
                     ],
                   ),
                 ),
+                if (_sectionKey == 'nvram' && group.key == 'Add')
+                  _HeaderAction(
+                    icon: Icons.add_rounded,
+                    label: '添加 GUID',
+                    onTap: _addNvramGuid,
+                  ),
                 if (group.value is List)
                   _HeaderAction(
                     icon: Icons.unfold_more_rounded,
