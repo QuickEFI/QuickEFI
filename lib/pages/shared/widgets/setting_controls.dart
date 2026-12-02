@@ -17,7 +17,7 @@ import 'package:quickefi/utils/app_design.dart';
 class _AppSettingRowBase extends StatelessWidget {
   const _AppSettingRowBase({
     required this.title,
-    required this.control,
+    this.control,
     this.description,
     this.info,
     this.leading,
@@ -29,7 +29,7 @@ class _AppSettingRowBase extends StatelessWidget {
   final String? description;
   final String? info;
   final Widget? leading;
-  final Widget control;
+  final Widget? control;
   final VoidCallback? onTap;
   final bool enabled;
 
@@ -102,8 +102,10 @@ class _AppSettingRowBase extends StatelessWidget {
                         ),
                       ],
                     ),
-                    const SizedBox(height: AppSpacing.sm + 2),
-                    Align(alignment: Alignment.centerLeft, child: control),
+                    if (control != null) ...[
+                      const SizedBox(height: AppSpacing.sm + 2),
+                      Align(alignment: Alignment.centerLeft, child: control),
+                    ],
                   ],
                 );
               }
@@ -124,13 +126,15 @@ class _AppSettingRowBase extends StatelessWidget {
                       ],
                     ),
                   ),
-                  const SizedBox(width: AppSpacing.md),
-                  Flexible(
-                    child: Align(
-                      alignment: Alignment.centerRight,
-                      child: control,
+                  if (control != null) ...[
+                    const SizedBox(width: AppSpacing.md),
+                    Flexible(
+                      child: Align(
+                        alignment: Alignment.centerRight,
+                        child: control,
+                      ),
                     ),
-                  ),
+                  ],
                 ],
               );
             },
@@ -317,7 +321,7 @@ class AppCheckRow extends StatelessWidget {
         visualDensity: VisualDensity.compact,
         materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
       ),
-      control: const SizedBox.shrink(),
+      control: null,
       onTap: enabled ? () => onChanged?.call(!value) : null,
     );
   }
@@ -363,7 +367,7 @@ class AppRadioRow extends StatelessWidget {
               : theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
         ),
       ),
-      control: const SizedBox.shrink(),
+      control: null,
       onTap: enabled ? onTap : null,
     );
   }
