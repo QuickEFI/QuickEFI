@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
+import 'package:quickefi/utils/app_paths.dart';
 import 'package:quickefi/utils/image/image_market.dart';
 import 'package:quickefi/utils/update/update_http.dart';
 
@@ -21,8 +21,7 @@ class ImageDownloadService {
   const ImageDownloadService._();
 
   static Future<Directory> root() async {
-    final support = await getApplicationSupportDirectory();
-    final dir = Directory(p.join(support.path, 'images'));
+    final dir = Directory(await AppPaths.sub('images'));
     await dir.create(recursive: true);
     return dir;
   }

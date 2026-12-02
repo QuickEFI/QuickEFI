@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:oktoast/oktoast.dart';
 import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
+import 'package:quickefi/utils/app_paths.dart';
 import 'package:quickefi/pages/shared/widgets/app_card.dart';
 import 'package:quickefi/pages/shared/widgets/app_frame.dart';
 import 'package:quickefi/pages/shared/widgets/app_ui.dart';
@@ -171,14 +171,12 @@ class _BootPageState extends State<BootPage> {
         showToast('ESP 内没有 EFI/OC');
         return;
       }
-      final support = await getApplicationSupportDirectory();
+      final support = await AppPaths.sub('efi_backups');
       final stamp = DateTime.now()
           .toIso8601String()
           .replaceAll(':', '')
           .replaceAll('.', '-');
-      final target = Directory(
-        p.join(support.path, 'efi_backups', stamp, 'OC'),
-      );
+      final target = Directory(p.join(support, stamp, 'OC'));
       await FileUtils.copyDirectory(source, target);
       if (mounted) {
         showToast('已备份到 ${target.path}');

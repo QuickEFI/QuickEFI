@@ -6,7 +6,7 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:path/path.dart' as path;
-import 'package:path_provider/path_provider.dart';
+import 'package:quickefi/utils/app_paths.dart';
 
 import '../log/log.dart';
 
@@ -127,8 +127,8 @@ class ACPITool {
       return dir;
     }
 
-    final supportDir = await getApplicationSupportDirectory();
-    final dir = path.join(supportDir.path, 'tools', _platformName);
+    final supportDir = await AppPaths.sub('tools');
+    final dir = path.join(supportDir, _platformName);
     await Directory(dir).create(recursive: true);
     return dir;
   }

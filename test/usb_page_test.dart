@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:provider/provider.dart';
+import 'package:quickefi/application/guide/guide_session.dart';
 import 'package:quickefi/pages/guide/usb_page.dart';
 import 'package:quickefi/utils/app_design.dart';
 import 'package:quickefi/utils/config/services/config_service.dart';
@@ -16,8 +17,11 @@ Future<void> _pumpPage(WidgetTester tester) async {
   addTearDown(tester.view.resetDevicePixelRatio);
 
   await tester.pumpWidget(
-    ChangeNotifierProvider<AppTheme>(
-      create: (_) => AppTheme(),
+    MultiProvider(
+      providers: [
+        ChangeNotifierProvider<AppTheme>(create: (_) => AppTheme()),
+        ChangeNotifierProvider<GuideSession>(create: (_) => GuideSession()),
+      ],
       child: MaterialApp(
         theme: buildAppMaterialTheme(
           accent: const Color(0xFF2F6BFF),

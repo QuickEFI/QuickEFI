@@ -12,12 +12,24 @@ class HistoryModel {
   ///备注
   String note;
 
+  /// 平台标签，例如 Intel · Desktop · Haswell。
+  String platform;
+
+  /// SMBIOS 机型，例如 iMac20,1。
+  String smbios;
+
+  /// 启用中的 KEXT 数量。
+  int kextCount;
+
   HistoryModel({
     this.fileName = '',
     this.name = '',
     this.timestamp = 0,
     this.path = '',
     this.note = '',
+    this.platform = '',
+    this.smbios = '',
+    this.kextCount = 0,
   });
 
   factory HistoryModel.fromJson(Map<String, dynamic> map) {
@@ -27,6 +39,9 @@ class HistoryModel {
       name: _stringValue(map['name']),
       timestamp: _intValue(map['timestamp']),
       note: _stringValue(map['note']),
+      platform: _stringValue(map['platform']),
+      smbios: _stringValue(map['smbios']),
+      kextCount: _intValue(map['kextCount']),
     );
   }
 
@@ -37,6 +52,9 @@ class HistoryModel {
       'name': name,
       'timestamp': timestamp,
       'note': note,
+      'platform': platform,
+      'smbios': smbios,
+      'kextCount': kextCount,
     };
   }
 

@@ -346,6 +346,12 @@ class _ThemePageState extends State<ThemePage>
 
   Widget _buildInstalledTab(BuildContext context) {
     final themes = [OcThemeService.builtInTheme, ..._installed];
+    final appliedVariant =
+        _session.configService.configModel.misc.miscBoot.pickerVariant;
+    bool isThemeApplied(OcThemeInfo theme) =>
+        _session.themeId == theme.id ||
+        (theme.variant.trim().isNotEmpty &&
+            theme.variant.trim() == appliedVariant.trim());
     return ListView(
       padding: const EdgeInsets.fromLTRB(
         AppSpacing.pageGutter,
@@ -406,7 +412,7 @@ class _ThemePageState extends State<ThemePage>
                       final theme = themes[index];
                       return _ThemeCard(
                         theme: theme,
-                        applied: _session.themeId == theme.id,
+                        applied: isThemeApplied(theme),
                         onApply: () => _apply(theme),
                         onDelete:
                             theme.builtIn ? null : () => _delete(theme),
@@ -420,7 +426,7 @@ class _ThemePageState extends State<ThemePage>
                   for (final theme in themes)
                     _ThemeRow(
                       theme: theme,
-                      applied: _session.themeId == theme.id,
+                      applied: isThemeApplied(theme),
                       onApply: () => _apply(theme),
                       onDelete: theme.builtIn ? null : () => _delete(theme),
                       onEdit: theme.builtIn ? null : () => _openEditing(theme),

@@ -126,12 +126,6 @@ const NavGroup guideNavGroup = NavGroup(
       icon: FluentIcons.install_to_drive,
       section: NavSection.guide,
     ),
-    NavEntry(
-      path: '/guide/history',
-      title: '历史记录',
-      icon: FluentIcons.history,
-      section: NavSection.guide,
-    ),
   ],
 );
 

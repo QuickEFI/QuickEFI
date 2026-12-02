@@ -129,7 +129,15 @@ Future<ConfigService> _pumpPage(
   return service;
 }
 
+Future<void> _openFirstInterfaceEditor(WidgetTester tester) async {
+  if (find.text('编辑').evaluate().isEmpty) return;
+  await tester.ensureVisible(find.text('编辑').first);
+  await tester.tap(find.text('编辑').first);
+  await tester.pumpAndSettle();
+}
+
 Future<void> _bindFirstMonitor(WidgetTester tester) async {
+  await _openFirstInterfaceEditor(tester);
   final picker = tester.widget<DropdownButton<String>>(
     find
         .byWidgetPredicate(
@@ -182,6 +190,7 @@ void main() {
     final model = service.configModel;
     expect(DevicePropertiesAccessor.getEdidOverrides(model), isEmpty);
 
+    await _openFirstInterfaceEditor(tester);
     final picker = tester.widget<DropdownButton<String>>(
       find
           .byWidgetPredicate(
@@ -204,6 +213,7 @@ void main() {
     final service = await _pumpPage(tester);
     final model = service.configModel;
 
+    await _openFirstInterfaceEditor(tester);
     final dropdown = find.byType(DropdownButton<IntelConnectorType>).first;
     await tester.ensureVisible(dropdown);
     await tester.tap(dropdown);

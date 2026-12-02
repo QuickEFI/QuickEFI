@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_acrylic/flutter_acrylic.dart';
 import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
 import 'package:quickefi/application/app.dart';
 import 'package:quickefi/utils/app_info.dart';
+import 'package:quickefi/utils/app_paths.dart';
 import 'package:quickefi/utils/hardware/hardware_info.dart';
 import 'package:quickefi/utils/update/oc_version_notifier.dart';
 import 'package:quickefi/utils/update/runtime_asset_store.dart';
@@ -25,6 +25,7 @@ void main() async {
 
 Future<void> _bootstrap() async {
   await SpUtil.getInstance();
+  await AppPaths.migrateOnce();
   await _initializeRuntimeAssets();
   await _cacheAppVersions();
   await _restoreGuideTheme();
@@ -34,9 +35,8 @@ Future<void> _bootstrap() async {
 
 Future<void> _initializeRuntimeAssets() async {
   try {
-    final support = await getApplicationSupportDirectory();
     await RuntimeAssetStore.instance.loadFromRoot(
-      p.join(support.path, 'runtime_assets'),
+      p.join(await AppPaths.root(), 'runtime_assets'),
     );
   } catch (_) {
     // 资源覆盖层不可用时继续使用内置资源。

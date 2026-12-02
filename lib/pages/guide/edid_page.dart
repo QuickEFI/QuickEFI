@@ -99,6 +99,7 @@ class _EdidPageState extends State<EdidPage>
   List<_MonitorEntry> _monitors = const [];
   bool _loading = false;
   final Set<int> _expandedInterfaces = <int>{};
+  final Set<int> _editingInterfaces = <int>{};
   final Set<String> _expandedMonitors = <String>{};
 
   /// 用户新增的模式，按显示器身份保存；即使暂时关闭也留在标签列表中。
@@ -644,6 +645,14 @@ class _EdidPageState extends State<EdidPage>
     });
   }
 
+  void _toggleInterfaceEditor(int connectorIndex) {
+    setState(() {
+      if (!_editingInterfaces.remove(connectorIndex)) {
+        _editingInterfaces.add(connectorIndex);
+      }
+    });
+  }
+
   void _toggleMonitorDetails(String key) {
     setState(() {
       if (!_expandedMonitors.remove(key)) {
@@ -1076,6 +1085,15 @@ class _EdidPageState extends State<EdidPage>
     );
   }
 
+  String _connectorSummary(
+    IntelConnectorPatchValue? patch,
+    String rawPatch,
+  ) {
+    if (rawPatch.isEmpty) return '连接器：默认';
+    if (patch == null) return '连接器：自定义 alldata';
+    return '连接器：${patch.type.label} · ID ${patch.indexHex} · 总线 ${patch.busIdHex}';
+  }
+
   Widget _buildInterfaceCard(
     int connectorIndex,
     String edid,
@@ -1086,6 +1104,7 @@ class _EdidPageState extends State<EdidPage>
     final monitor = _boundMonitor(edid);
     final details = edid.isEmpty ? null : EdidUtils.parseDetails(edid);
     final expanded = _expandedInterfaces.contains(connectorIndex);
+    final editing = _editingInterfaces.contains(connectorIndex);
     final rawPatch = DevicePropertiesAccessor.getIntelConnectorAllData(
       _configService.configModel,
     )[connectorIndex] ??
@@ -1152,6 +1171,16 @@ class _EdidPageState extends State<EdidPage>
                     ],
                   ),
                 ),
+                TextButton.icon(
+                  onPressed: () => _toggleInterfaceEditor(connectorIndex),
+                  icon: Icon(
+                    editing
+                        ? Icons.expand_less_rounded
+                        : Icons.edit_outlined,
+                    size: 16,
+                  ),
+                  label: Text(editing ? '收起' : '编辑'),
+                ),
                 if (edid.isNotEmpty)
                   IconButton(
                     tooltip: '清除 EDID',
@@ -1169,7 +1198,12 @@ class _EdidPageState extends State<EdidPage>
             color: palette.hairline.withValues(alpha: 0.55),
           ),
           Padding(
-            padding: const EdgeInsets.all(AppSpacing.lg),
+            padding: EdgeInsets.fromLTRB(
+              AppSpacing.lg,
+              editing ? AppSpacing.lg : AppSpacing.sm,
+              AppSpacing.lg,
+              editing ? AppSpacing.lg : AppSpacing.md,
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -1197,19 +1231,30 @@ class _EdidPageState extends State<EdidPage>
                         ),
                       ),
                     ),
+                    if (!editing)
+                      Text(
+                        _connectorSummary(patch, rawPatch),
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
                   ],
                 ),
-                const SizedBox(height: AppSpacing.md),
-                _buildBindingPanel(
-                  connectorIndex,
-                  edid,
-                  monitor,
-                  details,
-                  expanded,
-                ),
-                const SizedBox(height: AppSpacing.md),
-                _buildPatchEditor(connectorIndex, template, patch, rawPatch),
-                if (expanded && details != null) ...[
+                const SizedBox(height: 4),
+                _buildBindingSummary(monitor, edid, details),
+                if (editing) ...[
+                  const SizedBox(height: AppSpacing.md),
+                  _buildBindingPanel(
+                    connectorIndex,
+                    edid,
+                    monitor,
+                    details,
+                    expanded,
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  _buildPatchEditor(connectorIndex, template, patch, rawPatch),
+                ],
+                if (editing && expanded && details != null) ...[
                   const SizedBox(height: AppSpacing.md),
                   AppSubPanel(
                     child: Column(

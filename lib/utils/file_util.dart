@@ -6,6 +6,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
 import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
+import 'package:quickefi/utils/app_paths.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:quickefi/utils/asset_util.dart';
 import 'package:quickefi/utils/config/config_model.dart';
@@ -146,8 +147,8 @@ class FileUtils {
     Uint8List executableBytes,
     String executableName,
   ) async {
-    final directory = await getApplicationSupportDirectory();
-    final executablePath = path.join(directory.path, executableName);
+    final directory = await AppPaths.root();
+    final executablePath = path.join(directory, executableName);
     final executableFile = File(executablePath);
     await executableFile.parent.create(recursive: true);
     await executableFile.writeAsBytes(executableBytes, flush: true);
@@ -510,8 +511,8 @@ class _FileCopyOps {
 
 class _PlatformPaths {
   static Future<String> history() async {
-    final directory = await getApplicationSupportDirectory();
-    return path.join(directory.path, FileUtils.historyConfig);
+    final directory = await AppPaths.root();
+    return path.join(directory, FileUtils.historyConfig);
   }
 
   static Future<String> createDirectory(

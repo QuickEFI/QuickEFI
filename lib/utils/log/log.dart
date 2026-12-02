@@ -6,7 +6,7 @@ import 'dart:collection';
 import 'dart:io';
 import 'dart:math';
 import 'package:flutter/foundation.dart';
-import 'package:path_provider/path_provider.dart';
+import 'package:quickefi/utils/app_paths.dart';
 
 /// 日志级别
 enum LogLevel { debug, info, warning, error }
@@ -175,9 +175,9 @@ class Log {
   }
 
   Future<void> _initFile() async {
-    final dir = await getApplicationSupportDirectory();
+    final dir = await AppPaths.sub('log');
     try {
-      _logFile = File('${dir.path}${separator}log${separator}log_$channel.txt');
+      _logFile = File('$dir${separator}log_$channel.txt');
       if (!await _logFile.exists()) await _logFile.create(recursive: true);
       await _rotateLogIfNeeded();
     } catch (e) {

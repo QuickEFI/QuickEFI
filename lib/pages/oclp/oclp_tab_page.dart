@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:oktoast/oktoast.dart';
 import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
+import 'package:quickefi/utils/app_paths.dart';
 import 'package:provider/provider.dart';
 import 'package:quickefi/pages/shared/widgets/app_frame.dart';
 import 'package:quickefi/pages/shared/widgets/app_ui.dart';
@@ -680,9 +680,9 @@ class _OclpCustomSourceState extends State<_OclpCustomSource> {
     final fileName = url.split('/').last.split('?').first;
     setState(() => _downloading = name);
     try {
-      final support = await getApplicationSupportDirectory();
+      final support = await AppPaths.sub('oclp/custom');
       final target = File(
-        p.join(support.path, 'oclp', 'custom', fileName.isEmpty ? '$name.zip' : fileName),
+        p.join(support, fileName.isEmpty ? '$name.zip' : fileName),
       );
       await UpdateHttp.download([url], target);
       if (!mounted) return;

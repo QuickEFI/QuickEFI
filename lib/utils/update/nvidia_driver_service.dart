@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
+import 'package:quickefi/utils/app_paths.dart';
 import 'package:quickefi/utils/update/github_releases.dart';
 import 'package:quickefi/utils/update/oclp_download_service.dart';
 import 'package:quickefi/utils/update/update_http.dart';
@@ -33,11 +33,10 @@ class NvidiaDriverService {
     GithubReleaseInfo release,
     GithubReleaseAsset asset,
   ) async {
-    final support = await getApplicationSupportDirectory();
+    final support = await AppPaths.sub('nvidia_driver');
     final dir = Directory(
       p.join(
-        support.path,
-        'nvidia_driver',
+        support,
         _safe(release.tag),
       ),
     );

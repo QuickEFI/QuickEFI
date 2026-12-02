@@ -1,9 +1,12 @@
 import 'dart:io';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:oktoast/oktoast.dart';
+import 'package:path/path.dart' as p;
 import 'package:provider/provider.dart';
+import 'package:quickefi/application/guide/guide_session.dart';
 import 'package:quickefi/pages/guide/widgets/guide_step_footer.dart';
 import 'package:quickefi/pages/manual/widgets/connectivity/usb_widget.dart';
 import 'package:quickefi/pages/manual/widgets/usb/usb_mapping_dialog.dart';
@@ -11,6 +14,7 @@ import 'package:quickefi/pages/shared/widgets/app_card.dart';
 import 'package:quickefi/pages/shared/widgets/app_frame.dart';
 import 'package:quickefi/pages/shared/widgets/app_tabs.dart';
 import 'package:quickefi/pages/shared/widgets/app_ui.dart';
+import 'package:quickefi/utils/app_paths.dart';
 import 'package:quickefi/utils/app_design.dart';
 import 'package:quickefi/utils/config/presets/sections/config_kernel.dart';
 import 'package:quickefi/utils/config/services/config_apply_inbox.dart';
@@ -34,8 +38,15 @@ class UsbPage extends StatefulWidget {
 class _UsbPageState extends State<UsbPage> with SingleTickerProviderStateMixin {
   late final TabController _tabs = TabController(length: 2, vsync: this);
   late String? _utbMapPath = ConfigService().utbMapPath;
+  late bool _utbMapSelected = (_utbMapPath ?? '').trim().isNotEmpty;
 
   bool get _hasUtbMap => (_utbMapPath ?? '').trim().isNotEmpty;
+
+  bool get _usbDriverReady =>
+      _hasUtbMap ||
+      ConfigService().selectedKexts().any(
+            (kext) => kext.bundlePath == ConfigKernel.USBToolBox.bundlePath,
+          );
 
   @override
   void dispose() {
@@ -47,6 +58,7 @@ class _UsbPageState extends State<UsbPage> with SingleTickerProviderStateMixin {
   Widget build(BuildContext context) {
     // 强制模式开关会影响「下一步」是否跳过显示接口页。
     context.watch<AppTheme>();
+    context.watch<GuideSession>();
     final canScan = UsbMappingService.canScan;
     final displayInterfacesAvailable = displayInterfacesPageAvailable();
 
@@ -60,7 +72,7 @@ class _UsbPageState extends State<UsbPage> with SingleTickerProviderStateMixin {
       bottomBar: GuideStepFooter(
         onBack: () => context.go('/guide/ssdt'),
         backLabel: '上一步',
-        onNext: _goNext,
+        onNext: _utbMapSelected ? _goNext : null,
         nextLabel: displayInterfacesAvailable ? '下一步：显示接口' : '下一步：主题管理',
         extraSummary: [
           AppPill(
@@ -151,13 +163,29 @@ class _UsbPageState extends State<UsbPage> with SingleTickerProviderStateMixin {
                     const BoxConstraints(maxWidth: AppLayout.pageMaxWidth),
                 child: AppCard(
                   padding: EdgeInsets.zero,
-                  child: UsbMappingDialog(
-                    embedded: true,
-                    autoScan: widget.autoScan,
-                    title: '选择 USB 端口',
-                    initialDirectory: _initialDirectory(),
-                    onApplied: _apply,
-                  ),
+                  child: _usbDriverReady
+                      ? UsbMappingDialog(
+                          embedded: true,
+                          autoScan: widget.autoScan,
+                          title: '选择 USB 端口',
+                          defaultOutputDirectory:
+                              p.join(AppPaths.rootSync(), 'UTBMap'),
+                          initialDirectory: _initialDirectory(),
+                          onApplied: _apply,
+                        )
+                      : AppEmptyState(
+                          icon: Icons.usb_off_rounded,
+                          title: '尚未选择 USBToolBox',
+                          message: '定制 XHCI 需要先在设置向导中启用 USBToolBox 驱动；'
+                              '也可以直接选择一个已有的 UTBMap.kext。',
+                          actions: [
+                            FilledButton.icon(
+                              onPressed: () => context.go('/guide/wizard'),
+                              icon: const Icon(Icons.tune_rounded, size: 18),
+                              label: const Text('前往设置向导选择 USB 驱动'),
+                            ),
+                          ],
+                        ),
                 ),
               ),
             ),
@@ -219,12 +247,18 @@ class _UsbPageState extends State<UsbPage> with SingleTickerProviderStateMixin {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const AppInfoBanner(
-                  title: 'UTBMap.kext 已生成并自动选中',
-                  message: '生成的映射文件已加入 EFI，并自动启用 USBToolBox 驱动。'
-                      '确认无误后点击下一步继续。',
-                  tone: AppTone.success,
-                  icon: Icons.check_circle_outline_rounded,
+                AppInfoBanner(
+                  title: _utbMapSelected
+                      ? 'UTBMap.kext 已生成并自动选中'
+                      : 'UTBMap.kext 未选中',
+                  message: _utbMapSelected
+                      ? '生成的映射文件已加入 EFI，并自动启用 USBToolBox 驱动。'
+                          '确认无误后点击下一步继续。'
+                      : '勾选 UTBMap.kext 后才会写入 EFI，下一步按钮也会恢复可用。',
+                  tone: _utbMapSelected ? AppTone.success : AppTone.warning,
+                  icon: _utbMapSelected
+                      ? Icons.check_circle_outline_rounded
+                      : Icons.warning_amber_rounded,
                 ),
                 const SizedBox(height: AppSpacing.md),
                 AppSectionLabel('已选中的 KEXT'),
@@ -236,9 +270,12 @@ class _UsbPageState extends State<UsbPage> with SingleTickerProviderStateMixin {
                         name: 'UTBMap.kext',
                         description: _utbMapPath!,
                         mono: true,
+                        selected: _utbMapSelected,
+                        onSelectedChanged: _setUtbMapSelected,
                         onOpen: () => FileUtils.revealInFileExplorer(
                           File(_utbMapPath!).parent.path,
                         ),
+                        onSaveAs: _saveUtbMapAs,
                         onRemove: _clear,
                       ),
                       Divider(
@@ -265,7 +302,7 @@ class _UsbPageState extends State<UsbPage> with SingleTickerProviderStateMixin {
                     ),
                     const Spacer(),
                     FilledButton.icon(
-                      onPressed: _goNext,
+                      onPressed: _utbMapSelected ? _goNext : null,
                       icon: const Icon(Icons.arrow_forward_rounded, size: 18),
                       label: Text(nextLabel),
                     ),
@@ -315,7 +352,10 @@ class _UsbPageState extends State<UsbPage> with SingleTickerProviderStateMixin {
     editor.addKexts([ConfigKernel.UTBMap]);
     ConfigApplyInbox.push(service.configModel);
 
-    setState(() => _utbMapPath = path);
+    setState(() {
+      _utbMapPath = path;
+      _utbMapSelected = true;
+    });
     if (_tabs.index != 1) {
       _tabs.animateTo(1);
     }
@@ -328,11 +368,57 @@ class _UsbPageState extends State<UsbPage> with SingleTickerProviderStateMixin {
     final editor = ConfigModelEditor(service);
     editor.removeKexts([ConfigKernel.UTBMap]);
     ConfigApplyInbox.push(service.configModel);
-    setState(() => _utbMapPath = null);
+    setState(() {
+      _utbMapSelected = false;
+      _utbMapPath = null;
+    });
     if (_tabs.index != 0) {
       _tabs.animateTo(0);
     }
     showToast('已移除 UTBMap');
+  }
+
+  void _setUtbMapSelected(bool selected) {
+    if (!_hasUtbMap) return;
+    final service = ConfigService();
+    final editor = ConfigModelEditor(service);
+    if (selected) {
+      service.utbMapPath = _utbMapPath;
+      editor.replaceKexts(
+        USBWidget.choices,
+        [ConfigKernel.USBToolBox],
+      );
+      editor.addKexts([ConfigKernel.UTBMap]);
+    } else {
+      service.utbMapPath = null;
+      editor.removeKexts([ConfigKernel.UTBMap]);
+    }
+    ConfigApplyInbox.push(service.configModel);
+    setState(() => _utbMapSelected = selected);
+    showToast(selected ? '已选中 UTBMap.kext' : '已取消 UTBMap.kext');
+  }
+
+  Future<void> _saveUtbMapAs() async {
+    final path = _utbMapPath?.trim() ?? '';
+    if (path.isEmpty) return;
+    final directory = await FilePicker.platform.getDirectoryPath(
+      dialogTitle: '选择 UTBMap.kext 保存目录',
+    );
+    if (directory == null || directory.isEmpty || !mounted) return;
+    try {
+      final source = Directory(path);
+      final target = Directory(p.join(directory, 'UTBMap.kext'));
+      if (await target.exists()) {
+        await target.delete(recursive: true);
+      }
+      await FileUtils.copyDirectory(source, target);
+      if (mounted) {
+        showToast('已另存为 ${target.path}');
+        FileUtils.revealInFileExplorer(target.path);
+      }
+    } catch (error) {
+      if (mounted) showToast('另存为失败：$error');
+    }
   }
 
   void _goNext() {
@@ -347,14 +433,20 @@ class _KextResultRow extends StatelessWidget {
     required this.name,
     required this.description,
     this.mono = false,
+    this.selected = true,
+    this.onSelectedChanged,
     this.onOpen,
+    this.onSaveAs,
     this.onRemove,
   });
 
   final String name;
   final String description;
   final bool mono;
+  final bool selected;
+  final ValueChanged<bool>? onSelectedChanged;
   final VoidCallback? onOpen;
+  final VoidCallback? onSaveAs;
   final VoidCallback? onRemove;
 
   @override
@@ -369,11 +461,18 @@ class _KextResultRow extends StatelessWidget {
           );
     return ListTile(
       dense: true,
-      leading: Icon(
-        Icons.check_box_rounded,
-        size: 20,
-        color: AppPalette.of(context).success,
-      ),
+      leading: onSelectedChanged != null
+          ? Checkbox(
+              value: selected,
+              onChanged: (value) => onSelectedChanged!(value ?? false),
+            )
+          : Icon(
+              selected ? Icons.check_box_rounded : Icons.check_box_outline_blank,
+              size: 20,
+              color: selected
+                  ? AppPalette.of(context).success
+                  : theme.colorScheme.onSurfaceVariant,
+            ),
       title: Text(name),
       subtitle: Text(
         description,
@@ -390,16 +489,22 @@ class _KextResultRow extends StatelessWidget {
               onPressed: onOpen,
               icon: const Icon(Icons.folder_open_rounded, size: 18),
             ),
+          if (onSaveAs != null)
+            IconButton(
+              tooltip: '另存为',
+              onPressed: onSaveAs,
+              icon: const Icon(Icons.save_alt_rounded, size: 18),
+            ),
           if (onRemove != null)
             IconButton(
               tooltip: '移除 UTBMap',
               onPressed: onRemove,
               icon: const Icon(Icons.delete_outline_rounded, size: 18),
             ),
-          const AppPill(
-            '已选中',
-            tone: AppTone.success,
-            icon: Icons.check_rounded,
+          AppPill(
+            selected ? '已选中' : '未选中',
+            tone: selected ? AppTone.success : AppTone.neutral,
+            icon: selected ? Icons.check_rounded : Icons.remove_rounded,
           ),
         ],
       ),

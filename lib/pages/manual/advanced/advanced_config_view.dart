@@ -40,7 +40,7 @@ class AdvancedConfigView extends StatefulWidget {
 class _AdvancedConfigViewState extends State<AdvancedConfigView>
     with SingleTickerProviderStateMixin {
   /// 与设置向导保持一致的内容宽度。
-  static const double _contentMaxWidth = 960;
+  static const double _contentMaxWidth = AppLayout.pageMaxWidth;
 
   static const List<_SectionSpec> _sections = [
     // 分区名统一用中文；ACPI / NVRAM / UEFI 是 OpenCore 文档里的固定缩写，保留原文。

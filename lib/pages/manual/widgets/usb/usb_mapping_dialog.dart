@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:oktoast/oktoast.dart';
@@ -12,6 +14,7 @@ class UsbMappingDialog extends StatefulWidget {
     this.initialDirectory = '',
     this.embedded = false,
     this.autoScan = true,
+    this.defaultOutputDirectory = '',
     this.title = 'USB 定制',
     this.onApplied,
   });
@@ -23,6 +26,9 @@ class UsbMappingDialog extends StatefulWidget {
 
   /// 挂载后是否立即扫描本机端口。
   final bool autoScan;
+
+  /// 未手动选择目录时使用的默认输出目录，避免每次生成都弹保存框。
+  final String defaultOutputDirectory;
 
   final String title;
 
@@ -256,6 +262,13 @@ class _UsbMappingDialogState extends State<UsbMappingDialog> {
     }
 
     var directory = _outputDirectory.trim();
+    if (directory.isEmpty) {
+      directory = widget.defaultOutputDirectory.trim();
+      if (directory.isNotEmpty) {
+        await Directory(directory).create(recursive: true);
+        setState(() => _outputDirectory = directory);
+      }
+    }
     if (directory.isEmpty) {
       await _pickOutputDirectory();
       directory = _outputDirectory.trim();

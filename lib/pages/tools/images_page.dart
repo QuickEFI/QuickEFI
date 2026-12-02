@@ -55,6 +55,7 @@ class _ImagesPageState extends State<ImagesPage>
   String _writeStage = '';
   String? _rDrivePath;
   bool _elevated = true;
+  bool _dragging = false;
 
   @override
   void initState() {
@@ -177,6 +178,48 @@ class _ImagesPageState extends State<ImagesPage>
       _sourceFile = File(path);
       _localSource = true;
     });
+  }
+
+  Future<void> _burnMarketEntry(ImageMarketEntry entry) async {
+    File? file;
+    for (final item in _downloaded) {
+      if (p.basename(item.path) == entry.fileName) {
+        file = item;
+        break;
+      }
+    }
+    if (file == null) {
+      await _download(entry);
+      for (final item in _downloaded) {
+        if (p.basename(item.path) == entry.fileName) {
+          file = item;
+          break;
+        }
+      }
+    }
+    if (file == null) {
+      if (mounted) showToast('镜像尚未下载完成');
+      return;
+    }
+    if (!mounted) return;
+    _useForFlash(file);
+  }
+
+  void _handleDroppedImage(List<DropItem> files) {
+    if (files.isEmpty || _writing) return;
+    final path = files.first.path;
+    final lower = path.toLowerCase();
+    if (!const ['.dmg', '.iso', '.img', '.cdr', '.rdr', '.raw']
+        .any(lower.endsWith)) {
+      showToast('只支持 .dmg / .iso / .img / .cdr / .rdr / .raw');
+      return;
+    }
+    setState(() {
+      _dragging = false;
+      _sourceFile = File(path);
+      _localSource = true;
+    });
+    showToast('已选择 ${p.basename(path)}，请选择目标磁盘后开始写入');
   }
 
   void _useForFlash(File file) {
@@ -542,6 +585,7 @@ class _ImagesPageState extends State<ImagesPage>
                       progress:
                           _downloadingId == entry.id ? _downloadProgress : null,
                       onDownload: () => _download(entry),
+                      onBurn: () => _burnMarketEntry(entry),
                     ),
               ],
             ),
@@ -594,6 +638,69 @@ class _ImagesPageState extends State<ImagesPage>
                   ),
                   const SizedBox(height: AppSpacing.md),
                 ],
+                DropTarget(
+                  onDragEntered: (_) {
+                    if (!_dragging) setState(() => _dragging = true);
+                  },
+                  onDragExited: (_) => setState(() => _dragging = false),
+                  onDragDone: (details) => _handleDroppedImage(details.files),
+                  child: Container(
+                    padding: const EdgeInsets.all(AppSpacing.lg),
+                    decoration: BoxDecoration(
+                      color: _dragging
+                          ? palette.soft(palette.accent)
+                          : palette.surfaceMuted.withValues(alpha: 0.3),
+                      borderRadius: BorderRadius.circular(AppRadius.md),
+                      border: Border.all(
+                        color: _dragging ? palette.accent : palette.hairline,
+                        width: _dragging ? 1.4 : 1,
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          _dragging
+                              ? Icons.file_download_rounded
+                              : Icons.upload_file_rounded,
+                          size: 22,
+                          color: _dragging
+                              ? palette.accentStrong
+                              : theme.colorScheme.onSurfaceVariant,
+                        ),
+                        const SizedBox(width: AppSpacing.md),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                _dragging ? '松开以选择镜像' : '拖拽镜像到这里开始烧录',
+                                style: theme.textTheme.bodyMedium?.copyWith(
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                image == null
+                                    ? '支持 .dmg / .iso / .img / .cdr / .rdr / .raw'
+                                    : '当前：${p.basename(image.path)}',
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        if (image != null)
+                          AppPill(
+                            kind?.label ?? '镜像',
+                            tone: AppTone.success,
+                            icon: Icons.check_circle_outline_rounded,
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.sm),
                 AppSectionLabel(
                   '目标 U 盘',
                   trailing: TextButton.icon(
@@ -875,12 +982,14 @@ class _MarketImageRow extends StatelessWidget {
     required this.downloading,
     required this.progress,
     required this.onDownload,
+    required this.onBurn,
   });
 
   final ImageMarketEntry entry;
   final bool downloading;
   final double? progress;
   final VoidCallback onDownload;
+  final VoidCallback onBurn;
 
   @override
   Widget build(BuildContext context) {
@@ -928,6 +1037,12 @@ class _MarketImageRow extends StatelessWidget {
                   ],
                 ),
               ),
+              OutlinedButton.icon(
+                onPressed: downloading ? null : onBurn,
+                icon: const Icon(Icons.local_fire_department_outlined, size: 17),
+                label: const Text('烧录'),
+              ),
+              const SizedBox(width: AppSpacing.xs),
               FilledButton.icon(
                 onPressed: downloading ? null : onDownload,
                 icon: downloading

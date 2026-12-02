@@ -5,10 +5,12 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:oktoast/oktoast.dart';
 import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
+import 'package:quickefi/utils/app_paths.dart';
 import 'package:provider/provider.dart';
 import 'package:quickefi/application/guide/guide_session.dart';
 import 'package:quickefi/pages/guide/widgets/guide_step_footer.dart';
+import 'package:quickefi/pages/history/history_page.dart';
+import 'package:quickefi/pages/shared/widgets/app_tabs.dart';
 import 'package:quickefi/pages/hardware/widgets/efi_build_progress_dialog.dart';
 import 'package:quickefi/pages/shared/widgets/app_card.dart';
 import 'package:quickefi/pages/shared/widgets/app_frame.dart';
@@ -23,6 +25,7 @@ import 'package:quickefi/utils/config/services/config_session.dart';
 import 'package:quickefi/utils/config/support/macos_version.dart';
 import 'package:quickefi/utils/device_util.dart';
 import 'package:quickefi/utils/file_util.dart';
+import 'package:quickefi/utils/theme/oc_theme_service.dart';
 import 'package:quickefi/utils/storage/partition_service.dart';
 
 enum _TargetKind { directory, esp }
@@ -35,7 +38,10 @@ class GeneratePage extends StatefulWidget {
   State<GeneratePage> createState() => _GeneratePageState();
 }
 
-class _GeneratePageState extends State<GeneratePage> {
+class _GeneratePageState extends State<GeneratePage>
+    with SingleTickerProviderStateMixin {
+  late final TabController _tabs = TabController(length: 2, vsync: this);
+  int _tabIndex = 0;
   late final ConfigService _configService = ConfigService();
   late final GuideSession _session = context.read<GuideSession>();
 
@@ -52,6 +58,11 @@ class _GeneratePageState extends State<GeneratePage> {
   @override
   void initState() {
     super.initState();
+    _tabs.addListener(() {
+      if (mounted && _tabIndex != _tabs.index) {
+        setState(() => _tabIndex = _tabs.index);
+      }
+    });
     // 生成引导使用向导维护的 manual 配置，高级覆盖同样写在这个会话里。
     _configService.setConfigModelMode(ConfigModelMode.manual);
     if (Device.isWindows) {
@@ -59,6 +70,12 @@ class _GeneratePageState extends State<GeneratePage> {
       _checkElevated();
       _loadPartitions();
     }
+  }
+
+  @override
+  void dispose() {
+    _tabs.dispose();
+    super.dispose();
   }
 
   Future<void> _checkElevated() async {
@@ -131,8 +148,8 @@ class _GeneratePageState extends State<GeneratePage> {
       if (_target == _TargetKind.directory) {
         buildOutput = _configService.outputDirectory;
       } else {
-        final support = await getApplicationSupportDirectory();
-        buildOutput = p.join(support.path, 'guide_staging', 'EFI');
+        final support = await AppPaths.sub('guide_staging');
+        buildOutput = p.join(support, 'EFI');
         await Directory(buildOutput).create(recursive: true);
       }
 
@@ -225,6 +242,19 @@ class _GeneratePageState extends State<GeneratePage> {
     final advancedCount = _configService
         .advancedOverridesFor(ConfigModelMode.manual)
         .length;
+    final generic = model.platformInfo.generic;
+    final productName = generic?.systemProductName.trim() ?? '';
+    final hasCodes = (generic?.systemSerialNumber.trim().isNotEmpty ?? false) &&
+        (generic?.mlb.trim().isNotEmpty ?? false) &&
+        (generic?.systemUUID.trim().isNotEmpty ?? false);
+    final kextCount = model.kernel.kernelKexts
+        .where((kext) => kext.enabled)
+        .length;
+    final themeLabel = _session.themeId == OcThemeService.builtInId
+        ? '内置 GoldenGate'
+        : (_session.themeVariant.trim().isEmpty
+            ? '内置 GoldenGate'
+            : _session.themeVariant);
 
     return AppPageShell(
       title: '生成引导',
@@ -233,7 +263,17 @@ class _GeneratePageState extends State<GeneratePage> {
         _configService.platformInfoFor(model),
         tone: AppTone.neutral,
       ),
-      bottomBar: GuideStepFooter(
+      tabs: AppTabs(
+        variant: AppTabVariant.underline,
+        controller: _tabs,
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.pageGutter),
+        tabs: const [
+          Tab(text: '生成'),
+          Tab(text: '历史记录'),
+        ],
+      ),
+      bottomBar: _tabIndex == 0
+          ? GuideStepFooter(
         onBack: () => context.go('/guide/advanced'),
         backLabel: '上一步',
         onPrimary: _busy ? null : _generate,
@@ -249,8 +289,12 @@ class _GeneratePageState extends State<GeneratePage> {
           ),
         ],
         hint: '生成时会应用平台配置、SSDT、UTBMap、EDID 与主题',
-      ),
-      body: ListView(
+      )
+          : null,
+      body: TabBarView(
+        controller: _tabs,
+        children: [
+          ListView(
         padding: const EdgeInsets.fromLTRB(
           AppSpacing.pageGutter,
           0,
@@ -276,6 +320,12 @@ class _GeneratePageState extends State<GeneratePage> {
                         ? '未定制'
                         : '已应用 UTBMap',
                     'EDID': edidCount == 0 ? '未注入' : '$edidCount 个接口已注入',
+                    '机型': productName.isEmpty ? '未设置' : productName,
+                    'SMBIOS': productName.isEmpty
+                        ? '未设置机型'
+                        : '$productName · ${hasCodes ? '五码已生成' : '五码未生成'}',
+                    'KEXT': '$kextCount 个启用',
+                    '主题': themeLabel,
                     '高级配置': advancedCount == 0
                         ? '未做手工修改'
                         : '$advancedCount 处覆盖将写入',
@@ -468,6 +518,9 @@ class _GeneratePageState extends State<GeneratePage> {
               ),
             ),
           ),
+        ],
+      ),
+          const HistoryPage(embedded: true),
         ],
       ),
     );

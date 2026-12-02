@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
+import 'package:quickefi/utils/app_paths.dart';
 import 'package:quickefi/utils/config/build/efi_build_options.dart';
 import 'package:quickefi/utils/config/models/acpi/acpi_add_item.dart';
 import 'package:quickefi/utils/config/services/config_service.dart';
@@ -43,9 +43,12 @@ class GuideSession extends ChangeNotifier {
   /// 配置模型被修改后调用；只有平台/系统版本变化时才重算 SSDT 基础项。
   void onModelChanged() {
     final signature = _signatureOfModel();
-    if (signature == _platformSignature) return;
-    _platformSignature = signature;
-    _reselectCatalog();
+    final platformChanged = signature != _platformSignature;
+    if (platformChanged) {
+      _platformSignature = signature;
+      _reselectCatalog();
+    }
+    // 平台之外（SMBIOS、Kext、主题等）的修改也要让汇总页实时刷新。
     notifyListeners();
   }
 
@@ -97,8 +100,8 @@ class GuideSession extends ChangeNotifier {
       await Directory(_stagingDirectory).create(recursive: true);
       return _stagingDirectory;
     }
-    final support = await getApplicationSupportDirectory();
-    _stagingDirectory = p.join(support.path, 'guide_staging', 'ACPI');
+    final support = await AppPaths.sub('guide_staging');
+    _stagingDirectory = p.join(support, 'ACPI');
     await Directory(_stagingDirectory).create(recursive: true);
     return _stagingDirectory;
   }
@@ -233,10 +236,13 @@ class GuideSession extends ChangeNotifier {
   String? get themeOverlayResources => _themeOverlay;
 
   Future<void> applyTheme(OcThemeInfo theme) async {
+    final previousJson = _configService.configModel.toJson();
     _themeId = theme.id;
     _themeOverlay = theme.builtIn ? null : theme.resourcesDirectory;
     _themeVariant = theme.variant.trim().isEmpty ? theme.id : theme.variant;
     _configService.configModel.misc.miscBoot.pickerVariant = _themeVariant;
+    // 主题页的选择优先于高级配置里的旧 PickerVariant 覆盖。
+    _configService.clearAdvancedOverridesForChanges(previousJson);
     SpUtil.putString(Constant.guideThemeId, theme.id);
     notifyListeners();
   }

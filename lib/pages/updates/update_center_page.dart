@@ -424,13 +424,6 @@ class _UpdateCenterPageState extends State<UpdateCenterPage> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        AppInfoBanner(
-                          message: '更新文件保存在应用数据目录，生成 EFI 时优先替换内置资源；'
-                              '可随时恢复内置版本。',
-                          tone: AppTone.accent,
-                          icon: Icons.layers_outlined,
-                        ),
-                        const SizedBox(height: AppSpacing.md),
                         _buildOpenCorePanel(context),
                         const SizedBox(height: AppSpacing.lg),
                         _buildKextPanel(context),
@@ -601,47 +594,54 @@ class _UpdateCenterPageState extends State<UpdateCenterPage> {
         release != null &&
         release.version == _bundledOcVersion;
 
-    final trailing = Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        _versionPill('内建', _bundledOcVersion),
+    final versionPills = <Widget>[
+      _versionPill('内建', _bundledOcVersion),
+      const SizedBox(width: 4),
+      _versionPill(
+        '已安装',
+        installed ?? '内置',
+        tone: installed == null ? AppTone.neutral : AppTone.accent,
+      ),
+      if (latest.isNotEmpty) ...[
         const SizedBox(width: 4),
-        _versionPill(
-          '已安装',
-          installed ?? '内置',
-          tone: installed == null ? AppTone.neutral : AppTone.accent,
-        ),
-        if (latest.isNotEmpty) ...[
-          const SizedBox(width: 4),
-          _versionPill('最新', latest, tone: AppTone.success),
-        ],
-        const SizedBox(width: 4),
-        const InfoDot(
-          message: '安装后替换 BOOTx64.efi、OpenCore.efi、Drivers、Tools 与官方 Sample.plist 模板；'
-              '不会改动已生成的 config.plist 与 Resources 主题。',
-          size: 13,
-        ),
+        _versionPill('最新', latest, tone: AppTone.success),
       ],
-    );
+      const SizedBox(width: 4),
+      const InfoDot(
+        message: '安装后替换 BOOTx64.efi、OpenCore.efi、Drivers、Tools 与官方 Sample.plist 模板；'
+            '不会改动已生成的 config.plist 与 Resources 主题。',
+        size: 13,
+      ),
+    ];
 
     if (_ocReleases.isEmpty) {
       return _UpdatePanel(
         index: '01',
         title: 'OpenCore',
-        trailing: trailing,
         children: [
-          _UpdateRow(
-            label: '发布版本',
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
+          Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.md,
+              vertical: AppSpacing.sm + 2,
+            ),
+            child: Wrap(
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: AppSpacing.sm,
+              runSpacing: AppSpacing.xs,
               children: [
+                Text(
+                  '发布版本',
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                ),
+                ...versionPills,
                 Text(
                   _checking ? '正在获取…' : '尚未获取发布列表',
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
                         color: Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
                 ),
-                const SizedBox(width: AppSpacing.sm),
                 TextButton(
                   onPressed: _checking ? null : _refreshOpenCore,
                   child: const Text('获取'),
@@ -656,13 +656,23 @@ class _UpdateCenterPageState extends State<UpdateCenterPage> {
     return _UpdatePanel(
       index: '01',
       title: 'OpenCore',
-      trailing: trailing,
       children: [
-        _UpdateRow(
-          label: '发布版本',
+        Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.md,
+            vertical: AppSpacing.sm,
+          ),
           child: Row(
-            mainAxisSize: MainAxisSize.min,
             children: [
+              Text(
+                '发布版本',
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              ...versionPills,
+              const Spacer(),
               SizedBox(
                 width: 160,
                 height: 32,

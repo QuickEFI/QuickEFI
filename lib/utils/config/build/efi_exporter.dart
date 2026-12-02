@@ -178,11 +178,17 @@ class EfiExporter {
         fileName: '${draft.efiName}-${timestamp.yyyy_MM_dd_HH_mm_ss()}',
       );
 
+      final persisted = draft.persistedModel;
       final historyModel = HistoryModel(
         path: join(historyDirectory, draft.efiName),
         name: draft.efiName,
         fileName: draft.efiName,
         timestamp: timestamp,
+        platform: configService.platformInfoFor(persisted),
+        smbios: persisted.platformInfo.generic?.systemProductName ?? '',
+        kextCount: persisted.kernel.kernelKexts
+            .where((kext) => kext.enabled)
+            .length,
       );
       configService.historyModels?.add(historyModel);
       SpUtil.putObjectList(

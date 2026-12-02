@@ -1,5 +1,7 @@
 import 'dart:convert';
+import 'dart:io';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:oktoast/oktoast.dart';
@@ -10,7 +12,7 @@ import 'package:quickefi/pages/hardware/widgets/efi_build_progress_dialog.dart';
 import 'package:quickefi/pages/manual/manual_page.dart';
 import 'package:quickefi/pages/history/history_event_notifier.dart';
 import 'package:quickefi/pages/history/model/history_model.dart';
-import 'package:quickefi/pages/history/widgets/history_widget.dart';
+import 'package:quickefi/pages/shared/widgets/app_card.dart';
 import 'package:quickefi/pages/shared/widgets/app_frame.dart';
 import 'package:quickefi/pages/shared/widgets/app_ui.dart';
 import 'package:quickefi/utils/app_design.dart';
@@ -27,7 +29,10 @@ import 'package:sp_util/sp_util.dart';
 
 /// 历史记录
 class HistoryPage extends StatefulWidget {
-  const HistoryPage({super.key});
+  const HistoryPage({super.key, this.embedded = false});
+
+  /// 嵌入到生成引导的第二个 Tab 时不再套页面骨架。
+  final bool embedded;
 
   @override
   State<HistoryPage> createState() => HistoryPageState();
@@ -315,6 +320,15 @@ class HistoryPageState extends State<HistoryPage> {
       );
     }
 
+    if (widget.embedded) {
+      return Column(
+        children: [
+          _buildToolbar(),
+          Expanded(child: _buildBody()),
+        ],
+      );
+    }
+
     return AppPageShell(
       title: '历史记录',
       icon: Icons.history_rounded,
@@ -493,6 +507,29 @@ class HistoryPageState extends State<HistoryPage> {
     );
   }
 
+  Future<void> _exportConfigModel(HistoryModel historyModel) async {
+    final ConfigModel model;
+    try {
+      model = await loadConfigModel(historyModel);
+    } catch (_) {
+      if (mounted) showToast('无法读取该历史配置');
+      return;
+    }
+    final safeName = p.basename(historyModel.name).replaceAll('.', '_');
+    final path = await FilePicker.platform.saveFile(
+      dialogTitle: '导出 configModel',
+      fileName: '$safeName.json',
+      type: FileType.custom,
+      allowedExtensions: const ['json'],
+    );
+    if (path == null || path.isEmpty) return;
+    await File(path).writeAsString(
+      const JsonEncoder.withIndent('  ').convert(model.toJson()),
+      flush: true,
+    );
+    if (mounted) showToast('已导出到 $path');
+  }
+
   Widget _buildBody() {
     if (_loading) {
       return const Center(
@@ -532,7 +569,7 @@ class HistoryPageState extends State<HistoryPage> {
 
     return Scrollbar(
       controller: _historyScrollController,
-      child: GridView.builder(
+      child: ListView.separated(
         controller: _historyScrollController,
         padding: const EdgeInsets.fromLTRB(
           AppSpacing.pageGutter,
@@ -540,26 +577,146 @@ class HistoryPageState extends State<HistoryPage> {
           AppSpacing.pageGutter,
           AppSpacing.xl,
         ),
-        gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-          maxCrossAxisExtent: 340,
-          mainAxisExtent: 128,
-          crossAxisSpacing: 10,
-          mainAxisSpacing: 10,
-        ),
         itemCount: models.length,
+        separatorBuilder: (_, __) => const SizedBox(height: AppSpacing.sm),
         itemBuilder: (context, index) {
           final historyModel = models[index];
           return KeyedSubtree(
             key: ValueKey(_historyStorageName(historyModel)),
-            child: HistoryWidget(
+            child: _HistoryListRow(
               historyModel: historyModel,
-              onChanged: gotoManualPage,
-              onDelete: deleteHistory,
-              onExport: exportEFI,
-              onUpdate: updateHistoryModel,
+              onContinue: () => gotoManualPage(historyModel),
+              onRegenerate: () => exportEFI(historyModel),
+              onExportConfig: () => _exportConfigModel(historyModel),
+              onDelete: () => deleteHistory(historyModel),
             ),
           );
         },
+      ),
+    );
+  }
+}
+
+class _HistoryListRow extends StatelessWidget {
+  const _HistoryListRow({
+    required this.historyModel,
+    required this.onContinue,
+    required this.onRegenerate,
+    required this.onExportConfig,
+    required this.onDelete,
+  });
+
+  final HistoryModel historyModel;
+  final VoidCallback onContinue;
+  final VoidCallback onRegenerate;
+  final VoidCallback onExportConfig;
+  final VoidCallback onDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final palette = AppPalette.of(context);
+    final meta = [
+      if (historyModel.platform.trim().isNotEmpty) historyModel.platform,
+      if (historyModel.smbios.trim().isNotEmpty)
+        '机型 ${historyModel.smbios}',
+      if (historyModel.kextCount > 0) '${historyModel.kextCount} 个 KEXT',
+    ].join(' · ');
+    return AppCard(
+      padding: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.md),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: palette.soft(palette.accent),
+                borderRadius: BorderRadius.circular(AppRadius.sm),
+              ),
+              child: Icon(
+                Icons.history_rounded,
+                size: 20,
+                color: palette.accentStrong,
+              ),
+            ),
+            const SizedBox(width: AppSpacing.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    historyModel.name.isEmpty
+                        ? historyModel.fileName
+                        : historyModel.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    meta.isEmpty ? '旧版记录' : meta,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    historyModel.timestamp == 0
+                        ? '时间未知'
+                        : historyModel.timestamp.yyyy_MM_dd_HHmmss(),
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  if (historyModel.note.trim().isNotEmpty) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      historyModel.note,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.labelSmall,
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(width: AppSpacing.md),
+            Wrap(
+              spacing: AppSpacing.xs,
+              runSpacing: AppSpacing.xs,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                TextButton.icon(
+                  onPressed: onContinue,
+                  icon: const Icon(Icons.edit_outlined, size: 16),
+                  label: const Text('继续编辑'),
+                ),
+                OutlinedButton.icon(
+                  onPressed: onRegenerate,
+                  icon: const Icon(Icons.refresh_rounded, size: 16),
+                  label: const Text('重新生成'),
+                ),
+                TextButton.icon(
+                  onPressed: onExportConfig,
+                  icon: const Icon(Icons.file_download_outlined, size: 16),
+                  label: const Text('导出'),
+                ),
+                IconButton(
+                  tooltip: '删除记录',
+                  onPressed: onDelete,
+                  icon: const Icon(Icons.delete_outline_rounded, size: 18),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }

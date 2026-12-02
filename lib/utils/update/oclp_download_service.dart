@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
+import 'package:quickefi/utils/app_paths.dart';
 import 'package:quickefi/utils/update/github_releases.dart';
 import 'package:quickefi/utils/update/update_http.dart';
 
@@ -37,8 +37,7 @@ class OclpDownloadService {
   }
 
   static Future<Directory> _root() async {
-    final support = await getApplicationSupportDirectory();
-    return Directory(p.join(support.path, 'oclp'));
+    return Directory(await AppPaths.sub('oclp'));
   }
 
   static Future<File> fileFor(

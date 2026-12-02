@@ -45,7 +45,7 @@ void main() {
     expect(navTitleBarLabel('/settings'), '偏好设置');
   });
 
-  test('高级配置排在主题管理之后，生成引导排在历史记录之前', () {
+  test('高级配置排在主题管理之后，历史记录并入生成引导', () {
     final paths = guideNavGroup.entries.map((entry) => entry.path).toList();
     expect(
       paths.indexOf('/guide/theme'),
@@ -55,9 +55,6 @@ void main() {
       paths.indexOf('/guide/advanced'),
       lessThan(paths.indexOf('/guide/generate')),
     );
-    expect(
-      paths.indexOf('/guide/generate'),
-      lessThan(paths.indexOf('/guide/history')),
-    );
+    expect(paths, isNot(contains('/guide/history')));
   });
 }

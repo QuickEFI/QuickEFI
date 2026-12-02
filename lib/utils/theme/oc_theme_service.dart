@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
+import 'package:quickefi/utils/app_paths.dart';
 import 'package:quickefi/utils/asset_util.dart';
 import 'package:quickefi/utils/file_util.dart';
 import 'package:quickefi/utils/log/log.dart';
@@ -226,8 +226,7 @@ class OcThemeService {
   );
 
   static Future<Directory> root() async {
-    final support = await getApplicationSupportDirectory();
-    final dir = Directory(p.join(support.path, 'themes'));
+    final dir = Directory(await AppPaths.sub('themes'));
     await dir.create(recursive: true);
     return dir;
   }
