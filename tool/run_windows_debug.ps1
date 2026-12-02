@@ -173,6 +173,13 @@ function Resolve-WindowsSdk {
     return $null
 }
 
+# 统一成小写、正斜杠，便于比较 CMake/Flutter 生成文件里写死的路径
+function ConvertTo-ComparablePath {
+    param([string]$Text)
+    if (-not $Text) { return '' }
+    return $Text.Replace('\\', '/').Replace('\', '/').ToLowerInvariant()
+}
+
 Write-Host "QuickEFI Windows $Configuration" -ForegroundColor White
 
 Write-Step '定位构建工具链'
@@ -252,10 +259,44 @@ $env:LIB = @(
     (Join-Path $sdkRoot "Lib\$sdkVersion\um\x64")
 ) -join ';'
 
-Write-Step '检查 Windows 插件目录联接'
+Write-Step '检查 Flutter 生成配置'
 
+$generatedConfig = Join-Path $repoRoot 'windows\flutter\ephemeral\generated_config.cmake'
 $depsFile = Join-Path $repoRoot '.flutter-plugins-dependencies'
 $linkRoot = Join-Path $repoRoot 'windows\flutter\ephemeral\.plugin_symlinks'
+
+# generated_config.cmake 由 flutter build 写入，里面写死了工程绝对路径；
+# 工程目录改名或移动后必须重新生成，否则 flutter_assemble 会在旧路径上失败。
+$configStale = $true
+if (Test-Path $generatedConfig) {
+    $configText = ConvertTo-ComparablePath (Get-Content -Path $generatedConfig -Raw -Encoding UTF8)
+    $configStale = -not $configText.Contains((ConvertTo-ComparablePath $repoRoot))
+}
+
+if ($configStale) {
+    Write-Info 'generated_config.cmake 缺失或指向旧路径，重新生成 Flutter 配置'
+    Push-Location $repoRoot
+    try {
+        & (Join-Path $flutterRoot 'bin\flutter.bat') build windows "--$($Configuration.ToLowerInvariant())" --config-only
+    } finally {
+        Pop-Location
+    }
+
+    # 未安装 Visual Studio C++ 工作负载时，flutter 写完配置后仍会以非零码退出，
+    # 因此这里以配置文件内容是否已更新为准。
+    $regenerated = $false
+    if (Test-Path $generatedConfig) {
+        $configTextAfter = ConvertTo-ComparablePath (Get-Content -Path $generatedConfig -Raw -Encoding UTF8)
+        $regenerated = $configTextAfter.Contains((ConvertTo-ComparablePath $repoRoot))
+    }
+    if (-not $regenerated) {
+        Write-Fail '无法生成 windows/flutter/ephemeral/generated_config.cmake，请手动执行：flutter build windows --config-only'
+        exit 1
+    }
+    Write-Info 'Flutter 配置已更新'
+}
+
+Write-Step '检查 Windows 插件目录联接'
 
 if (Test-Path $depsFile) {
     $deps = Get-Content -Raw -Encoding UTF8 $depsFile | ConvertFrom-Json
@@ -284,12 +325,6 @@ if (Test-Path $depsFile) {
     Write-Info '未找到 .flutter-plugins-dependencies，跳过（请确认已执行 flutter pub get）'
 }
 
-$generatedConfig = Join-Path $repoRoot 'windows\flutter\ephemeral\generated_config.cmake'
-if (-not (Test-Path $generatedConfig)) {
-    Write-Fail '缺少 windows/flutter/ephemeral/generated_config.cmake，请先执行 flutter pub get'
-    exit 1
-}
-
 Write-Step "停止正在运行的 $exeName"
 
 $running = @(Get-Process -Name 'quickefi' -ErrorAction SilentlyContinue)
@@ -304,7 +339,42 @@ if ($running.Count -gt 0) {
 }
 
 $cacheFile = Join-Path $buildDir 'CMakeCache.txt'
-if ($Reconfigure -or -not (Test-Path $cacheFile)) {
+$markerFile = Join-Path $buildDir '.quickefi-build-root'
+$depsDir = Join-Path $buildDir '_deps'
+
+# CMake 的生成物里写死了绝对路径，工程目录被改名或移动后旧构建目录必然失效
+# （报错形如 “current CMakeCache.txt directory ... is different”）。
+# 标记文件记录上次配置时的工程路径，缺失或不一致即判定为失效并重建。
+$cachedRoot = ''
+if (Test-Path $markerFile) {
+    $cachedRoot = (Get-Content -Path $markerFile -Raw -Encoding UTF8).Trim()
+}
+$cacheStale = (Test-Path $buildDir) -and (($cachedRoot -ne $repoRoot) -or $configStale)
+
+if ($cacheStale) {
+    Write-Step '清理失效的 CMake 缓存'
+    Write-Info '构建目录记录的工程路径与当前不一致，将重新配置并编译'
+
+    if (-not $buildDir.StartsWith($repoRoot, [System.StringComparison]::OrdinalIgnoreCase)) {
+        Write-Fail "构建目录不在工程内，拒绝自动清理：$buildDir"
+        exit 1
+    }
+
+    Get-ChildItem $buildDir -Force |
+        Where-Object { $_.Name -ne '_deps' } |
+        Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
+
+    # 依赖目录（FetchContent 等）同样写死了路径，清掉缓存但保留已下载的文件
+    if (Test-Path $depsDir) {
+        foreach ($dep in Get-ChildItem $depsDir -Directory -Force) {
+            Remove-Item (Join-Path $dep.FullName 'CMakeCache.txt') -Force -ErrorAction SilentlyContinue
+            Remove-Item (Join-Path $dep.FullName 'CMakeFiles') -Recurse -Force -ErrorAction SilentlyContinue
+        }
+        Write-Info '已保留 _deps 中下载好的依赖，无需重新下载'
+    }
+}
+
+if ($Reconfigure -or $cacheStale -or -not (Test-Path $cacheFile)) {
     Write-Step '配置 CMake 工程'
     if (-not (Test-Path $buildDir)) {
         New-Item -ItemType Directory -Path $buildDir -Force | Out-Null
@@ -319,6 +389,8 @@ if ($Reconfigure -or -not (Test-Path $cacheFile)) {
         Write-Fail 'CMake 配置失败'
         exit 1
     }
+
+    Set-Content -Path $markerFile -Value $repoRoot -Encoding UTF8
 }
 
 Write-Step "编译 ($Configuration)"
