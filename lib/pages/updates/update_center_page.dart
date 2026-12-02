@@ -356,11 +356,11 @@ class _UpdateCenterPageState extends State<UpdateCenterPage> {
     return KextUpdateCatalog.entries.where((entry) {
       final latest = _latestKexts[entry.id];
       if (latest == null) return false;
-      // 滚动构建（nightly 包）没有可比版本号，总是允许重新安装。
-      if (entry.isRolling) return true;
       final current = _installedVersions[entry.id]?.isNotEmpty == true
           ? _installedVersions[entry.id]!
           : _bundledVersions[entry.id] ?? '';
+      // 滚动构建（nightly 包）没有可比版本号，装过同一标记后就不再提示更新。
+      if (entry.isRolling) return current != latest.version;
       if (current.isEmpty || current == '混合') return true;
       return _compareVersions(latest.version, current) > 0;
     }).toList();
@@ -877,9 +877,9 @@ class _UpdateCenterPageState extends State<UpdateCenterPage> {
     final bundled = _bundledVersions[entry.id] ?? '';
     final current = installed.isNotEmpty ? installed : bundled;
     final hasUpdate = latest != null &&
-        (entry.isRolling ||
-            current.isEmpty ||
-            _compareVersions(latest.version, current) > 0);
+        (entry.isRolling
+            ? current != latest.version
+            : current.isEmpty || _compareVersions(latest.version, current) > 0);
     final isInstalling = _installingEntry == entry.id;
 
     return _UpdateRow(
