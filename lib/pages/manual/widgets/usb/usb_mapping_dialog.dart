@@ -11,6 +11,7 @@ class UsbMappingDialog extends StatefulWidget {
     super.key,
     this.initialDirectory = '',
     this.embedded = false,
+    this.autoScan = true,
     this.title = 'USB 定制',
     this.onApplied,
   });
@@ -19,6 +20,9 @@ class UsbMappingDialog extends StatefulWidget {
 
   /// 嵌入页面时不再套 Dialog，直接铺满可用高度。
   final bool embedded;
+
+  /// 挂载后是否立即扫描本机端口。
+  final bool autoScan;
 
   final String title;
 
@@ -53,7 +57,7 @@ class _UsbMappingDialogState extends State<UsbMappingDialog> {
   void initState() {
     super.initState();
     _outputDirectory = widget.initialDirectory.trim();
-    _scan();
+    if (widget.autoScan) _scan();
   }
 
   Future<void> _scan() async {
@@ -300,7 +304,7 @@ class _UsbMappingDialogState extends State<UsbMappingDialog> {
 
     final content = ConstrainedBox(
       constraints: widget.embedded
-          ? const BoxConstraints(maxWidth: 960)
+          ? const BoxConstraints()
           : const BoxConstraints(maxWidth: 920, maxHeight: 720),
       child: Column(
           mainAxisSize: MainAxisSize.min,
