@@ -150,6 +150,22 @@ const NavGroup toolsNavGroup = NavGroup(
       shortTitle: '镜像',
     ),
     NavEntry(
+      path: '/tools/reims',
+      title: 'Reims-Go',
+      icon: FluentIcons.virtual_network,
+      section: NavSection.tools,
+      shortTitle: 'Reims',
+      visible: reimsGoPageAvailable,
+    ),
+    NavEntry(
+      path: '/tools/stela',
+      title: 'StelaMod',
+      icon: FluentIcons.rocket,
+      section: NavSection.tools,
+      shortTitle: 'Stela',
+      visible: stelaPageAvailable,
+    ),
+    NavEntry(
       path: '/tools/oclp',
       title: 'OCLP补丁',
       icon: FluentIcons.publish_course,

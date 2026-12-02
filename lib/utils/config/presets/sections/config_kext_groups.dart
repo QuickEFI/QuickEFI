@@ -157,9 +157,30 @@ class ConfigKextGroups {
     ],
   );
 
+  static final garnet = KextGroup(
+    id: 'garnet_rdna4',
+    title: 'Garnet (AMD RDNA 4 / RX 9000 系列)',
+    description:
+        'AMD Radeon RX 9000 系列(RDNA 4)的 macOS 26 显卡驱动.工具内置的是 OpenCore 侧 Full-BAR 兼容 kext,驱动本体需用 Garnet.app 安装到辅助内核集合;勾选后会自动移除 WhateverGreen/NootRX/NootedRed,并设置 csr-active-config=03080000',
+    kexts: [
+      ConfigKernel.GarnetPCIBarCompat,
+    ],
+  );
+
+  static final nootedRed = KextGroup(
+    id: 'nootedred_apu',
+    title: 'NootedRed (AMD Ryzen APU 核显)',
+    description:
+        '为 AMD Ryzen APU 核显(Vega/Renoir/Cezanne/Rembrandt/Phoenix 等)提供图形加速与显示输出.需要 Lilu,与 WhateverGreen/NootRX/Garnet 互斥;安装阶段默认关闭,系统装好后由 config-after-post.plist 启用',
+    kexts: [
+      ConfigKernel.NootedRed,
+    ],
+  );
+
   static final graphicsGroups = [
     whateverXe,
     wtlIntelGfx,
+    garnet,
   ];
 
   static final simpleBcm = KextGroup(

@@ -51,6 +51,30 @@ class _IgpuSectionViewState extends State<IgpuSectionView> {
               'raptor_lake_refresh',
             }.contains(model.platformCode);
 
+        if (configService.isAMD && !configService.isHEDT) {
+          return RepaintBoundary(
+            child: _AmdApuCard(
+              selectedKexts: configService.selectedKexts(model),
+              onChanged: (selected) {
+                controller.updateIgpu((editor) {
+                  editor.setUsesRyzenGpu(selected.isNotEmpty);
+                  if (selected.isNotEmpty) {
+                    editor.replaceKexts(
+                      [
+                        ConfigKernel.WhateverGreen,
+                        ConfigKernel.NootRX,
+                        ConfigKernel.GarnetPCIBarCompat,
+                      ],
+                      const [],
+                    );
+                    editor.addKexts([ConfigKernel.Lilu]);
+                  }
+                });
+              },
+            ),
+          );
+        }
+
         if (!configService.showIGPU) {
           if (!showWhateverXe) {
             if (!_forceEdit) {
@@ -220,6 +244,7 @@ class _DgpuSectionViewState extends State<DgpuSectionView> {
         return RepaintBoundary(
           child: DgpuWidget(
             embedded: widget.embedded,
+            darwinMajorVersion: model.darwinMajorVersion,
             nootRXSelected: controller.configService.useNootRXKext,
             nvidiaSelected: BootArgsAccessor.contains(
               model,
@@ -254,6 +279,18 @@ class _DgpuSectionViewState extends State<DgpuSectionView> {
                 editor.replaceKexts(
                   [ConfigKernel.NootRX],
                   selected ? [ConfigKernel.NootRX] : [],
+                );
+              });
+            },
+            onGarnetChanged: (selected) {
+              controller.update((editor) {
+                editor.replaceKexts(
+                  [
+                    ConfigKernel.GarnetPCIBarCompat,
+                    ConfigKernel.NootRX,
+                    ConfigKernel.NootedRed,
+                  ],
+                  selected ? [ConfigKernel.GarnetPCIBarCompat] : [],
                 );
               });
             },
@@ -292,6 +329,58 @@ class _DgpuSectionViewState extends State<DgpuSectionView> {
   }
 }
 
+/// AMD Ryzen APU 核显：NootedRed。
+class _AmdApuCard extends StatelessWidget {
+  const _AmdApuCard({
+    required this.selectedKexts,
+    required this.onChanged,
+  });
+
+  final List<KernelKext> selectedKexts;
+  final ValueChanged<List<KernelKext>> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return TitleCard(
+      title: '核显驱动:',
+      subTitle: '(AMD Ryzen APU)',
+      initiallyExpanded: true,
+      content: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: CustomLinkButton(
+          url: 'https://git.chefkiss.dev/AppleHax/NootedRed/releases',
+          buttonText: '获取 NootedRed（ChefKiss）',
+          icon: Icons.open_in_new_rounded,
+        ),
+      ),
+      expander: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(10, 0, 10, 8),
+            child: Text(
+              'NootedRed 为 AMD Ryzen APU 核显（Vega/Renoir/Cezanne/Rembrandt/Phoenix 等）提供图形加速与显示输出。'
+              '选中后会自动加入 Lilu，并移除 WhateverGreen/NootRX/Garnet；安装阶段默认保持关闭，'
+              '系统装好后由 EFI 目录下的 config-after-post.plist 启用，避免首次安装卡住。',
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Colors.grey[600],
+                    height: 1.4,
+                  ),
+            ),
+          ),
+          KextGroupChoiceList(
+            choices: [ConfigKextGroups.nootedRed],
+            selectedKexts: selectedKexts,
+            isMultipleSelection: false,
+            layout: ChoiceListLayout.list,
+            onChanged: onChanged,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// 11 代及以上 Intel 核显：WhateverXe（原生 TGL 驱动适配）。
 class _WhateverXeCard extends StatelessWidget {
   const _WhateverXeCard({
@@ -327,9 +416,9 @@ class _WhateverXeCard extends StatelessWidget {
               '与 csr-active-config=03080000. 安装系统后还需手动安装 WhateverXe Graphics 显卡包。'
               'Rocket Lake-S 的显示控制目前仍需额外支持。',
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: Colors.grey[600],
-                height: 1.4,
-              ),
+                    color: Colors.grey[600],
+                    height: 1.4,
+                  ),
             ),
           ),
           KextGroupChoiceList(

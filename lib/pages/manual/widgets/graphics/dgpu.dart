@@ -10,21 +10,27 @@ class DgpuWidget extends StatefulWidget {
   const DgpuWidget({
     super.key,
     this.onNootRXChanged,
+    this.onGarnetChanged,
     this.onNvidiaChanged,
     this.onFakeGPUChanged,
     this.nootRXSelected = false,
     this.nvidiaSelected = false,
     this.onApplyNvidiaDriver,
     this.embedded = false,
+    this.darwinMajorVersion = 0,
   });
 
   final ValueChanged<bool>? onNootRXChanged;
+  final ValueChanged<bool>? onGarnetChanged;
   final ValueChanged<bool>? onNvidiaChanged;
   final Function(String, String)? onFakeGPUChanged;
   final bool nootRXSelected;
   final bool nvidiaSelected;
   final ValueChanged<bool>? onApplyNvidiaDriver;
   final bool embedded;
+
+  /// 当前目标的 Darwin 主版本，用来挑选主驱动包或旧系统套件。
+  final int darwinMajorVersion;
 
   @override
   State<DgpuWidget> createState() => _DgpuWidgetState();
@@ -53,12 +59,14 @@ class _DgpuWidgetState extends State<DgpuWidget> with TickerProviderStateMixin {
             selected: widget.nvidiaSelected,
             onChanged: widget.onNvidiaChanged,
             onApplyDriverConfig: widget.onApplyNvidiaDriver,
+            darwinMajorVersion: widget.darwinMajorVersion,
           ),
         ),
         StateKeepContainer(
           child: _AmdPage(
             nootRXSelected: widget.nootRXSelected,
             onNootRXChanged: widget.onNootRXChanged,
+            onGarnetChanged: widget.onGarnetChanged,
             onFakeGPUChanged: widget.onFakeGPUChanged,
           ),
         ),
@@ -103,11 +111,13 @@ class _AmdPage extends StatefulWidget {
   const _AmdPage({
     this.nootRXSelected = false,
     this.onNootRXChanged,
+    this.onGarnetChanged,
     this.onFakeGPUChanged,
   });
 
   final bool nootRXSelected;
   final ValueChanged<bool>? onNootRXChanged;
+  final ValueChanged<bool>? onGarnetChanged;
   final Function(String, String)? onFakeGPUChanged;
 
   @override
@@ -134,6 +144,7 @@ class _AmdPageState extends State<_AmdPage>
         AMDGPU(
           nootRXSelected: widget.nootRXSelected,
           onNootRXChanged: widget.onNootRXChanged,
+          onGarnetChanged: widget.onGarnetChanged,
         ),
         FakeGPU(
           onChanged: (dgpuPath, dgpuFakeID) {

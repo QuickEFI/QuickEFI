@@ -104,6 +104,7 @@ flutter:
       - assets/tools/windows/
       - assets/tools/macos/
       - assets/tools/linux/
+      - assets/reims/
       - assets/OpenCore/
       - assets/OpenCore/Docs/
       - assets/OpenCore/Docs/AcpiSamples/

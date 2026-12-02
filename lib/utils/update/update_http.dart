@@ -39,18 +39,16 @@ class UpdateHttp {
         final request = await client.getUrl(Uri.parse(url)).timeout(timeout);
         request.headers
           ..set(HttpHeaders.userAgentHeader, _userAgent)
-          ..set(HttpHeaders.acceptHeader, 'application/vnd.github+json');
+          ..set(HttpHeaders.acceptHeader, 'application/json');
 
         final response = await request.close().timeout(timeout);
-        final body = await response
-            .transform(utf8.decoder)
-            .join()
-            .timeout(timeout);
+        final body =
+            await response.transform(utf8.decoder).join().timeout(timeout);
 
         if (response.statusCode != HttpStatus.ok) {
           final message = response.statusCode == HttpStatus.forbidden
-              ? 'GitHub API 访问受限（可能触发限流）'
-              : 'GitHub 返回 ${response.statusCode}';
+              ? '更新接口返回 403（可能被限流或需要人机验证）'
+              : '更新接口返回 ${response.statusCode}';
           errors.add('$url -> $message');
           continue;
         }
@@ -65,6 +63,43 @@ class UpdateHttp {
 
     throw UpdateHttpException(
       '无法连接更新服务器，请切换下载镜像后重试',
+      details: errors,
+    );
+  }
+
+  /// 读取纯文本（例如发布里的 `SHA256SUMS.txt`），逐个候选地址回退。
+  static Future<String> getText(
+    List<String> urls, {
+    Duration timeout = const Duration(seconds: 20),
+  }) async {
+    final errors = <String>[];
+    for (final url in urls) {
+      final client = HttpClient()
+        ..connectionTimeout = const Duration(seconds: 12)
+        ..autoUncompress = true;
+      try {
+        final request = await client.getUrl(Uri.parse(url)).timeout(timeout);
+        request.headers
+          ..set(HttpHeaders.userAgentHeader, _userAgent)
+          ..set(HttpHeaders.acceptHeader, '*/*');
+
+        final response = await request.close().timeout(timeout);
+        final body =
+            await response.transform(utf8.decoder).join().timeout(timeout);
+        if (response.statusCode != HttpStatus.ok) {
+          errors.add('$url -> HTTP ${response.statusCode}');
+          continue;
+        }
+        return body;
+      } catch (error) {
+        errors.add('$url -> $error');
+      } finally {
+        client.close(force: true);
+      }
+    }
+
+    throw UpdateHttpException(
+      '无法获取文本内容，请切换下载源后重试',
       details: errors,
     );
   }

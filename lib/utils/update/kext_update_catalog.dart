@@ -9,7 +9,13 @@ class KextUpdateEntry {
     required this.bundles,
     required this.group,
     this.note = '',
+    this.host = githubHost,
+    this.packageUrl,
+    this.packageVersion = 'nightly',
   });
+
+  /// 默认更新源。非 GitHub 的实例（如 Gitea）需显式指定 [host]。
+  static const String githubHost = 'https://github.com';
 
   final String id;
   final String owner;
@@ -18,7 +24,29 @@ class KextUpdateEntry {
   final String group;
   final String note;
 
-  String get repoLabel => '$owner/$repo';
+  /// 仓库所在站点，例如 `https://git.chefkiss.dev`。
+  final String host;
+
+  /// 没有 Release、只提供 Generic 包时，直接指定包的下载地址。
+  final String? packageUrl;
+
+  /// Generic 包的版本标识（本身通常不带版本号，统一标记为 nightly）。
+  final String packageVersion;
+
+  bool get isGithub => host == githubHost;
+
+  /// 滚动构建：没有语义化版本，每次检查都可重新安装。
+  bool get isRolling => packageUrl != null;
+
+  String get repoLabel {
+    if (isGithub) return '$owner/$repo';
+    final hostName = Uri.tryParse(host)?.host ?? host;
+    return '$owner/$repo · $hostName';
+  }
+
+  String get webBase => '$host/$owner/$repo';
+
+  String get releasesUrl => '$webBase/releases';
 }
 
 class KextUpdateCatalog {
@@ -261,19 +289,23 @@ class KextUpdateCatalog {
     ),
     KextUpdateEntry(
       id: 'NootRX',
-      owner: 'ChefKissInc',
+      owner: 'AppleHax',
       repo: 'NootRX',
+      host: 'https://git.chefkiss.dev',
+      packageUrl:
+          'https://git.chefkiss.dev/api/packages/AppleHax/generic/NootRX/nightly/Artifacts.zip',
       bundles: ['NootRX'],
       group: groupOther,
-      note: 'AMD RX 显卡',
+      note: 'AMD RX 显卡（ChefKiss nightly 包）',
     ),
     KextUpdateEntry(
       id: 'NootedRed',
-      owner: 'ChefKissInc',
+      owner: 'AppleHax',
       repo: 'NootedRed',
+      host: 'https://git.chefkiss.dev',
       bundles: ['NootedRed'],
       group: groupOther,
-      note: 'AMD APU 核显',
+      note: 'AMD APU 核显（ChefKiss 发布）',
     ),
     KextUpdateEntry(
       id: 'SMCAMDProcessor',

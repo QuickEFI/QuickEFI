@@ -346,9 +346,8 @@ class _UpdateCenterPageState extends State<UpdateCenterPage> {
         return false;
       }
       if (_query.isEmpty) return true;
-      final text =
-          '${entry.id} ${entry.repoLabel} ${entry.bundles.join(' ')}'
-              .toLowerCase();
+      final text = '${entry.id} ${entry.repoLabel} ${entry.bundles.join(' ')}'
+          .toLowerCase();
       return text.contains(_query.toLowerCase());
     }).toList();
   }
@@ -357,6 +356,8 @@ class _UpdateCenterPageState extends State<UpdateCenterPage> {
     return KextUpdateCatalog.entries.where((entry) {
       final latest = _latestKexts[entry.id];
       if (latest == null) return false;
+      // 滚动构建（nightly 包）没有可比版本号，总是允许重新安装。
+      if (entry.isRolling) return true;
       final current = _installedVersions[entry.id]?.isNotEmpty == true
           ? _installedVersions[entry.id]!
           : _bundledVersions[entry.id] ?? '';
@@ -420,7 +421,8 @@ class _UpdateCenterPageState extends State<UpdateCenterPage> {
                 ),
                 child: Center(
                   child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: AppLayout.pageMaxWidth),
+                    constraints:
+                        const BoxConstraints(maxWidth: AppLayout.pageMaxWidth),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
@@ -608,7 +610,8 @@ class _UpdateCenterPageState extends State<UpdateCenterPage> {
       ],
       const SizedBox(width: 4),
       const InfoDot(
-        message: '安装后替换 BOOTx64.efi、OpenCore.efi、Drivers、Tools 与官方 Sample.plist 模板；'
+        message:
+            '安装后替换 BOOTx64.efi、OpenCore.efi、Drivers、Tools 与官方 Sample.plist 模板；'
             '不会改动已生成的 config.plist 与 Resources 主题。',
         size: 13,
       ),
@@ -830,7 +833,8 @@ class _UpdateCenterPageState extends State<UpdateCenterPage> {
     String group,
     List<KextUpdateEntry> entries,
   ) {
-    final groupEntries = entries.where((entry) => entry.group == group).toList();
+    final groupEntries =
+        entries.where((entry) => entry.group == group).toList();
     if (groupEntries.isEmpty) return const [];
 
     return [
@@ -873,7 +877,9 @@ class _UpdateCenterPageState extends State<UpdateCenterPage> {
     final bundled = _bundledVersions[entry.id] ?? '';
     final current = installed.isNotEmpty ? installed : bundled;
     final hasUpdate = latest != null &&
-        (current.isEmpty || _compareVersions(latest.version, current) > 0);
+        (entry.isRolling ||
+            current.isEmpty ||
+            _compareVersions(latest.version, current) > 0);
     final isInstalling = _installingEntry == entry.id;
 
     return _UpdateRow(
@@ -976,6 +982,23 @@ class _UpdateCenterPageState extends State<UpdateCenterPage> {
             icon: const Icon(Icons.restore_rounded, size: 16),
           )
         : null;
+
+    if (entry.isRolling) {
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          FilledButton(
+            onPressed: _busy ? null : () => _installKext(entry, release),
+            style: FilledButton.styleFrom(
+              minimumSize: const Size(0, 30),
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+            ),
+            child: Text(isInstalled ? '重装' : '安装'),
+          ),
+          if (restoreButton != null) restoreButton,
+        ],
+      );
+    }
 
     if (comparison < 0) {
       return Row(
@@ -1253,7 +1276,8 @@ class _FilterPill extends StatelessWidget {
   }
 }
 
-Widget _versionPill(String label, String version, {AppTone tone = AppTone.neutral}) {
+Widget _versionPill(String label, String version,
+    {AppTone tone = AppTone.neutral}) {
   return AppPill(
     '$label $version',
     tone: tone,

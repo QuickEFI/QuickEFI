@@ -205,6 +205,28 @@ class ConfigRuleEngine {
           (e) => e.bundlePath == ConfigKernel.WhateverGreen.bundlePath);
     }
 
+    if (configService.hasKext(ConfigKernel.GarnetPCIBarCompat)) {
+      // Garnet 是独立驱动栈，和 WhateverGreen/NootRX/NootedRed 不能共存。
+      model.kernel.kernelKexts.removeWhere((e) => {
+            ConfigKernel.WhateverGreen.bundlePath,
+            ConfigKernel.NootRX.bundlePath,
+            ConfigKernel.NootedRed.bundlePath,
+          }.contains(e.bundlePath));
+      NvramSettingsAccessor.setCsrSetting(
+        model,
+        CsrSetting.partialDisabled,
+      );
+    }
+
+    if (configService.hasKext(ConfigKernel.NootedRed)) {
+      model.kernel.kernelKexts.removeWhere((e) => {
+            ConfigKernel.WhateverGreen.bundlePath,
+            ConfigKernel.NootRX.bundlePath,
+            ConfigKernel.GarnetPCIBarCompat.bundlePath,
+          }.contains(e.bundlePath));
+      KextAccessor.addKext(model, ConfigKernel.Lilu);
+    }
+
     if (configService.hasKext(ConfigKernel.WhateverXe)) {
       model.kernel.kernelKexts.removeWhere(
           (e) => e.bundlePath == ConfigKernel.WhateverGreen.bundlePath);

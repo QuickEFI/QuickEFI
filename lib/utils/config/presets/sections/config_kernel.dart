@@ -97,6 +97,24 @@ class ConfigKernel {
         "Tiger Lake 笔记本内屏在 macOS 接管后黑屏时,可尝试添加 -wex-tgl-edp-keep"
       ]);
 
+  static KernelKext GarnetPCIBarCompat = KernelKext(
+      bundlePath: 'GarnetPCIBarCompat.kext',
+      executablePath: 'Contents/MacOS/GarnetPCIBarCompat',
+      plistPath: 'Contents/Info.plist',
+      minKernel: '25.0.0',
+      maxKernel: '',
+      name: 'GarnetPCIBarCompat',
+      url: 'https://github.com/InSnh-Gd/Garnet',
+      function:
+          'Garnet 的 OpenCore 侧 Full-BAR 兼容驱动,为 AMD Radeon RX 9000 系列(RDNA 4)显卡在 macOS 26 上准备 PCIe BAR 布局',
+      note: [
+        "这里只包含 OpenCore 侧的兼容 kext;真正的显卡驱动 Garnet.kext/GarnetAccel.kext 必须用 Garnet.app 安装到 /Library/Extensions(辅助内核集合)",
+        "只在 Garnet.app 里选择 Full-BAR(8/16 GiB)模式时需要勾选;选择 256 MiB Small-BAR 模式时不要勾选",
+        "仅支持 macOS 26 及以上,且与 WhateverGreen、NootRX、NootedRed 互斥,勾选后会自动移除这些驱动",
+        "BIOS 需开启 Above 4G Decoding 与 Re-Size BAR Support 并关闭 CSM;升级 macOS 前先用 garnet=0 禁用或卸载驱动",
+        "安装 Garnet.app 后无需额外启动参数;紧急恢复可添加 garnet=0 / garnet-aux=0 / garnet-rebar-compat=0",
+      ]);
+
   static KernelKext AppleALC = KernelKext(
       bundlePath: 'AppleALC.kext',
       executablePath: 'Contents/MacOS/AppleALC',
@@ -278,11 +296,15 @@ class ConfigKernel {
       minKernel: '',
       maxKernel: '',
       name: 'NootRX',
+      url: 'https://git.chefkiss.dev/AppleHax/NootRX',
+      function:
+          '为 macOS 官方不支持的 AMD Navi 核心独显(RX 6700/6750 系列等 RX 6000 与部分 RX 5000)提供图形加速',
       note: [
         '用于支持RX6700、RX6750XT、RX6750GRE等官方不支持的RX6XXX系列独显,与WhateverGreen驱动存在冲突，安装阶段不要同时选择',
         '自动配置优先采用macOS原生支持或设备ID仿冒；仅在两者均不适用时，才按NootRX官方PCI ID匹配',
         'NootRX源码支持Navi 21(Big Sur及以上)、Navi 22/23(Monterey及以上)，但原生或可仿冒显卡无需改用NootRX',
         '首次安装macOS时添加此驱动可能导致无法进入系统,建议完成安装后再添加',
+        '与 Garnet、NootedRed 互斥;需要 Lilu,勾选时会自动加入',
       ]);
 
   static KernelKext NootedRed = KernelKext(
@@ -293,7 +315,15 @@ class ConfigKernel {
       minKernel: '',
       maxKernel: '',
       name: 'NootedRed',
-      function: '');
+      url: 'https://git.chefkiss.dev/AppleHax/NootedRed',
+      function:
+          '为 AMD Ryzen APU 核显(Vega/Renoir/Cezanne/Rembrandt/Phoenix 等)提供 macOS 图形加速与显示输出',
+      note: [
+        '仅适用于 AMD 核显平台(Ryzen APU);AMD 独显请改用 NootRX 或 macOS 原生/仿冒驱动',
+        '与 WhateverGreen、NootRX、Garnet 互斥,勾选时会自动移除这些驱动;需要 Lilu 1.7.0 及以上,会自动加入',
+        '安装阶段默认关闭,生成的 config-after-post.plist 会在系统装好后启用,避免首次安装卡住',
+        'macOS Tahoe 26 起 AppleGFXHDA 与 AppleALC 存在冲突,需要音频时请按 NootedRed 0.8.10 上游说明处理',
+      ]);
 
   static KernelKext XeGfx = KernelKext(
       bundlePath: 'XeGfx.kext',
@@ -1593,6 +1623,7 @@ class ConfigKernel {
     YogaSMC,
     WhateverGreen,
     WhateverXe,
+    GarnetPCIBarCompat,
     BFixup,
     NootedRed,
     XeGfx,

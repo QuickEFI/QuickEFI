@@ -34,6 +34,7 @@ class _OptionalKextWidgetState extends State<OptionalKextWidget>
           ConfigKextGroups.wtlIntelGfx,
           KextGroup.single(ConfigKernel.FakePCIID),
           KextGroup.single(ConfigKernel.NootRX),
+          ConfigKextGroups.garnet,
           KextGroup.single(ConfigKernel.RadeonBoost),
           KextGroup.single(ConfigKernel.RadeonSensor),
           KextGroup.single(ConfigKernel.SMCRadeonGPU),

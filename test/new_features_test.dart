@@ -8,7 +8,7 @@ import 'package:quickefi/utils/config/support/nullmoth_nvidia_support.dart';
 import 'package:quickefi/utils/config/support/smbios_code_service.dart';
 import 'package:quickefi/utils/hardware/ssdt/ssdt_edit_service.dart';
 import 'package:quickefi/utils/update/github_releases.dart';
-import 'package:quickefi/utils/update/nvidia_driver_service.dart';
+import 'package:quickefi/utils/update/nvidia_driver_catalog.dart';
 import 'package:quickefi/utils/update/oclp_download_service.dart';
 
 void main() {
@@ -95,8 +95,7 @@ void main() {
     expect(
       model.kernel.kernelBlockItems!.any(
         (item) =>
-            item.identifier == 'com.apple.iokit.IONDRVSupport' &&
-            item.enabled,
+            item.identifier == 'com.apple.iokit.IONDRVSupport' && item.enabled,
       ),
       isTrue,
     );
@@ -130,7 +129,8 @@ void main() {
         ),
       ],
     );
-    expect(NvidiaDriverService.pick1401Asset(release)?.name, '1401-Mac-3.1.dmg');
+    final catalog = NvidiaDriverCatalog.fromRelease(release);
+    expect(catalog?.companion?.name, '1401-Mac-3.1.dmg');
   });
 
   test('SSDT 内置模板可用', () {
@@ -142,6 +142,4 @@ void main() {
       isTrue,
     );
   });
-
-
 }

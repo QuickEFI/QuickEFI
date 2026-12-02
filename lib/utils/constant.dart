@@ -64,4 +64,10 @@ class Constant {
 
   /// 生成引导中当前应用的主题 id（重启后恢复）
   static const String guideThemeId = 'guideThemeId';
+
+  /// Reims-Go 可执行文件路径（空表示使用 QuickEFI 内置安装目录）
+  static const String reimsGoExePath = 'reimsGoExePath';
+
+  /// Reims-Go 数据目录（运行时、镜像与安装包）
+  static const String reimsGoDataRoot = 'reimsGoDataRoot';
 }

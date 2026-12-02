@@ -27,6 +27,8 @@ import 'package:quickefi/pages/settings/setting_page.dart';
 import 'package:quickefi/pages/tools/boot_page.dart';
 import 'package:quickefi/pages/tools/images_page.dart';
 import 'package:quickefi/pages/tools/partitions_page.dart';
+import 'package:quickefi/pages/tools/reims_go_page.dart';
+import 'package:quickefi/pages/tools/stela_page.dart';
 import 'package:quickefi/pages/tools/storage_boot_page.dart';
 import 'package:quickefi/pages/updates/update_center_page.dart';
 import 'package:quickefi/utils/app_design.dart';
@@ -661,11 +663,13 @@ Widget _pageFor(String path) {
     '/guide/generate' => const GeneratePage(),
     '/guide/history' => const HistoryPage(),
     '/tools/images' => const ImagesPage(),
+    '/tools/reims' => const ReimsGoPage(),
     '/tools/oclp' => const OCLPTabPage(),
     '/tools/updates' => const UpdateCenterPage(),
     '/tools/partitions' => const PartitionsPage(),
     '/tools/boot' => const BootPage(),
     '/tools/storage-boot' => const StorageBootPage(),
+    '/tools/stela' => const StelaModPage(),
     '/tools/faq' => const FaqPage(),
     '/settings' => const SettingPage(),
     '/about' => const AboutPage(),
@@ -694,12 +698,18 @@ final GoRouter router = GoRouter(
               GoRoute(
                 path: entry.path,
                 redirect: (context, state) {
+                  if (entry.path == '/tools/reims' && !reimsGoPageAvailable()) {
+                    return '/tools/updates';
+                  }
                   if (entry.path == '/tools/oclp' && !oclpPageAvailable()) {
                     return '/tools/updates';
                   }
                   if (entry.path == '/guide/edid' &&
                       !displayInterfacesPageAvailable()) {
                     return '/guide/usb';
+                  }
+                  if (entry.path == '/tools/stela' && !stelaPageAvailable()) {
+                    return '/tools/images';
                   }
                   return null;
                 },

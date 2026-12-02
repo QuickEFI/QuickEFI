@@ -28,6 +28,12 @@ bool oclpPageAvailable() {
   }
 }
 
+/// StelaMod 页是否可见：U 盘创建与维护只在 Windows / macOS 提供。
+bool stelaPageAvailable() => Device.isWindows || Device.isMacOS;
+
+/// Reims-Go 页是否可见：客户端只支持 Windows x64。
+bool reimsGoPageAvailable() => Device.isWindows;
+
 /// 显示接口页是否可见。
 ///
 /// 默认只在核显可用时出现；偏好的「允许不支持核显的显示接口定制」打开后

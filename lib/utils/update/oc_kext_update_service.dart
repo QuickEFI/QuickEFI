@@ -56,7 +56,8 @@ class OcKextUpdateService {
     return json
         .whereType<Map>()
         .map((item) => UpdateRelease.fromJson(Map<String, dynamic>.from(item)))
-        .where((release) => !release.prerelease && release.openCoreAsset != null)
+        .where(
+            (release) => !release.prerelease && release.openCoreAsset != null)
         .toList();
   }
 
@@ -64,9 +65,24 @@ class OcKextUpdateService {
     KextUpdateEntry entry,
     UpdateMirror mirror,
   ) async {
-    final urls = mirror.apiCandidates(
-      owner: entry.owner,
-      repo: entry.repo,
+    final packageUrl = entry.packageUrl;
+    if (packageUrl != null) {
+      // Generic 包（例如 ChefKiss nightly）没有 Release，直接构造一条发布记录。
+      final segments = Uri.parse(packageUrl).pathSegments;
+      final fileName = segments.isNotEmpty ? segments.last : 'Artifacts.zip';
+      return UpdateRelease(
+        tag: entry.packageVersion,
+        name: '${entry.repo} ${entry.packageVersion}',
+        publishedAt: '',
+        assets: [
+          UpdateAsset(name: fileName, downloadUrl: packageUrl, size: 0),
+        ],
+      );
+    }
+
+    final urls = _apiCandidates(
+      entry,
+      mirror,
       suffix: '/releases/latest',
     );
     try {
@@ -77,6 +93,32 @@ class OcKextUpdateService {
     } on UpdateHttpException {
       return null;
     }
+  }
+
+  /// GitHub 走镜像候选；其他实例（Gitea 等）只能直连，GitHub 加速对它们无效。
+  List<String> _apiCandidates(
+    KextUpdateEntry entry,
+    UpdateMirror mirror, {
+    String suffix = '',
+  }) {
+    if (!entry.isGithub) {
+      return [
+        '${entry.host}/api/v1/repos/${entry.owner}/${entry.repo}$suffix',
+      ];
+    }
+    return mirror.apiCandidates(
+      owner: entry.owner,
+      repo: entry.repo,
+      suffix: suffix,
+    );
+  }
+
+  List<String> _assetCandidates(
+    KextUpdateEntry entry,
+    UpdateMirror mirror,
+    String directUrl,
+  ) {
+    return entry.isGithub ? mirror.assetCandidates(directUrl) : [directUrl];
   }
 
   Future<void> installOpenCore({
@@ -94,7 +136,8 @@ class OcKextUpdateService {
     try {
       final archiveFile = File(p.join(temp.path, asset.name));
       onProgress?.call(
-        UpdateTaskProgress(label: '下载 OpenCore ${release.version}', fraction: 0),
+        UpdateTaskProgress(
+            label: '下载 OpenCore ${release.version}', fraction: 0),
       );
       await UpdateHttp.download(
         mirror.assetCandidates(asset.downloadUrl),
@@ -118,7 +161,8 @@ class OcKextUpdateService {
       final bootFile = _findFile(extractDir, 'BOOTx64.efi');
       final ocFile = _findFile(extractDir, 'OpenCore.efi', preferOc: true);
       if (bootFile == null || ocFile == null) {
-        throw const UpdateHttpException('OpenCore 发布包中缺少 BOOTx64.efi 或 OpenCore.efi');
+        throw const UpdateHttpException(
+            'OpenCore 发布包中缺少 BOOTx64.efi 或 OpenCore.efi');
       }
       if (await bootFile.length() < 5000 || await ocFile.length() < 100000) {
         throw const UpdateHttpException('OpenCore 引导文件大小异常，已中止安装');
@@ -185,7 +229,8 @@ class OcKextUpdateService {
     _requireStore();
     final assets = release.kextAssets;
     if (assets.isEmpty) {
-      throw UpdateHttpException('${entry.id} 的 ${release.version} 没有可下载的 Kext 包');
+      throw UpdateHttpException(
+          '${entry.id} 的 ${release.version} 没有可下载的 Kext 包');
     }
 
     final temp = await Directory.systemTemp.createTemp('quickefi_kext_');
@@ -201,7 +246,7 @@ class OcKextUpdateService {
           ),
         );
         await UpdateHttp.download(
-          mirror.assetCandidates(asset.downloadUrl),
+          _assetCandidates(entry, mirror, asset.downloadUrl),
           archiveFile,
           onProgress: (fraction, received, total) {
             final base = (i / assets.length) * 0.65;
@@ -218,6 +263,9 @@ class OcKextUpdateService {
         final extractDir = Directory(p.join(temp.path, 'extract_$i'));
         await KextPackageTools.extractZip(archiveFile, extractDir);
         extracted.add(extractDir);
+        // 部分 CI 会再把 kext 打一层 zip（例如 Gitea 的 Artifacts.zip），
+        // 这里展开一层，保证 Kext 目录能被找到。
+        await _expandNestedArchives(extractDir, extracted);
       }
 
       onProgress?.call(
@@ -303,6 +351,27 @@ class OcKextUpdateService {
     }
   }
 
+  /// 展开压缩包里再打包的一层 zip，最多一层，避免递归失控。
+  Future<void> _expandNestedArchives(
+    Directory root,
+    List<Directory> extracted,
+  ) async {
+    final nested = root
+        .listSync(recursive: true)
+        .whereType<File>()
+        .where((file) => file.path.toLowerCase().endsWith('.zip'))
+        .toList();
+    for (var i = 0; i < nested.length; i++) {
+      final target = Directory(p.join(root.path, 'nested_$i'));
+      try {
+        await KextPackageTools.extractZip(nested[i], target);
+        extracted.add(target);
+      } catch (_) {
+        // 无法解压的附件（例如签名包）直接忽略。
+      }
+    }
+  }
+
   void _requireStore() {
     if (!_store.isLoaded || _store.rootPath.isEmpty) {
       throw const UpdateHttpException('运行时资源目录尚未初始化');
@@ -330,18 +399,22 @@ class OcKextUpdateService {
     Directory root,
     String fileName, {
     bool preferOc = false,
-  }) {    final matches = root
+  }) {
+    final matches = root
         .listSync(recursive: true)
         .whereType<File>()
         .where(
-          (file) => p.basename(file.path).toLowerCase() == fileName.toLowerCase(),
+          (file) =>
+              p.basename(file.path).toLowerCase() == fileName.toLowerCase(),
         )
         .toList();
     if (matches.isEmpty) return null;
     if (preferOc) {
       matches.sort((a, b) {
-        final aOc = a.path.toLowerCase().contains('${p.separator}oc${p.separator}');
-        final bOc = b.path.toLowerCase().contains('${p.separator}oc${p.separator}');
+        final aOc =
+            a.path.toLowerCase().contains('${p.separator}oc${p.separator}');
+        final bOc =
+            b.path.toLowerCase().contains('${p.separator}oc${p.separator}');
         if (aOc == bOc) return a.path.length.compareTo(b.path.length);
         return aOc ? -1 : 1;
       });
@@ -359,9 +432,8 @@ class OcKextUpdateService {
     if (!await source.exists()) return;
     await for (final entity in source.list(recursive: true)) {
       if (entity is! File) continue;
-      final relative = p
-          .relative(entity.path, from: source.path)
-          .replaceAll('\\', '/');
+      final relative =
+          p.relative(entity.path, from: source.path).replaceAll('\\', '/');
       output['$logicalPrefix/$relative'] = entity.path;
     }
   }

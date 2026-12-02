@@ -7,14 +7,17 @@ import 'package:quickefi/utils/config/services/config_option_provider.dart';
 import 'package:quickefi/pages/shared/widgets/boot_arg_choice_list.dart';
 import 'package:quickefi/utils/app_design.dart';
 import 'package:quickefi/pages/shared/widgets/setting_controls.dart';
+import 'package:quickefi/widgets/link_button.dart';
 
 class AMDGPU extends StatefulWidget {
   const AMDGPU({
     super.key,
     this.onNootRXChanged,
+    this.onGarnetChanged,
     this.nootRXSelected = false,
   });
   final ValueChanged<bool>? onNootRXChanged;
+  final ValueChanged<bool>? onGarnetChanged;
   final bool nootRXSelected;
   @override
   State<AMDGPU> createState() => _AMDGPUState();
@@ -38,6 +41,8 @@ class _AMDGPUState extends State<AMDGPU> {
     return Consumer<ConfigOptionProvider>(builder: (context, provider, child) {
       final nootRXSelected =
           provider.selectedKexts.contains(ConfigKernel.NootRX);
+      final garnetSelected =
+          provider.selectedKexts.contains(ConfigKernel.GarnetPCIBarCompat);
       final selected = BootArgChoiceMapper.selectedChoices(
         options: _bootArgOptions,
         selectedBootArgs: provider.selectedBootArgs,
@@ -63,7 +68,8 @@ class _AMDGPUState extends State<AMDGPU> {
         padding: const EdgeInsets.fromLTRB(4, 0, 4, 16),
         children: [
           for (var i = 0; i < _bootArgOptions.length; i++) ...[
-            if (i > 0) Divider(height: 1, color: AppPalette.of(context).hairline),
+            if (i > 0)
+              Divider(height: 1, color: AppPalette.of(context).hairline),
             AppSwitchRow(
               title: _bootArgOptions[i].arg,
               description: _summary(_bootArgOptions[i].comment),
@@ -74,15 +80,62 @@ class _AMDGPUState extends State<AMDGPU> {
           Divider(height: 1, color: AppPalette.of(context).hairline),
           AppCheckRow(
             title: 'NootRX.kext',
-            description: 'AMD Navi 核心（RX 5000 / 6000 系列）驱动，与 WhateverGreen 的独显参数可共存。',
+            description:
+                'AMD Navi 独显（RX 6700/6750 等官方未支持的 RX 6000 与部分 RX 5000）驱动，需要 Lilu。'
+                '与 WhateverGreen、NootedRed、Garnet 互斥，勾选后会自动移除。',
             value: nootRXSelected,
             onChanged: (value) {
               provider.updateKexts(
-                [ConfigKernel.NootRX],
-                value ? [ConfigKernel.NootRX] : [],
+                [
+                  ConfigKernel.NootRX,
+                  ConfigKernel.GarnetPCIBarCompat,
+                  ConfigKernel.NootedRed,
+                ],
+                value ? [ConfigKernel.NootRX, ConfigKernel.Lilu] : [],
               );
               widget.onNootRXChanged?.call(value);
             },
+          ),
+          Divider(height: 1, color: AppPalette.of(context).hairline),
+          AppCheckRow(
+            title: 'GarnetPCIBarCompat.kext',
+            description:
+                'AMD RX 9000（RDNA 4）· macOS 26 专用的 OpenCore Full-BAR 兼容驱动，'
+                '只在 Garnet.app 里选择 Full-BAR 模式时勾选；驱动本体需用 Garnet.app 安装。',
+            value: garnetSelected,
+            onChanged: (value) {
+              provider.updateKexts(
+                [
+                  ConfigKernel.GarnetPCIBarCompat,
+                  ConfigKernel.NootRX,
+                  ConfigKernel.NootedRed,
+                ],
+                value ? [ConfigKernel.GarnetPCIBarCompat] : [],
+              );
+              widget.onGarnetChanged?.call(value);
+            },
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
+            child: Wrap(
+              spacing: 12,
+              runSpacing: 4,
+              children: [
+                CustomLinkButton(
+                  url:
+                      'https://git.chefkiss.dev/AppleHax/-/packages/generic/nootrx/nightly',
+                  buttonText: '获取 NootRX 最新构建',
+                  icon: Icons.open_in_new_rounded,
+                  iconSize: 16,
+                ),
+                CustomLinkButton(
+                  url: 'https://github.com/InSnh-Gd/Garnet/releases',
+                  buttonText: '获取 Garnet.app（驱动本体）',
+                  icon: Icons.open_in_new_rounded,
+                  iconSize: 16,
+                ),
+              ],
+            ),
           ),
         ],
       );
