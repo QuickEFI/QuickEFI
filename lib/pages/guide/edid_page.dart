@@ -1,6 +1,5 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:math' as math;
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -11,7 +10,9 @@ import 'package:quickefi/application/guide/guide_session.dart';
 import 'package:quickefi/pages/guide/widgets/edid_details_view.dart';
 import 'package:quickefi/pages/guide/widgets/edid_mode_tags.dart';
 import 'package:quickefi/pages/guide/widgets/guide_step_footer.dart';
+import 'package:quickefi/pages/shared/widgets/app_card.dart';
 import 'package:quickefi/pages/shared/widgets/app_frame.dart';
+import 'package:quickefi/pages/shared/widgets/app_tabs.dart';
 import 'package:quickefi/pages/shared/widgets/app_ui.dart';
 import 'package:quickefi/utils/app_design.dart';
 import 'package:quickefi/utils/config/accessors/device_properties_accessor.dart';
@@ -26,7 +27,7 @@ import 'package:quickefi/utils/hardware/model/monitor.dart';
 import 'package:quickefi/utils/theme.dart';
 import 'package:sp_util/sp_util.dart';
 
-/// 显示接口：左侧三个 Intel 核显接口，右侧显示器列表。
+/// 显示接口：接口 Tab 管理三个 Intel 核显接口，显示器 Tab 管理显示器模式与 EDID。
 ///
 /// - 接口可绑定显示器（AAPL0x,override-no-connect）；
 /// - 接口可设置接口 ID / 总线 ID / 类型（WhateverGreen framebuffer-conX-*）；
@@ -89,13 +90,16 @@ class _MonitorEntry {
   }
 }
 
-class _EdidPageState extends State<EdidPage> {
+class _EdidPageState extends State<EdidPage>
+    with SingleTickerProviderStateMixin {
   late final ConfigService _configService = ConfigService();
   late final GuideSession _session = context.read<GuideSession>();
+  late final TabController _tabs = TabController(length: 2, vsync: this);
 
   List<_MonitorEntry> _monitors = const [];
   bool _loading = false;
   final Set<int> _expandedInterfaces = <int>{};
+  final Set<String> _expandedMonitors = <String>{};
 
   /// 用户新增的模式，按显示器身份保存；即使暂时关闭也留在标签列表中。
   final Map<String, List<EdidTiming>> _customModes =
@@ -107,6 +111,12 @@ class _EdidPageState extends State<EdidPage> {
   void initState() {
     super.initState();
     _loadMonitors();
+  }
+
+  @override
+  void dispose() {
+    _tabs.dispose();
+    super.dispose();
   }
 
   bool get _hasIgpu => _configService.showIGPU;
@@ -468,7 +478,7 @@ class _EdidPageState extends State<EdidPage> {
     }
     final bound = _boundInterfaces(monitor);
     if (bound.isEmpty) {
-      showToast('请先在左侧接口绑定该显示器');
+      showToast('请先在「接口」Tab 绑定该显示器');
       return false;
     }
     for (final index in bound) {
@@ -495,7 +505,7 @@ class _EdidPageState extends State<EdidPage> {
   void _toggleMode(_MonitorEntry monitor, EdidModeOption option) {
     if (!_canEdit) return;
     if (_boundInterfaces(monitor).isEmpty) {
-      showToast('请先在左侧接口绑定该显示器');
+      showToast('请先在「接口」Tab 绑定该显示器');
       return;
     }
     final enabled = _enabledSignatures(monitor);
@@ -508,7 +518,7 @@ class _EdidPageState extends State<EdidPage> {
   void _addMode(_MonitorEntry monitor, int width, int height, double refresh) {
     if (!_canEdit) return;
     if (_boundInterfaces(monitor).isEmpty) {
-      showToast('请先在左侧接口绑定该显示器');
+      showToast('请先在「接口」Tab 绑定该显示器');
       return;
     }
     final timing = EdidTiming(
@@ -634,74 +644,12 @@ class _EdidPageState extends State<EdidPage> {
     });
   }
 
-  Future<void> _showMonitorDetails(_MonitorEntry monitor) async {
-    final bound = _boundInterfaces(monitor);
-    final edid = bound.isEmpty ? monitor.edid : _currentEdidFor(monitor);
-    final details = EdidUtils.parseDetails(edid) ?? monitor.details;
-    final edited = _isEdited(monitor);
-
-    await showDialog<void>(
-      context: context,
-      builder: (dialogContext) {
-        final theme = Theme.of(dialogContext);
-        return AlertDialog(
-          title: Row(
-            children: [
-              const Icon(Icons.monitor_rounded, size: 18),
-              const SizedBox(width: AppSpacing.sm),
-              Expanded(
-                child: Text(monitor.label, overflow: TextOverflow.ellipsis),
-              ),
-              if (edited)
-                const AppPill(
-                  '已修改',
-                  tone: AppTone.accent,
-                  icon: Icons.edit_rounded,
-                ),
-            ],
-          ),
-          content: SizedBox(
-            width: math.max(
-              280,
-              math.min(680, MediaQuery.sizeOf(dialogContext).width - 160),
-            ),
-            child: SingleChildScrollView(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    monitor.summaryLine,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  if (details != null)
-                    EdidDetailsView(
-                      details: details,
-                      hex: edid,
-                      showRaw: true,
-                    )
-                  else
-                    Text(
-                      monitor.hasEdid
-                          ? 'EDID 结构不完整，无法解析详细信息。'
-                          : '该显示器没有提供 EDID，可导入 .bin 或粘贴数据。',
-                      style: theme.textTheme.bodySmall,
-                    ),
-                ],
-              ),
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(),
-              child: const Text('关闭'),
-            ),
-          ],
-        );
-      },
-    );
+  void _toggleMonitorDetails(String key) {
+    setState(() {
+      if (!_expandedMonitors.remove(key)) {
+        _expandedMonitors.add(key);
+      }
+    });
   }
 
   @override
@@ -709,7 +657,6 @@ class _EdidPageState extends State<EdidPage> {
     // 平台变化后重新判断是否有核显；偏好里的强制模式切换也要立即生效。
     context.watch<AppTheme>();
     context.watch<GuideSession>();
-    final theme = Theme.of(context);
     final overrides = _overrides;
     final template = _template;
     final injected = overrides.values
@@ -741,79 +688,117 @@ class _EdidPageState extends State<EdidPage> {
           ),
         ],
       ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(
-          AppSpacing.pageGutter,
-          0,
-          AppSpacing.pageGutter,
-          AppSpacing.xxl,
-        ),
-        children: [
-          const SizedBox(height: AppSpacing.md),
-          Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: AppLayout.pageMaxWidth),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (!_hasIgpu && _forceMode)
-                    const AppInfoBanner(
-                      title: '强制模式已开启',
-                      message: '当前平台没有可用核显，接口 ID/总线/类型与 EDID 修改仅用于测试；'
-                          '生成 EFI 后是否生效取决于实际核显。',
-                      tone: AppTone.warning,
-                      icon: Icons.warning_amber_rounded,
-                    )
-                  else if (!_hasIgpu)
-                    const AppInfoBanner(
-                      title: '仅对 Intel 核显生效',
-                      message: '当前平台没有可用核显（或为 HEDT / AMD / 独显输出），'
-                          '接口 EDID 与接口定制不会被使用。可在偏好设置中开启强制模式进行测试。',
-                      tone: AppTone.warning,
-                      icon: Icons.info_outline_rounded,
-                    ),
-                  if (!_hasIgpu) const SizedBox(height: AppSpacing.md),
-                  LayoutBuilder(
-                    builder: (context, constraints) {
-                      final interfaces = _buildInterfacesColumn(
-                        template,
-                        overrides,
-                      );
-                      final monitors = _buildMonitorsColumn(theme);
-                      if (constraints.maxWidth < 700) {
-                        return Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            interfaces,
-                            const SizedBox(height: AppSpacing.lg),
-                            monitors,
-                          ],
-                        );
-                      }
-                      return Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(flex: 3, child: interfaces),
-                          const SizedBox(width: AppSpacing.md),
-                          Expanded(flex: 2, child: monitors),
-                        ],
-                      );
-                    },
-                  ),
-                  const SizedBox(height: AppSpacing.sm),
-                  Text(
-                    'EDID 写入 AAPL0x,override-no-connect；接口 ID / 总线 ID / 类型按 '
-                    'WhateverGreen 规则合并为 framebuffer-conX-alldata。',
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
+      tabs: AppTabs(
+        variant: AppTabVariant.underline,
+        controller: _tabs,
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.pageGutter),
+        tabs: [
+          const Tab(text: '接口'),
+          Tab(text: '显示器（${_monitors.length}）'),
         ],
       ),
+      body: TabBarView(
+        controller: _tabs,
+        children: [
+          _buildInterfacesTab(context, template, overrides),
+          _buildMonitorsTab(context),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildInterfacesTab(
+    BuildContext context,
+    IntelConnectorPlatformTemplate template,
+    Map<int, String> overrides,
+  ) {
+    final theme = Theme.of(context);
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.pageGutter,
+        AppSpacing.md,
+        AppSpacing.pageGutter,
+        AppSpacing.xxl,
+      ),
+      children: [
+        Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: AppLayout.pageMaxWidth),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (!_hasIgpu && _forceMode)
+                  const AppInfoBanner(
+                    title: '强制模式已开启',
+                    message: '当前平台没有可用核显，接口 ID/总线/类型与 EDID 修改仅用于测试；'
+                        '生成 EFI 后是否生效取决于实际核显。',
+                    tone: AppTone.warning,
+                    icon: Icons.warning_amber_rounded,
+                  )
+                else if (!_hasIgpu)
+                  const AppInfoBanner(
+                    title: '仅对 Intel 核显生效',
+                    message: '当前平台没有可用核显（或为 HEDT / AMD / 独显输出），'
+                        '接口 EDID 与接口定制不会被使用。可在偏好设置中开启强制模式进行测试。',
+                    tone: AppTone.warning,
+                    icon: Icons.info_outline_rounded,
+                  ),
+                if (!_hasIgpu) const SizedBox(height: AppSpacing.md),
+                Text(
+                  '为 AAPL00–02 绑定显示器 EDID，或调整 WhateverGreen 连接器参数；'
+                  '不确定时保留默认，先生成 EFI 测试。',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                _buildInterfacesColumn(template, overrides),
+                const SizedBox(height: AppSpacing.sm),
+                Text(
+                  'EDID 写入 AAPL0x,override-no-connect；接口 ID / 总线 ID / 类型按 '
+                  'WhateverGreen 规则合并为 framebuffer-conX-alldata。',
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildMonitorsTab(BuildContext context) {
+    final theme = Theme.of(context);
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.pageGutter,
+        AppSpacing.md,
+        AppSpacing.pageGutter,
+        AppSpacing.xxl,
+      ),
+      children: [
+        Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: AppLayout.pageMaxWidth),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  '检测到 ${_monitors.length} 台显示器；绑定后可在下方调整支持的模式，'
+                  '或展开查看 EDID 详细信息。',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                _buildMonitorsColumn(theme),
+              ],
+            ),
+          ),
+        ),
+      ],
     );
   }
 
@@ -849,7 +834,7 @@ class _EdidPageState extends State<EdidPage> {
     final palette = AppPalette.of(context);
     final content = <Widget>[
       AppSectionLabel(
-        '显示器（${_monitors.length}）',
+        '显示器列表',
         trailing: TextButton.icon(
           onPressed: _loading ? null : _refresh,
           icon: _loading
@@ -894,7 +879,7 @@ class _EdidPageState extends State<EdidPage> {
               ),
               const SizedBox(height: AppSpacing.sm),
               Text(
-                '点击刷新读取本机显示器；也可在左侧接口里粘贴或导入 EDID。',
+                '点击刷新读取本机显示器；也可在「接口」Tab 里粘贴或导入 EDID。',
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
@@ -927,10 +912,12 @@ class _EdidPageState extends State<EdidPage> {
     final theme = Theme.of(context);
     final palette = AppPalette.of(context);
     final bound = _boundInterfaces(monitor);
-    final details = bound.isEmpty
+    final displayedEdid = bound.isEmpty ? monitor.edid : _currentEdidFor(monitor);
+    final details = displayedEdid.isEmpty
         ? monitor.details
-        : (EdidUtils.parseDetails(_currentEdidFor(monitor)) ?? monitor.details);
+        : (EdidUtils.parseDetails(displayedEdid) ?? monitor.details);
     final edited = _isEdited(monitor);
+    final expanded = _expandedMonitors.contains(monitor.key);
     final options = _modeOptions(monitor);
     final enabled = _enabledSignatures(monitor);
     final editable = _canEdit && bound.isNotEmpty && details != null;
@@ -978,14 +965,20 @@ class _EdidPageState extends State<EdidPage> {
                   ),
                 ),
               if (details != null)
-                TextButton(
-                  onPressed: () => _showMonitorDetails(monitor),
+                TextButton.icon(
+                  onPressed: () => _toggleMonitorDetails(monitor.key),
                   style: TextButton.styleFrom(
                     minimumSize: const Size(0, 28),
                     padding: const EdgeInsets.symmetric(horizontal: 8),
                     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   ),
-                  child: const Text('详情'),
+                  icon: Icon(
+                    expanded
+                        ? Icons.expand_less_rounded
+                        : Icons.expand_more_rounded,
+                    size: 16,
+                  ),
+                  label: Text(expanded ? '收起' : '详细信息'),
                 ),
             ],
           ),
@@ -1051,7 +1044,7 @@ class _EdidPageState extends State<EdidPage> {
             if (!editable && _canEdit && bound.isEmpty) ...[
               const SizedBox(height: 4),
               Text(
-                '在左侧接口中选择此显示器后即可编辑模式。',
+                '在「接口」Tab 中选择此显示器后即可编辑模式。',
                 style: theme.textTheme.labelSmall?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant.withValues(
                     alpha: 0.85,
@@ -1059,6 +1052,24 @@ class _EdidPageState extends State<EdidPage> {
                 ),
               ),
             ],
+          ],
+          if (expanded && details != null) ...[
+            const SizedBox(height: AppSpacing.sm),
+            Container(
+              padding: const EdgeInsets.all(AppSpacing.md),
+              decoration: BoxDecoration(
+                color: palette.surfaceMuted.withValues(
+                  alpha: palette.isDark ? 0.45 : 0.35,
+                ),
+                borderRadius: BorderRadius.circular(AppRadius.sm),
+                border: Border.all(color: palette.hairline),
+              ),
+              child: EdidDetailsView(
+                details: details,
+                hex: displayedEdid,
+                showRaw: true,
+              ),
+            ),
           ],
         ],
       ),
@@ -1089,21 +1100,200 @@ class _EdidPageState extends State<EdidPage> {
         : (hasPatch ? AppTone.accent : AppTone.neutral);
     final manualTemplate = template.framebufferId.isEmpty;
 
+    return AppCard(
+      padding: EdgeInsets.zero,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.lg,
+              AppSpacing.md,
+              AppSpacing.md,
+              AppSpacing.sm,
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Text(
+                            '接口 ${connectorIndex + 1}',
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(width: AppSpacing.sm),
+                          AppPill(
+                            statusLabel,
+                            tone: statusTone,
+                            icon: edid.isNotEmpty
+                                ? Icons.check_circle_rounded
+                                : (hasPatch
+                                    ? Icons.tune_rounded
+                                    : Icons.radio_button_unchecked_rounded),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 4,
+                        children: [
+                          _buildMetaChip('AAPL0$connectorIndex'),
+                          _buildMetaChip('con$connectorIndex'),
+                          _buildMetaChip('override-no-connect'),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                if (edid.isNotEmpty)
+                  IconButton(
+                    tooltip: '清除 EDID',
+                    visualDensity: VisualDensity.compact,
+                    onPressed:
+                        _canEdit ? () => _apply(connectorIndex, '') : null,
+                    icon: const Icon(Icons.backspace_outlined, size: 17),
+                  ),
+              ],
+            ),
+          ),
+          Divider(
+            height: 1,
+            thickness: 1,
+            color: palette.hairline.withValues(alpha: 0.55),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Icon(
+                      manualTemplate
+                          ? Icons.memory_rounded
+                          : Icons.memory_outlined,
+                      size: 15,
+                      color: manualTemplate
+                          ? palette.warning
+                          : theme.colorScheme.onSurfaceVariant,
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        manualTemplate
+                            ? '通用接口模板 · 未检测到核显 Framebuffer'
+                            : 'Framebuffer ${template.framebufferId}',
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: manualTemplate
+                              ? palette.warning
+                              : theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.md),
+                _buildBindingPanel(
+                  connectorIndex,
+                  edid,
+                  monitor,
+                  details,
+                  expanded,
+                ),
+                const SizedBox(height: AppSpacing.md),
+                _buildPatchEditor(connectorIndex, template, patch, rawPatch),
+                if (expanded && details != null) ...[
+                  const SizedBox(height: AppSpacing.md),
+                  AppSubPanel(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          children: [
+                            Text(
+                              'EDID 详细信息',
+                              style: theme.textTheme.labelLarge?.copyWith(
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            const Spacer(),
+                            TextButton.icon(
+                              onPressed: () => _toggleDetails(connectorIndex),
+                              icon: const Icon(
+                                Icons.expand_less_rounded,
+                                size: 16,
+                              ),
+                              label: const Text('收起'),
+                            ),
+                          ],
+                        ),
+                        EdidDetailsView(
+                          details: details,
+                          hex: edid,
+                          showRaw: true,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMetaChip(String text) {
+    final theme = Theme.of(context);
+    final palette = AppPalette.of(context);
     return Container(
-      padding: const EdgeInsets.all(AppSpacing.md),
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
       decoration: BoxDecoration(
-        color: theme.colorScheme.surface,
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        border: Border.all(
-          color: edid.isEmpty && !hasPatch ? palette.hairline : palette.accent,
-          width: edid.isEmpty && !hasPatch ? 1 : 1.4,
+        color: palette.surfaceMuted.withValues(
+          alpha: palette.isDark ? 0.35 : 0.5,
+        ),
+        borderRadius: BorderRadius.circular(AppRadius.xs),
+      ),
+      child: Text(
+        text,
+        style: monoStyle(context).copyWith(
+          color: theme.colorScheme.onSurfaceVariant,
         ),
       ),
+    );
+  }
+
+  Widget _buildBindingPanel(
+    int connectorIndex,
+    String edid,
+    _MonitorEntry? monitor,
+    EdidDetails? details,
+    bool expanded,
+  ) {
+    final theme = Theme.of(context);
+    final palette = AppPalette.of(context);
+
+    return AppSubPanel(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              Icon(
+                Icons.monitor_rounded,
+                size: 16,
+                color: palette.accentStrong,
+              ),
+              const SizedBox(width: 6),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -1111,102 +1301,71 @@ class _EdidPageState extends State<EdidPage> {
                     Row(
                       children: [
                         Text(
-                          '接口 ${connectorIndex + 1}',
-                          style: theme.textTheme.titleSmall?.copyWith(
-                            fontWeight: FontWeight.w700,
+                          '显示器绑定',
+                          style: theme.textTheme.labelLarge?.copyWith(
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
-                        const SizedBox(width: AppSpacing.sm),
-                        AppPill(
-                          statusLabel,
-                          tone: statusTone,
-                          icon: edid.isNotEmpty
-                              ? Icons.check_circle_rounded
-                              : (hasPatch
-                                  ? Icons.tune_rounded
-                                  : Icons.radio_button_unchecked_rounded),
+                        const SizedBox(width: 3),
+                        const InfoDot(
+                          message: '选择检测到的显示器，或粘贴 / 导入 EDID。'
+                              '写入 AAPL0x,override-no-connect 后，'
+                              '生成 EFI 时会注入到对应接口。',
+                          size: 13,
                         ),
                       ],
                     ),
+                    const SizedBox(height: 1),
                     Text(
-                      'AAPL0$connectorIndex · con$connectorIndex · '
-                      'override-no-connect',
-                      style: monoStyle(context).copyWith(
+                      '绑定后写入 AAPL0x,override-no-connect。',
+                      style: theme.textTheme.labelSmall?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
                     ),
                   ],
                 ),
               ),
-              if (edid.isNotEmpty)
-                IconButton(
-                  tooltip: '清除 EDID',
-                  visualDensity: VisualDensity.compact,
-                  onPressed:
-                      _canEdit ? () => _apply(connectorIndex, '') : null,
-                  icon: const Icon(Icons.backspace_outlined, size: 17),
-                ),
             ],
           ),
-          const SizedBox(height: AppSpacing.xs),
-          Text(
-            manualTemplate
-                ? '通用接口模板 · 未检测到核显 Framebuffer'
-                : 'Framebuffer ${template.framebufferId}',
-            style: theme.textTheme.labelSmall?.copyWith(
-              color: manualTemplate
-                  ? palette.warning
-                  : theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          _buildPatchEditor(connectorIndex, template, patch, rawPatch),
           const SizedBox(height: AppSpacing.sm),
           _buildMonitorPicker(connectorIndex, edid),
-          const SizedBox(height: AppSpacing.sm),
-          _buildBindingSummary(monitor, edid, details),
           const SizedBox(height: AppSpacing.xs),
-          Wrap(
-            spacing: AppSpacing.xs,
-            children: [
-              if (details != null)
-                TextButton.icon(
-                  onPressed: () => _toggleDetails(connectorIndex),
-                  icon: Icon(
-                    expanded
-                        ? Icons.expand_less_rounded
-                        : Icons.expand_more_rounded,
-                    size: 16,
+          _buildBindingSummary(monitor, edid, details),
+          const SizedBox(height: 4),
+          Align(
+            alignment: Alignment.centerRight,
+            child: Wrap(
+              spacing: AppSpacing.xs,
+              runSpacing: 2,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                if (edid.isEmpty)
+                  TextButton(
+                    onPressed: () => _tabs.animateTo(1),
+                    child: const Text('查看显示器'),
                   ),
-                  label: Text(expanded ? '收起详情' : 'EDID 详情'),
+                if (details != null)
+                  TextButton.icon(
+                    onPressed: () => _toggleDetails(connectorIndex),
+                    icon: Icon(
+                      expanded
+                          ? Icons.expand_less_rounded
+                          : Icons.expand_more_rounded,
+                      size: 16,
+                    ),
+                    label: Text(expanded ? '收起详情' : 'EDID 详情'),
+                  ),
+                TextButton(
+                  onPressed: _canEdit ? () => _pasteFor(connectorIndex) : null,
+                  child: const Text('粘贴'),
                 ),
-              TextButton(
-                onPressed: _canEdit ? () => _pasteFor(connectorIndex) : null,
-                child: const Text('粘贴'),
-              ),
-              TextButton(
-                onPressed: _canEdit ? () => _importFor(connectorIndex) : null,
-                child: const Text('导入文件'),
-              ),
-            ],
-          ),
-          if (expanded && details != null)
-            Container(
-              margin: const EdgeInsets.only(top: AppSpacing.xs),
-              padding: const EdgeInsets.all(AppSpacing.md),
-              decoration: BoxDecoration(
-                color: palette.surfaceMuted.withValues(
-                  alpha: palette.isDark ? 0.45 : 0.35,
+                TextButton(
+                  onPressed: _canEdit ? () => _importFor(connectorIndex) : null,
+                  child: const Text('导入文件'),
                 ),
-                borderRadius: BorderRadius.circular(AppRadius.sm),
-                border: Border.all(color: palette.hairline),
-              ),
-              child: EdidDetailsView(
-                details: details,
-                hex: edid,
-                showRaw: true,
-              ),
+              ],
             ),
+          ),
         ],
       ),
     );
@@ -1219,27 +1378,42 @@ class _EdidPageState extends State<EdidPage> {
     String rawPatch,
   ) {
     final theme = Theme.of(context);
-    final muted = theme.textTheme.labelSmall?.copyWith(
-      color: theme.colorScheme.onSurfaceVariant,
-    );
+    final palette = AppPalette.of(context);
 
     if (!template.supported ||
         !template.connectorIndexes.contains(connectorIndex)) {
-      return Row(
-        children: [
-          Text('接口定制', style: muted),
-          const SizedBox(width: 6),
-          Expanded(
-            child: Text(
-              '当前 Framebuffer 不支持该接口的结构化定制',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.labelSmall?.copyWith(
-                color: AppPalette.of(context).warning,
-              ),
+      return AppSubPanel(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _buildPanelTitle(
+              context,
+              icon: Icons.tune_rounded,
+              title: '接口定制',
+              description: '当前 Framebuffer 不支持该接口的结构化定制。',
+              trailing: null,
             ),
-          ),
-        ],
+            const SizedBox(height: AppSpacing.xs),
+            Row(
+              children: [
+                Icon(
+                  Icons.info_outline_rounded,
+                  size: 14,
+                  color: palette.warning,
+                ),
+                const SizedBox(width: 5),
+                Expanded(
+                  child: Text(
+                    '仍可通过粘贴 alldata 的方式手动覆盖连接器参数。',
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: palette.warning,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
       );
     }
 
@@ -1260,13 +1434,16 @@ class _EdidPageState extends State<EdidPage> {
         ? template.defaultValue(connectorIndex)
         : null;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          children: [
-            Text('接口定制', style: muted),
-            const InfoDot(
+    return AppSubPanel(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _buildPanelTitle(
+            context,
+            icon: Icons.tune_rounded,
+            title: '接口定制',
+            description: '接口 ID、总线 ID 与连接器类型；不修改时沿用默认连接器表。',
+            info: const InfoDot(
               message: '接口 ID = framebuffer-conX-index，总线 ID = '
                   'framebuffer-conX-busid，类型 = framebuffer-conX-type。'
                   '修改后会写入 framebuffer-conX-alldata 并自动打开 '
@@ -1275,84 +1452,219 @@ class _EdidPageState extends State<EdidPage> {
                   '重启测试（01–06）。',
               size: 13,
             ),
-            const Spacer(),
-            if (rawPatch.isNotEmpty)
-              TextButton(
-                onPressed: _canEdit
-                    ? () => _clearConnectorPatch(connectorIndex)
-                    : null,
-                style: TextButton.styleFrom(
-                  minimumSize: const Size(0, 28),
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            trailing: rawPatch.isNotEmpty
+                ? TextButton(
+                    onPressed: _canEdit
+                        ? () => _clearConnectorPatch(connectorIndex)
+                        : null,
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(0, 28),
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    child: const Text('清除定制'),
+                  )
+                : null,
+          ),
+          const SizedBox(height: AppSpacing.md),
+          Wrap(
+            spacing: AppSpacing.md,
+            runSpacing: AppSpacing.sm,
+            children: [
+              _buildPatchField<String>(
+                label: '接口 ID',
+                value: patch?.indexHex,
+                items: indexOptions,
+                labelOf: (value) => value,
+                onChanged: (value) => _writeConnectorPatch(
+                  connectorIndex,
+                  template,
+                  patch,
+                  indexHex: value,
                 ),
-                child: const Text('清除定制'),
               ),
-          ],
+              _buildPatchField<String>(
+                label: '总线 ID',
+                value: patch?.busIdHex,
+                items: busIdOptions,
+                labelOf: (value) => value,
+                onChanged: (value) => _writeConnectorPatch(
+                  connectorIndex,
+                  template,
+                  patch,
+                  busIdHex: value,
+                ),
+              ),
+              _buildPatchField<IntelConnectorType>(
+                label: '类型',
+                value: patch?.type,
+                items: IntelConnectorType.values,
+                labelOf: (type) =>
+                    type.recommended ? type.label : '${type.label}（旧）',
+                onChanged: (value) => _writeConnectorPatch(
+                  connectorIndex,
+                  template,
+                  patch,
+                  type: value,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          if (rawPatch.isNotEmpty && patch == null)
+            Row(
+              children: [
+                Icon(
+                  Icons.warning_amber_rounded,
+                  size: 14,
+                  color: palette.warning,
+                ),
+                const SizedBox(width: 5),
+                Expanded(
+                  child: Text(
+                    '已有自定义 alldata（无法解析），可清除后重新设置。',
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: palette.warning,
+                    ),
+                  ),
+                ),
+              ],
+            )
+          else if (patch != null)
+            Wrap(
+              spacing: 6,
+              runSpacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                _buildInfoChip('类型 ${patch.type.label}'),
+                _buildInfoChip('接口 ID ${patch.indexHex}'),
+                _buildInfoChip('总线 ID ${patch.busIdHex}'),
+                InfoDot(
+                  message: 'con${patch.connectorIndex} · alldata = '
+                      '${patch.allData}',
+                  size: 13,
+                ),
+              ],
+            )
+          else if (recommendation != null)
+            Row(
+              children: [
+                Icon(
+                  Icons.lightbulb_outline_rounded,
+                  size: 14,
+                  color: palette.accentStrong,
+                ),
+                const SizedBox(width: 5),
+                Expanded(
+                  child: Text(
+                    '推荐 ${recommendation.type.label} · '
+                    '接口 ID ${recommendation.indexHex} · '
+                    '总线 ID ${recommendation.busIdHex}',
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+                TextButton(
+                  onPressed: _canEdit
+                      ? () => _writeConnectorPatch(
+                            connectorIndex,
+                            template,
+                            patch,
+                            indexHex: recommendation.indexHex,
+                            busIdHex: recommendation.busIdHex,
+                            type: recommendation.type,
+                          )
+                      : null,
+                  style: TextButton.styleFrom(
+                    minimumSize: const Size(0, 28),
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  child: const Text('使用推荐'),
+                ),
+              ],
+            )
+          else
+            Text(
+              '未定制时沿用 WhateverGreen 默认连接器表。',
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPanelTitle(
+    BuildContext context, {
+    required IconData icon,
+    required String title,
+    required String description,
+    Widget? info,
+    Widget? trailing,
+  }) {
+    final theme = Theme.of(context);
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(
+          icon,
+          size: 16,
+          color: theme.colorScheme.onSurfaceVariant,
         ),
-        const SizedBox(height: 2),
-        Wrap(
-          spacing: AppSpacing.md,
-          runSpacing: AppSpacing.xs,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            _buildPatchField<String>(
-              label: '接口ID',
-              value: patch?.indexHex,
-              items: indexOptions,
-              labelOf: (value) => value,
-              onChanged: (value) => _writeConnectorPatch(
-                connectorIndex,
-                template,
-                patch,
-                indexHex: value,
+        const SizedBox(width: 6),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Text(
+                    title,
+                    style: theme.textTheme.labelLarge?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  if (info != null) ...[
+                    const SizedBox(width: 3),
+                    info,
+                  ],
+                ],
               ),
-            ),
-            _buildPatchField<String>(
-              label: '总线ID',
-              value: patch?.busIdHex,
-              items: busIdOptions,
-              labelOf: (value) => value,
-              onChanged: (value) => _writeConnectorPatch(
-                connectorIndex,
-                template,
-                patch,
-                busIdHex: value,
+              const SizedBox(height: 1),
+              Text(
+                description,
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
               ),
-            ),
-            _buildPatchField<IntelConnectorType>(
-              label: '类型',
-              value: patch?.type,
-              items: IntelConnectorType.values,
-              labelOf: (type) =>
-                  type.recommended ? type.label : '${type.label}（旧）',
-              onChanged: (value) => _writeConnectorPatch(
-                connectorIndex,
-                template,
-                patch,
-                type: value,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 2),
-        Text(
-          rawPatch.isNotEmpty && patch == null
-              ? '已有自定义 alldata（无法解析），可清除后重新设置。'
-              : patch != null
-                  ? 'con${patch.connectorIndex} · alldata = ${patch.allData}'
-                  : recommendation == null
-                      ? '未定制时沿用 WhateverGreen 默认连接器表。'
-                      : '未定制；推荐 ${recommendation.type.label} · '
-                          'ID ${recommendation.indexHex} · 总线 '
-                          '${recommendation.busIdHex}',
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: monoStyle(context).copyWith(
-            color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.85),
+            ],
           ),
         ),
+        if (trailing != null) trailing,
       ],
+    );
+  }
+
+  Widget _buildInfoChip(String text) {
+    final theme = Theme.of(context);
+    final palette = AppPalette.of(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+      decoration: BoxDecoration(
+        color: palette.surfaceMuted.withValues(
+          alpha: palette.isDark ? 0.35 : 0.5,
+        ),
+        borderRadius: BorderRadius.circular(AppRadius.xs),
+      ),
+      child: Text(
+        text,
+        style: theme.textTheme.labelSmall?.copyWith(
+          color: theme.colorScheme.onSurfaceVariant,
+        ),
+      ),
     );
   }
 
@@ -1365,49 +1677,53 @@ class _EdidPageState extends State<EdidPage> {
   }) {
     final theme = Theme.of(context);
     final palette = AppPalette.of(context);
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(
-          label,
-          style: theme.textTheme.labelSmall?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
-        ),
-        const SizedBox(width: 6),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8),
-          decoration: BoxDecoration(
-            color: theme.colorScheme.surface,
-            borderRadius: BorderRadius.circular(AppRadius.xs),
-            border: Border.all(color: palette.hairline),
-          ),
-          child: DropdownButtonHideUnderline(
-            child: DropdownButton<T>(
-              value: value,
-              hint: Text('未定制', style: theme.textTheme.bodySmall),
-              isDense: true,
-              style: theme.textTheme.bodySmall,
-              items: [
-                for (final item in items)
-                  DropdownMenuItem<T>(
-                    value: item,
-                    child: Text(
-                      labelOf(item),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-              ],
-              onChanged: _canEdit
-                  ? (next) {
-                      if (next != null) onChanged(next);
-                    }
-                  : null,
+    return SizedBox(
+      width: 168,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
             ),
           ),
-        ),
-      ],
+          const SizedBox(height: 4),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+            decoration: BoxDecoration(
+              color: theme.colorScheme.surface,
+              borderRadius: BorderRadius.circular(AppRadius.sm),
+              border: Border.all(color: palette.hairline),
+            ),
+            child: DropdownButtonHideUnderline(
+              child: DropdownButton<T>(
+                value: value,
+                isExpanded: true,
+                isDense: true,
+                hint: Text('未定制', style: theme.textTheme.bodySmall),
+                style: theme.textTheme.bodySmall,
+                items: [
+                  for (final item in items)
+                    DropdownMenuItem<T>(
+                      value: item,
+                      child: Text(
+                        labelOf(item),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                ],
+                onChanged: _canEdit
+                    ? (next) {
+                        if (next != null) onChanged(next);
+                      }
+                    : null,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -1498,7 +1814,7 @@ class _EdidPageState extends State<EdidPage> {
           const SizedBox(width: 5),
           Expanded(
             child: Text(
-              '未绑定显示器 · 从上方选择，或粘贴 / 导入 EDID',
+              '未绑定显示器',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: theme.textTheme.labelSmall?.copyWith(

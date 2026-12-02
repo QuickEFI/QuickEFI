@@ -141,6 +141,11 @@ Future<void> _bindFirstMonitor(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
+Future<void> _openMonitorsTab(WidgetTester tester) async {
+  await tester.tap(find.textContaining('显示器（').first);
+  await tester.pumpAndSettle();
+}
+
 void main() {
   late String edid;
 
@@ -152,30 +157,23 @@ void main() {
     await _pumpPage(tester);
 
     expect(find.text('显示接口'), findsOneWidget);
-    expect(find.text('显示器（1）'), findsOneWidget);
-    expect(find.text('DEL TESTMON'), findsWidgets);
+    expect(find.text('接口'), findsOneWidget);
+    expect(find.textContaining('显示器（1）'), findsWidgets);
     expect(find.text('接口 1'), findsOneWidget);
     expect(find.text('接口 2'), findsOneWidget);
     expect(find.text('接口 3'), findsOneWidget);
-    final interfaceLabel = tester.getRect(
-      find.text('接口（AAPL00–02）'),
-    );
-    final monitorLabel = tester.getRect(find.text('显示器（1）'));
-    expect(
-      monitorLabel.left,
-      greaterThan(interfaceLabel.right),
-      reason: '接口在左、显示器在右',
-    );
     expect(tester.takeException(), isNull);
 
-    await tester.tap(find.text('详情').first);
+    await _openMonitorsTab(tester);
+    expect(find.text('DEL TESTMON'), findsWidgets);
+    expect(find.text('详细信息'), findsOneWidget);
+
+    await tester.tap(find.text('详细信息'));
     await tester.pumpAndSettle();
     expect(find.text('身份'), findsOneWidget);
     expect(find.text('支持的模式'), findsOneWidget);
     expect(find.textContaining('1920 × 1080@60'), findsWidgets);
-
-    await tester.tap(find.text('关闭'));
-    await tester.pumpAndSettle();
+    expect(find.text('收起'), findsWidgets);
     expect(tester.takeException(), isNull);
   });
 
@@ -234,6 +232,7 @@ void main() {
     final service = await _pumpPage(tester);
     final model = service.configModel;
     await _bindFirstMonitor(tester);
+    await _openMonitorsTab(tester);
 
     expect(find.text('1280 × 1024@75'), findsOneWidget);
     await tester.ensureVisible(find.text('1280 × 1024@75'));
@@ -264,6 +263,7 @@ void main() {
     final service = await _pumpPage(tester);
     final model = service.configModel;
     await _bindFirstMonitor(tester);
+    await _openMonitorsTab(tester);
 
     await tester.tap(find.text('新增'));
     await tester.pumpAndSettle();
@@ -302,14 +302,16 @@ void main() {
     await tester.pumpAndSettle();
   });
 
-  testWidgets('窄窗口下保持左右布局且不溢出', (tester) async {
+  testWidgets('窄窗口下双 Tab 均不溢出', (tester) async {
     await _pumpPage(tester, size: const Size(760, 1000));
 
-    final interfaceLabel = tester.getRect(
-      find.text('接口（AAPL00–02）'),
-    );
-    final monitorLabel = tester.getRect(find.text('显示器（1）'));
-    expect(monitorLabel.left, greaterThan(interfaceLabel.right));
+    expect(find.text('接口'), findsOneWidget);
+    expect(find.textContaining('显示器（1）'), findsWidgets);
+    expect(tester.takeException(), isNull);
+
+    await _openMonitorsTab(tester);
+    expect(find.text('DEL TESTMON'), findsWidgets);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('强制模式允许无核显平台编辑接口', (tester) async {
@@ -341,6 +343,7 @@ void main() {
       edid,
     );
 
+    await _openMonitorsTab(tester);
     await tester.ensureVisible(find.text('1280 × 1024@75'));
     await tester.tap(find.text('1280 × 1024@75'));
     await tester.pumpAndSettle();
