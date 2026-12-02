@@ -441,4 +441,59 @@ class ACPITable {
 •	适用范围: Haswell ~ Kaby Lake，仅核显系统。通常仅独显不需要此SSDT!
 ''',
   };
+
+  static const ssdtSurface = {
+    'name': 'SSDT-SURFACE',
+    'remark': 'Microsoft Surface 触控与传感器支持',
+    'note': '''
+• 适用于 Microsoft Surface 系列设备，为触控板与相关传感器补全 ACPI 设备。
+• 通常与 BigSurface 系列 kext 配合使用，替代默认的 I2C 触控与传感器方案。
+• 普通台式机与非 Surface 笔记本不需要该 SSDT。
+''',
+  };
+
+  /// 全部内置表的元数据，按名称查询说明与备注。
+  static const List<Map<String, dynamic>> all = [
+    ssdtHPET,
+    ssdtECUSBXDesktop,
+    ssdtECUSBXLaptop,
+    ssdtECDesktop,
+    ssdtECLaptop,
+    ssdtUSBX,
+    ssdtPLUG,
+    ssdtPMC,
+    ssdtPNLF,
+    ssdtBAT,
+    ssdtALS0,
+    ssdtXOSI,
+    ssdtRHUB,
+    ssdtBridge,
+    ssdtAPIC,
+    ssdtDMAR,
+    ssdtSBUSMCHC,
+    ssdtIMEI,
+    ssdtFixShutdown,
+    ssdtGPRW,
+    ssdtUPRW,
+    ssdtLID,
+    ssdtWakeScreen,
+    ssdtLED,
+    ssdtS3Disable,
+    ssdtFACP,
+    ssdtGPUSPOOF,
+    ssdtPCIDISABLE,
+    ssdtRMNE,
+    ssdtGPI0,
+    ssdtCPUR,
+    ssdtPLUGALT,
+    ssdtAWAC,
+    ssdtUNC,
+    ssdtRTC0RANGE,
+    ssdtDTGP,
+    ssdtDMAC,
+    ssdtPWRB,
+    ssdtSLPB,
+    ssdtMEM2,
+    ssdtSurface,
+  ];
 }

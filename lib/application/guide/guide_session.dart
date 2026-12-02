@@ -63,6 +63,9 @@ class GuideSession extends ChangeNotifier {
   /// 目录页可见的 SSDT 选项中，用户勾选的 key。
   Set<String> _selectedCatalogKeys = <String>{};
 
+  /// 合并列表里勾选的内置预置文件（含 `.aml`）。
+  final Set<String> _selectedAssetNames = <String>{};
+
   /// 用户提供的 ACPI 表目录（acpidump 输出或手工选择）；空表示本机提取。
   String _acpiSourceDirectory = '';
 
@@ -71,6 +74,8 @@ class GuideSession extends ChangeNotifier {
   Set<String> get excludedBasePaths => Set.unmodifiable(_excludedBasePaths);
 
   Set<String> get selectedCatalogKeys => Set.unmodifiable(_selectedCatalogKeys);
+
+  Set<String> get selectedAssetNames => Set.unmodifiable(_selectedAssetNames);
 
   Set<String> get ownedFiles => Set.unmodifiable(_ownedFiles);
 
@@ -137,6 +142,23 @@ class GuideSession extends ChangeNotifier {
   void clearCatalogKeys() {
     if (_selectedCatalogKeys.isEmpty) return;
     _selectedCatalogKeys.clear();
+    notifyListeners();
+  }
+
+  /// 同步内置预置项的勾选状态；返回 true 表示选择发生变化。
+  bool toggleAssetName(String name, bool selected) {
+    if (selected) {
+      if (!_selectedAssetNames.add(name)) return false;
+    } else {
+      if (!_selectedAssetNames.remove(name)) return false;
+    }
+    notifyListeners();
+    return true;
+  }
+
+  void clearSelectedAssetNames() {
+    if (_selectedAssetNames.isEmpty) return;
+    _selectedAssetNames.clear();
     notifyListeners();
   }
 
@@ -276,8 +298,9 @@ class GuideSession extends ChangeNotifier {
   /// 当前选择摘要，用于“生成引导”页的汇总卡。
   Map<String, String> get summary => {
         '平台': _configService.plantformInfo,
-        'SSDT': '${_selectedCatalogKeys.length} 项勾选 / '
-            '${_ownedFiles.length} 个文件',
+        'SSDT': '${_selectedCatalogKeys.length} 项勾选'
+            '${_selectedAssetNames.isEmpty ? '' : ' + ${_selectedAssetNames.length} 个预置'}'
+            ' / ${_ownedFiles.length} 个文件',
         'USB': _configService.utbMapPath?.trim().isNotEmpty == true
             ? '已应用 UTBMap'
             : '未定制',

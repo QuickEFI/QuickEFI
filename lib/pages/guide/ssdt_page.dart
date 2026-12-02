@@ -9,9 +9,11 @@ import 'package:path/path.dart' as p;
 import 'package:provider/provider.dart';
 import 'package:quickefi/application/guide/guide_session.dart';
 import 'package:quickefi/pages/guide/widgets/guide_step_footer.dart';
+import 'package:quickefi/pages/shared/widgets/app_card.dart';
 import 'package:quickefi/pages/shared/widgets/app_frame.dart';
 import 'package:quickefi/pages/shared/widgets/app_tabs.dart';
 import 'package:quickefi/pages/shared/widgets/app_ui.dart';
+import 'package:quickefi/pages/shared/widgets/setting_controls.dart';
 import 'package:quickefi/pages/ssdt/ssdt_source_editor.dart';
 import 'package:quickefi/utils/app_design.dart';
 import 'package:quickefi/utils/asset_util.dart';
@@ -19,6 +21,8 @@ import 'package:quickefi/utils/config/build/config_rule_engine.dart';
 import 'package:quickefi/utils/config/models/acpi/acpi_add_item.dart';
 import 'package:quickefi/utils/config/services/config_service.dart';
 import 'package:quickefi/utils/file_util.dart';
+import 'package:quickefi/utils/hardware/ssdt/ssdt_aml_inspector.dart';
+import 'package:quickefi/utils/hardware/ssdt/ssdt_catalog_metadata.dart';
 import 'package:quickefi/utils/hardware/ssdt/ssdt_edit_service.dart';
 import 'package:quickefi/utils/hardware/ssdt/ssdt_generation_service.dart';
 import 'package:quickefi/utils/hardware/ssdt/ssdt_platform_catalog.dart';
@@ -26,7 +30,8 @@ import 'package:quickefi/utils/hardware/ssdt/ssdt_selection.dart';
 import 'package:quickefi/utils/ssdttool/config.dart';
 import 'package:quickefi/utils/ssdttool/manager.dart';
 
-/// 定制 SSDT：基础（平台自动选择）/ 提取（本机 ACPI 表）/ 可用（预置与导入）。
+/// 定制 SSDT：平台目录与内置预置合并为按用途分类的 SSDT 库，
+/// 提取页负责识别 OEM 表类型并提示与基础项的冲突。
 class SsdtPage extends StatefulWidget {
   const SsdtPage({super.key});
 
@@ -36,19 +41,20 @@ class SsdtPage extends StatefulWidget {
 
 class _SsdtPageState extends State<SsdtPage>
     with SingleTickerProviderStateMixin {
-  late final TabController _tabs = TabController(length: 3, vsync: this);
+  late final TabController _tabs = TabController(length: 2, vsync: this);
   late final ConfigService _configService = ConfigService();
   late final GuideSession _session = context.read<GuideSession>();
 
   List<SsdtItem> _catalogItems = const [];
   List<AcpiAddItem> _autoItems = const [];
+  List<SsdtCatalogEntry> _entries = const [];
   List<File> _extractedFiles = const [];
   List<String> _availableAssets = const [];
+  Map<String, SsdtInspection> _inspections = const {};
   String _catalogSignature = '';
 
   bool _generating = false;
   bool _extracting = false;
-  bool _assetsRequested = false;
   bool _assetsLoading = false;
 
   @override
@@ -56,6 +62,12 @@ class _SsdtPageState extends State<SsdtPage>
     super.initState();
     _session.addListener(_onSessionChanged);
     _reloadCatalog();
+    final source = _session.acpiSourceDirectory;
+    if (source.isNotEmpty) {
+      _extractedFiles = _listAcpiTables(Directory(source));
+      _inspectExtractedFiles();
+    }
+    _loadAvailableAssets();
   }
 
   @override
@@ -88,65 +100,214 @@ class _SsdtPageState extends State<SsdtPage>
       model.platformCode,
     );
     _autoItems = ConfigRuleEngine(_configService).addOtherSSDTs();
+    _rebuildEntries();
   }
 
-  // --- 基础 SSDT ------------------------------------------------------------
+  void _rebuildEntries() {
+    _entries = SsdtCatalogMetadata.build(
+      catalogItems: _catalogItems,
+      autoItems: _autoItems,
+      assetNames: _availableAssets,
+    );
+  }
 
-  Future<void> _generateSelected() async {
-    if (_generating) return;
-    final selected = _catalogItems
-        .where((item) => _session.selectedCatalogKeys.contains(item.key))
-        .toList();
-    if (selected.isEmpty) {
-      showToast('请至少勾选一个 SSDT');
+  // --- SSDT 库 --------------------------------------------------------------
+
+  bool _isEntrySelected(SsdtCatalogEntry entry) {
+    if (entry.isAuto) return !_session.isBaseExcluded(entry.autoItem!.path);
+    final catalogItem = entry.catalogItem;
+    if (catalogItem != null) {
+      return _session.selectedCatalogKeys.contains(catalogItem.key);
+    }
+    final assetName = entry.assetName;
+    return assetName != null && _session.selectedAssetNames.contains(assetName);
+  }
+
+  void _toggleEntry(SsdtCatalogEntry entry, bool selected) {
+    if (entry.isAuto) {
+      _session.setBaseExcluded(entry.autoItem!.path, !selected);
       return;
     }
+    final catalogItem = entry.catalogItem;
+    if (catalogItem != null) {
+      _session.toggleCatalogKey(catalogItem.key, selected);
+      return;
+    }
+    final assetName = entry.assetName;
+    if (assetName != null) {
+      _session.toggleAssetName(assetName, selected);
+    }
+  }
+
+  int get _selectedEntryCount => _entries.where(_isEntrySelected).length;
+
+  bool _entryOwned(SsdtCatalogEntry entry) {
+    final staging = _session.stagingDirectory;
+    if (staging.isEmpty) return false;
+    final target = entry.name.toUpperCase();
+    for (final name in _session.ownedFiles) {
+      final base = p.basenameWithoutExtension(name).toUpperCase();
+      if (base == target || base.startsWith('$target-')) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  String _entrySourceLabel(SsdtCatalogEntry entry) {
+    if (entry.isAuto) return '平台自动';
+    final catalogItem = entry.catalogItem;
+    if (catalogItem != null) {
+      return switch (catalogItem.group) {
+        SsdtItemGroup.basic => '基础',
+        SsdtItemGroup.recommend => '推荐',
+        SsdtItemGroup.optional => '可选',
+      };
+    }
+    return '内置预置';
+  }
+
+  Future<List<File>> _generateItems(List<SsdtItem> items) async {
+    final staging = await _session.ensureStaging();
+    final model = _configService.configModel;
+    final files = await SsdtGenerationService.generate(
+      selection: SsdtSelection(
+        cpuType: model.cpuType,
+        platformType: model.platformType,
+        platformCode: model.platformCode,
+        items: items,
+      ),
+      outputDirectory: staging,
+      acpiTablesPath: _session.acpiSourceDirectory,
+    );
+    await _session.registerAmlFiles(files);
+    return files;
+  }
+
+  Future<File?> _copyAssetToStaging(String assetName) async {
+    final staging = await _session.ensureStaging();
+    final copied = await AssetUtils.copyAssetsToDirectory(
+      'assets/acpi/$assetName',
+      staging,
+      replaceExisting: true,
+    );
+    return copied ? File(p.join(staging, assetName)) : null;
+  }
+
+  Future<void> _applySelection() async {
+    if (_generating) return;
+    final catalogItems = <SsdtItem>[];
+    final assetNames = <String>[];
+    for (final entry in _entries) {
+      if (entry.isAuto) continue;
+      final catalogItem = entry.catalogItem;
+      if (catalogItem != null) {
+        if (_session.selectedCatalogKeys.contains(catalogItem.key)) {
+          catalogItems.add(catalogItem);
+        }
+        continue;
+      }
+      final assetName = entry.assetName;
+      if (assetName != null &&
+          _session.selectedAssetNames.contains(assetName)) {
+        assetNames.add(assetName);
+      }
+    }
+    if (catalogItems.isEmpty && assetNames.isEmpty) {
+      showToast('请勾选平台生成或内置预置项（自动项无需应用）');
+      return;
+    }
+
     setState(() => _generating = true);
+    var generated = 0;
+    var copied = 0;
+    String? error;
     try {
-      final staging = await _session.ensureStaging();
-      final model = _configService.configModel;
-      final files = await SsdtGenerationService.generate(
-        selection: SsdtSelection(
-          cpuType: model.cpuType,
-          platformType: model.platformType,
-          platformCode: model.platformCode,
-          items: selected,
-        ),
-        outputDirectory: staging,
-        acpiTablesPath: _session.acpiSourceDirectory,
-      );
-      await _session.registerAmlFiles(files);
+      if (catalogItems.isNotEmpty) {
+        try {
+          final files = await _generateItems(catalogItems);
+          generated = files.length;
+        } catch (e) {
+          error = '$e';
+        }
+      }
+      if (assetNames.isNotEmpty) {
+        try {
+          final files = <File>[];
+          for (final name in assetNames) {
+            final file = await _copyAssetToStaging(name);
+            if (file != null) files.add(file);
+          }
+          await _session.registerAmlFiles(files);
+          copied = files.length;
+        } catch (e) {
+          error ??= '$e';
+        }
+      }
       if (!mounted) return;
-      setState(() {});
-      showToast('已生成 ${files.length} 个 SSDT，生成 EFI 时会自动复制');
-    } catch (error) {
-      if (mounted) showToast('生成失败：$error');
+      if (error == null) {
+        showToast('已生成 $generated 个、加入 $copied 个 SSDT');
+      } else {
+        showToast('部分完成：生成 $generated 个、加入 $copied 个；$error');
+      }
     } finally {
       if (mounted) setState(() => _generating = false);
     }
   }
 
-  Future<void> _editOwned(String name) async {
+  Future<File?> _findOwnedFile(SsdtCatalogEntry entry) async {
     final staging = _session.stagingDirectory;
-    if (staging.isEmpty) return;
-    final aml = File(p.join(staging, name));
-    if (!await aml.exists()) {
-      showToast('文件不存在，请重新生成');
-      return;
+    if (staging.isEmpty) return null;
+    final target = entry.name.toUpperCase();
+    for (final name in _session.ownedFiles) {
+      final base = p.basenameWithoutExtension(name).toUpperCase();
+      if (base == target || base.startsWith('$target-')) {
+        final file = File(p.join(staging, name));
+        if (file.existsSync()) return file;
+      }
     }
+    return null;
+  }
+
+  Future<void> _openSourceEditor(File file) async {
+    final source = await SsdtEditService.decompile(file);
+    if (!mounted) return;
+    final edited = await SsdtSourceEditor.show(
+      context,
+      title: '${p.basename(file.path)} 源码',
+      source: source,
+    );
+    if (edited == null || edited.trim().isEmpty) return;
+    await SsdtEditService.compile(edited, file);
+    await _session.registerAmlFiles([file]);
+    if (mounted) showToast('已编译并保存 ${p.basename(file.path)}');
+  }
+
+  Future<void> _editEntry(SsdtCatalogEntry entry) async {
+    if (_generating) return;
+    setState(() => _generating = true);
     try {
-      final source = await SsdtEditService.decompile(aml);
+      var file = await _findOwnedFile(entry);
+      if (file == null && entry.catalogItem != null && !entry.isAuto) {
+        try {
+          final files = await _generateItems([entry.catalogItem!]);
+          if (files.isNotEmpty) file = files.first;
+        } catch (_) {
+          // 生成失败时回退到内置预置，保证仍可查看/编辑源码。
+        }
+      }
+      if (file == null && entry.assetName != null) {
+        file = await _copyAssetToStaging(entry.assetName!);
+      }
+      if (file == null) {
+        throw StateError('该 SSDT 需要先生成或加入 EFI 后才能编辑');
+      }
       if (!mounted) return;
-      final edited = await SsdtSourceEditor.show(
-        context,
-        title: '$name 源码',
-        source: source,
-      );
-      if (edited == null || edited.trim().isEmpty) return;
-      await SsdtEditService.compile(edited, aml);
-      if (mounted) showToast('已编译并保存 $name');
+      await _openSourceEditor(file);
     } catch (error) {
       if (mounted) showToast('编辑失败：$error');
+    } finally {
+      if (mounted) setState(() => _generating = false);
     }
   }
 
@@ -172,99 +333,6 @@ class _SsdtPageState extends State<SsdtPage>
     }
   }
 
-  // --- 提取 SSDT ------------------------------------------------------------
-
-  Future<void> _dumpFromLocal() async {
-    if (_extracting) return;
-    setState(() => _extracting = true);
-    try {
-      final directory = await Directory.systemTemp.createTemp('quickefi_acpi_');
-      final manager = ACPIToolManager(
-        acpiConfig: AcpiConfig(
-          outputDirectory: directory.path,
-          acpiDirectory: directory.path,
-          overwriteEFI: false,
-        ),
-      );
-      final path = await manager.dumpTables(directory.path);
-      if (path == null || path.isEmpty) {
-        throw StateError('ACPI 提取失败，请以管理员身份运行或手动选择 ACPI 目录');
-      }
-      _session.acpiSourceDirectory = path;
-      final files = _listAcpiTables(Directory(path));
-      if (!mounted) return;
-      setState(() => _extractedFiles = files);
-      showToast(files.isEmpty ? '未找到 SSDT 表' : '已提取 ${files.length} 个 SSDT 表');
-    } catch (error) {
-      if (mounted) showToast('$error');
-    } finally {
-      if (mounted) setState(() => _extracting = false);
-    }
-  }
-
-  Future<void> _pickAcpiDirectory() async {
-    final selected = await FilePicker.platform.getDirectoryPath(
-      dialogTitle: '选择已提取的 ACPI 表目录',
-    );
-    if (selected == null || selected.isEmpty || !mounted) return;
-    _session.acpiSourceDirectory = selected;
-    final files = _listAcpiTables(Directory(selected));
-    setState(() => _extractedFiles = files);
-    showToast(files.isEmpty ? '该目录没有 SSDT 表' : '找到 ${files.length} 个 SSDT 表');
-  }
-
-  void _refreshExtracted() {
-    final directory = _session.acpiSourceDirectory;
-    if (directory.isEmpty) return;
-    setState(() => _extractedFiles = _listAcpiTables(Directory(directory)));
-  }
-
-  List<File> _listAcpiTables(Directory directory) {
-    if (!directory.existsSync()) return const [];
-    return directory.listSync().whereType<File>().where((file) {
-      final name = p.basename(file.path).toUpperCase();
-      if (!name.startsWith('SSDT')) return false;
-      return name.endsWith('.AML') || name.endsWith('.DAT');
-    }).toList()
-      ..sort((a, b) => p.basename(a.path).compareTo(p.basename(b.path)));
-  }
-
-  Future<void> _addExtracted(List<File> files) async {
-    if (files.isEmpty) return;
-    setState(() => _generating = true);
-    try {
-      final staging = await _session.ensureStaging();
-      final copied = <File>[];
-      for (final file in files) {
-        final target = File(p.join(staging, p.basename(file.path)));
-        if (p.equals(file.path, target.path)) {
-          copied.add(target);
-        } else {
-          await file.copy(target.path);
-          copied.add(target);
-        }
-      }
-      await _session.registerAmlFiles(copied);
-      if (mounted) showToast('已加入 ${copied.length} 个 SSDT');
-    } catch (error) {
-      if (mounted) showToast('加入失败：$error');
-    } finally {
-      if (mounted) setState(() => _generating = false);
-    }
-  }
-
-  Future<void> _previewAml(File file) async {
-    final source = await SsdtEditService.decompile(file);
-    if (!mounted) return;
-    await SsdtSourceEditor.show(
-      context,
-      title: '${p.basename(file.path)} 源码',
-      source: source,
-    );
-  }
-
-  // --- 可用 SSDT ------------------------------------------------------------
-
   Future<void> _loadAvailableAssets() async {
     if (_assetsLoading) return;
     _assetsLoading = true;
@@ -278,34 +346,14 @@ class _SsdtPageState extends State<SsdtPage>
           .toList()
         ..sort();
       if (!mounted) return;
-      setState(() => _availableAssets = names);
+      setState(() {
+        _availableAssets = names;
+        _rebuildEntries();
+      });
     } catch (error) {
       if (mounted) showToast('读取预置 SSDT 失败：$error');
     } finally {
       _assetsLoading = false;
-    }
-  }
-
-  Future<void> _addAssets(List<String> names) async {
-    if (names.isEmpty) return;
-    setState(() => _generating = true);
-    try {
-      final staging = await _session.ensureStaging();
-      final files = <File>[];
-      for (final name in names) {
-        final copied = await AssetUtils.copyAssetsToDirectory(
-          'assets/acpi/$name',
-          staging,
-          replaceExisting: true,
-        );
-        if (copied) files.add(File(p.join(staging, name)));
-      }
-      await _session.registerAmlFiles(files);
-      if (mounted) showToast('已加入 ${files.length} 个预置 SSDT');
-    } catch (error) {
-      if (mounted) showToast('加入失败：$error');
-    } finally {
-      if (mounted) setState(() => _generating = false);
     }
   }
 
@@ -347,6 +395,144 @@ class _SsdtPageState extends State<SsdtPage>
     }
   }
 
+  // --- 提取 SSDT ------------------------------------------------------------
+
+  Future<void> _dumpFromLocal() async {
+    if (_extracting) return;
+    setState(() => _extracting = true);
+    try {
+      final directory = await Directory.systemTemp.createTemp('quickefi_acpi_');
+      final manager = ACPIToolManager(
+        acpiConfig: AcpiConfig(
+          outputDirectory: directory.path,
+          acpiDirectory: directory.path,
+          overwriteEFI: false,
+        ),
+      );
+      final path = await manager.dumpTables(directory.path);
+      if (path == null || path.isEmpty) {
+        throw StateError('ACPI 提取失败，请以管理员身份运行或手动选择 ACPI 目录');
+      }
+      _session.acpiSourceDirectory = path;
+      final files = _listAcpiTables(Directory(path));
+      if (!mounted) return;
+      setState(() {
+        _extractedFiles = files;
+        _inspectExtractedFiles();
+      });
+      showToast(files.isEmpty ? '未找到 SSDT 表' : '已提取 ${files.length} 个 SSDT 表');
+    } catch (error) {
+      if (mounted) showToast('$error');
+    } finally {
+      if (mounted) setState(() => _extracting = false);
+    }
+  }
+
+  Future<void> _pickAcpiDirectory() async {
+    final selected = await FilePicker.platform.getDirectoryPath(
+      dialogTitle: '选择已提取的 ACPI 表目录',
+    );
+    if (selected == null || selected.isEmpty || !mounted) return;
+    _session.acpiSourceDirectory = selected;
+    final files = _listAcpiTables(Directory(selected));
+    setState(() {
+      _extractedFiles = files;
+      _inspectExtractedFiles();
+    });
+    showToast(files.isEmpty ? '该目录没有 SSDT 表' : '找到 ${files.length} 个 SSDT 表');
+  }
+
+  void _refreshExtracted() {
+    final directory = _session.acpiSourceDirectory;
+    if (directory.isEmpty) return;
+    setState(() {
+      _extractedFiles = _listAcpiTables(Directory(directory));
+      _inspectExtractedFiles();
+    });
+  }
+
+  void _inspectExtractedFiles() {
+    _inspections = {
+      for (final file in _extractedFiles)
+        p.basename(file.path): SsdtAmlInspector.inspectFile(file),
+    };
+  }
+
+  List<File> _listAcpiTables(Directory directory) {
+    if (!directory.existsSync()) return const [];
+    return directory.listSync().whereType<File>().where((file) {
+      final name = p.basename(file.path).toUpperCase();
+      if (!name.startsWith('SSDT')) return false;
+      return name.endsWith('.AML') || name.endsWith('.DAT');
+    }).toList()
+      ..sort((a, b) => p.basename(a.path).compareTo(p.basename(b.path)));
+  }
+
+  Future<void> _addExtracted(List<File> files) async {
+    if (files.isEmpty) return;
+    setState(() => _generating = true);
+    try {
+      final staging = await _session.ensureStaging();
+      final copied = <File>[];
+      for (final file in files) {
+        final target = File(p.join(staging, p.basename(file.path)));
+        if (p.equals(file.path, target.path)) {
+          copied.add(target);
+        } else {
+          await file.copy(target.path);
+          copied.add(target);
+        }
+      }
+      await _session.registerAmlFiles(copied);
+      if (mounted) showToast('已加入 ${copied.length} 个 SSDT');
+    } catch (error) {
+      if (mounted) showToast('加入失败：$error');
+    } finally {
+      if (mounted) setState(() => _generating = false);
+    }
+  }
+
+  Future<void> _editExtracted(File file) async {
+    if (_generating) return;
+    setState(() => _generating = true);
+    try {
+      final staging = await _session.ensureStaging();
+      final target = File(p.join(staging, p.basename(file.path)));
+      await file.copy(target.path);
+      await _openSourceEditor(target);
+    } catch (error) {
+      if (mounted) showToast('编辑失败：$error');
+    } finally {
+      if (mounted) setState(() => _generating = false);
+    }
+  }
+
+  Set<String> _activeBaseNames() {
+    final names = <String>{};
+    for (final auto in _autoItems) {
+      if (!_session.isBaseExcluded(auto.path)) {
+        names.add(p.basenameWithoutExtension(auto.path));
+      }
+    }
+    for (final entry in _entries) {
+      if (entry.isAuto) continue;
+      final catalogItem = entry.catalogItem;
+      if (catalogItem != null &&
+          _session.selectedCatalogKeys.contains(catalogItem.key)) {
+        names.add(entry.name);
+        continue;
+      }
+      final assetName = entry.assetName;
+      if (assetName != null &&
+          _session.selectedAssetNames.contains(assetName)) {
+        names.add(entry.name);
+      }
+    }
+    return names;
+  }
+
+  // --- 页面 -----------------------------------------------------------------
+
   @override
   Widget build(BuildContext context) {
     final model = _configService.configModel;
@@ -368,7 +554,8 @@ class _SsdtPageState extends State<SsdtPage>
             _session.ownedFiles.isEmpty
                 ? '未加入自定义 SSDT'
                 : '${_session.ownedFiles.length} 个 SSDT',
-            tone: _session.ownedFiles.isEmpty ? AppTone.neutral : AppTone.success,
+            tone:
+                _session.ownedFiles.isEmpty ? AppTone.neutral : AppTone.success,
             icon: Icons.description_outlined,
           ),
         ],
@@ -380,31 +567,25 @@ class _SsdtPageState extends State<SsdtPage>
           horizontal: AppSpacing.pageGutter,
         ),
         tabs: [
-          Tab(text: '基础 SSDT（${_session.selectedCatalogKeys.length}）'),
+          Tab(text: 'SSDT 库（${_entries.length}）'),
           Tab(
             text: '提取 SSDT'
                 '${_extractedFiles.isEmpty ? '' : '（${_extractedFiles.length}）'}',
-          ),
-          Tab(
-            text: '可用 SSDT'
-                '${_availableAssets.isEmpty ? '' : '（${_availableAssets.length}）'}',
           ),
         ],
       ),
       body: TabBarView(
         controller: _tabs,
         children: [
-          _buildBasicTab(context),
+          _buildLibraryTab(context),
           _buildExtractTab(context),
-          _buildAvailableTab(context),
         ],
       ),
     );
   }
 
-  // --- TAB 1 ----------------------------------------------------------------
-
-  Widget _buildBasicTab(BuildContext context) {
+  Widget _buildLibraryTab(BuildContext context) {
+    final theme = Theme.of(context);
     return ListView(
       padding: const EdgeInsets.fromLTRB(
         AppSpacing.pageGutter,
@@ -419,28 +600,29 @@ class _SsdtPageState extends State<SsdtPage>
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (_autoItems.isNotEmpty) ...[
-                  const AppSectionLabel('平台自动附加'),
-                  _card(
-                    context,
-                    children: [
-                      for (final item in _autoItems)
-                        SwitchListTile(
-                          value: !_session.isBaseExcluded(item.path),
-                          onChanged: (value) =>
-                              _session.setBaseExcluded(item.path, !value),
-                          title: Text(item.path),
-                          subtitle: const Text('由平台/驱动条件自动追加'),
-                          dense: true,
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        '平台基础、推荐项与内置预置已合并，按用途分类；'
+                        '勾选后统一生成或加入 EFI。',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
                         ),
-                    ],
-                  ),
-                  const SizedBox(height: AppSpacing.sm),
-                ],
-                for (final group in SsdtItemGroup.values)
-                  _buildGroup(context, group),
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    OutlinedButton.icon(
+                      onPressed: _generating ? null : _importLocalFiles,
+                      icon: const Icon(Icons.file_upload_outlined, size: 17),
+                      label: const Text('导入本地文件'),
+                    ),
+                  ],
+                ),
                 const SizedBox(height: AppSpacing.md),
-                _buildActionBar(context),
+                _buildLibraryActionBar(context),
+                for (final category in SsdtCategory.values)
+                  ..._buildCategorySection(context, category),
                 const SizedBox(height: AppSpacing.md),
                 _buildOwnedList(context),
               ],
@@ -451,67 +633,12 @@ class _SsdtPageState extends State<SsdtPage>
     );
   }
 
-  Widget _buildGroup(BuildContext context, SsdtItemGroup group) {
-    final items = _catalogItems.where((item) => item.group == group).toList();
-    if (items.isEmpty) return const SizedBox.shrink();
-    final label = switch (group) {
-      SsdtItemGroup.basic => '基础（建议全选）',
-      SsdtItemGroup.recommend => '推荐',
-      SsdtItemGroup.optional => '可选',
-    };
-    final selectedCount = items
-        .where((item) => _session.selectedCatalogKeys.contains(item.key))
-        .length;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        AppSectionLabel(
-          label,
-          trailing: Text(
-            '$selectedCount/${items.length}',
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
-          ),
-        ),
-        _card(
-          context,
-          children: [
-            for (final item in items)
-              CheckboxListTile(
-                dense: true,
-                value: _session.selectedCatalogKeys.contains(item.key),
-                onChanged: (value) =>
-                    _session.toggleCatalogKey(item.key, value == true),
-                title: Row(
-                  children: [
-                    Expanded(child: Text(item.name)),
-                    if (item.note != null && item.note!.isNotEmpty)
-                      InfoDot(message: item.note!, size: 14),
-                  ],
-                ),
-                subtitle: Text(
-                  item.remark,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                controlAffinity: ListTileControlAffinity.leading,
-              ),
-          ],
-        ),
-      ],
-    );
-  }
-
-  Widget _buildActionBar(BuildContext context) {
+  Widget _buildLibraryActionBar(BuildContext context) {
     final theme = Theme.of(context);
-    final count = _session.selectedCatalogKeys.length;
-
     return Row(
       children: [
         Text(
-          '已选 $count 项',
+          '已选 $_selectedEntryCount 项',
           style: theme.textTheme.labelSmall?.copyWith(
             color: theme.colorScheme.onSurfaceVariant,
           ),
@@ -524,15 +651,84 @@ class _SsdtPageState extends State<SsdtPage>
         ),
         const SizedBox(width: AppSpacing.sm),
         FilledButton.icon(
-          onPressed: _generating ? null : _generateSelected,
+          onPressed: _generating ? null : _applySelection,
           icon: _generating
               ? const SizedBox(
                   width: 14,
                   height: 14,
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
-              : const Icon(Icons.build_rounded, size: 18),
-          label: Text(_generating ? '正在生成…' : '生成到 EFI'),
+              : const Icon(Icons.playlist_add_check_rounded, size: 18),
+          label: Text(_generating ? '正在处理…' : '应用所选'),
+        ),
+      ],
+    );
+  }
+
+  Iterable<Widget> _buildCategorySection(
+    BuildContext context,
+    SsdtCategory category,
+  ) sync* {
+    final entries =
+        _entries.where((entry) => entry.category == category).toList();
+    if (entries.isEmpty) return;
+    final selected = entries.where(_isEntrySelected).length;
+
+    yield AppSectionLabel(
+      category.label,
+      trailing: Text(
+        '$selected/${entries.length}',
+        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+      ),
+    );
+    yield AppCard(
+      padding: EdgeInsets.zero,
+      child: Column(
+        children: [
+          for (var i = 0; i < entries.length; i++) ...[
+            if (i > 0)
+              Divider(
+                height: 1,
+                thickness: 1,
+                color: AppPalette.of(context).hairline.withValues(alpha: 0.55),
+              ),
+            _buildEntryRow(context, entries[i]),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildEntryRow(BuildContext context, SsdtCatalogEntry entry) {
+    final owned = _entryOwned(entry);
+    final description = [
+      _entrySourceLabel(entry),
+      if (entry.assetName != null && entry.catalogItem != null) '含预置',
+      if (owned) '已加入 EFI',
+      entry.remark,
+    ].where((text) => text.trim().isNotEmpty).join(' · ');
+
+    return Row(
+      children: [
+        Expanded(
+          child: AppCheckRow(
+            title: entry.name,
+            description: description,
+            info: entry.note,
+            value: _isEntrySelected(entry),
+            enabled: !_generating,
+            onChanged: (selected) => _toggleEntry(entry, selected),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.only(right: AppSpacing.sm),
+          child: IconButton(
+            tooltip: '编辑 AML 源码',
+            onPressed: _generating ? null : () => _editEntry(entry),
+            icon: const Icon(Icons.code_rounded, size: 18),
+          ),
         ),
       ],
     );
@@ -543,8 +739,7 @@ class _SsdtPageState extends State<SsdtPage>
     if (staging.isEmpty) return '待生成';
     final file = File(p.join(staging, name));
     if (!file.existsSync()) return '文件缺失';
-    final size = file.lengthSync();
-    return size < 1024 ? '$size B' : '${(size / 1024).toStringAsFixed(1)} KB';
+    return ssdtByteSize(file.lengthSync());
   }
 
   Widget _buildOwnedList(BuildContext context) {
@@ -553,7 +748,7 @@ class _SsdtPageState extends State<SsdtPage>
     if (owned.isEmpty) {
       return const AppInfoBanner(
         title: '尚未加入文件',
-        message: '生成基础补丁、提取或导入的 SSDT 会显示在这里，并随 EFI 一起输出。',
+        message: '勾选 SSDT 后点击「应用所选」，生成或复制的文件会显示在这里，并随 EFI 一起输出。',
         tone: AppTone.neutral,
       );
     }
@@ -573,47 +768,90 @@ class _SsdtPageState extends State<SsdtPage>
             child: const Text('打开目录'),
           ),
         ),
-        _card(
-          context,
-          children: [
-            for (final name in owned)
-              ListTile(
-                dense: true,
-                leading: const Icon(Icons.description_outlined, size: 18),
-                title: Text(name),
-                subtitle: Text(
-                  _ownedFileLabel(name),
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
+        AppCard(
+          padding: EdgeInsets.zero,
+          child: Column(
+            children: [
+              for (var i = 0; i < owned.length; i++) ...[
+                if (i > 0)
+                  Divider(
+                    height: 1,
+                    thickness: 1,
+                    color:
+                        AppPalette.of(context).hairline.withValues(alpha: 0.55),
+                  ),
+                ListTile(
+                  dense: true,
+                  leading: const Icon(Icons.description_outlined, size: 18),
+                  title: Text(owned[i]),
+                  subtitle: Text(
+                    _ownedFileLabel(owned[i]),
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        tooltip: '编辑反编译源码',
+                        onPressed: () async {
+                          final file = File(p.join(staging, owned[i]));
+                          if (!file.existsSync()) {
+                            showToast('文件不存在，请重新生成');
+                            return;
+                          }
+                          setState(() => _generating = true);
+                          try {
+                            await _openSourceEditor(file);
+                          } catch (error) {
+                            if (mounted) showToast('编辑失败：$error');
+                          } finally {
+                            if (mounted) setState(() => _generating = false);
+                          }
+                        },
+                        icon: const Icon(Icons.edit_note_rounded, size: 18),
+                      ),
+                      IconButton(
+                        tooltip: '移除',
+                        onPressed: () =>
+                            _session.unregisterAmlFiles([owned[i]]),
+                        icon:
+                            const Icon(Icons.delete_outline_rounded, size: 18),
+                      ),
+                    ],
                   ),
                 ),
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    IconButton(
-                      tooltip: '编辑反编译源码',
-                      onPressed: () => _editOwned(name),
-                      icon: const Icon(Icons.edit_note_rounded, size: 18),
-                    ),
-                    IconButton(
-                      tooltip: '移除',
-                      onPressed: () => _session.unregisterAmlFiles([name]),
-                      icon: const Icon(Icons.delete_outline_rounded, size: 18),
-                    ),
-                  ],
-                ),
-              ),
-          ],
+              ],
+            ],
+          ),
         ),
       ],
     );
   }
 
-  // --- TAB 2 ----------------------------------------------------------------
+  // --- 提取页 ---------------------------------------------------------------
 
   Widget _buildExtractTab(BuildContext context) {
     final source = _session.acpiSourceDirectory;
     final owned = _session.ownedFiles;
+    final baseNames = _activeBaseNames();
+    final conflicts = <String, Set<String>>{
+      for (final file in _extractedFiles)
+        p.basename(file.path): conflictingBaseNames(
+          baseNames: baseNames,
+          inspection: _inspections[p.basename(file.path)] ??
+              const SsdtInspection(
+                header: null,
+                typeLabel: '通用 SSDT',
+                category: SsdtCategory.other,
+                featureKeys: <String>{},
+                evidence: '',
+              ),
+        ),
+    };
+    final conflictCount =
+        conflicts.values.where((set) => set.isNotEmpty).length;
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(
@@ -629,48 +867,69 @@ class _SsdtPageState extends State<SsdtPage>
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _card(
-                  context,
-                  children: [
-                    ListTile(
-                      dense: true,
-                      leading: const Icon(Icons.folder_open_rounded, size: 18),
-                      title: Text(
-                        source.isEmpty ? 'ACPI 表：尚未提取' : source,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: monoStyle(context),
-                      ),
-                      trailing: Wrap(
-                        spacing: AppSpacing.xs,
-                        children: [
-                          TextButton(
-                            onPressed: _extracting ? null : _dumpFromLocal,
-                            child: Text(_extracting ? '正在提取…' : '从本机提取'),
-                          ),
-                          TextButton(
-                            onPressed: _extracting ? null : _pickAcpiDirectory,
-                            child: const Text('选择目录'),
-                          ),
-                          if (source.isNotEmpty)
-                            IconButton(
-                              tooltip: '刷新',
-                              onPressed: _refreshExtracted,
-                              icon: const Icon(Icons.refresh_rounded, size: 18),
-                            ),
-                        ],
-                      ),
+                AppCard(
+                  padding: EdgeInsets.zero,
+                  child: ListTile(
+                    dense: true,
+                    leading: const Icon(Icons.folder_open_rounded, size: 18),
+                    title: Text(
+                      source.isEmpty ? 'ACPI 表：尚未提取' : source,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: monoStyle(context),
                     ),
-                  ],
+                    trailing: Wrap(
+                      spacing: AppSpacing.xs,
+                      children: [
+                        TextButton(
+                          onPressed: _extracting ? null : _dumpFromLocal,
+                          child: Text(_extracting ? '正在提取…' : '从本机提取'),
+                        ),
+                        TextButton(
+                          onPressed: _extracting ? null : _pickAcpiDirectory,
+                          child: const Text('选择目录'),
+                        ),
+                        if (source.isNotEmpty)
+                          IconButton(
+                            tooltip: '刷新',
+                            onPressed: _refreshExtracted,
+                            icon: const Icon(Icons.refresh_rounded, size: 18),
+                          ),
+                      ],
+                    ),
+                  ),
                 ),
                 const SizedBox(height: AppSpacing.sm),
                 const AppInfoBanner(
                   title: '加载 OEM 表有风险',
                   message: '提取出来的 SSDT 是主板原厂表，直接加载可能与既有表冲突；'
-                      '通常只勾选为修复特定问题而重写的表，或先反编译确认内容。',
+                      '工具会读取 AML 头部与内嵌字符串判断用途，并标出与已选基础项重叠的表。',
                   tone: AppTone.warning,
                   icon: Icons.warning_amber_rounded,
                 ),
+                if (conflictCount > 0) ...[
+                  const SizedBox(height: AppSpacing.sm),
+                  AppInfoBanner(
+                    title: '检测到 $conflictCount 个提取表与基础项冲突',
+                    message: '这些表与已选的平台 SSDT 定义了相同功能，'
+                        '同时加载可能导致重复设备或启动失败。',
+                    tone: AppTone.warning,
+                    icon: Icons.report_gmailerrorred_rounded,
+                    action: TextButton(
+                      onPressed: _generating
+                          ? null
+                          : () => _addExtracted(
+                                _extractedFiles
+                                    .where((file) =>
+                                        (conflicts[p.basename(file.path)] ??
+                                                const <String>{})
+                                            .isEmpty)
+                                    .toList(),
+                              ),
+                      child: const Text('仅加入未冲突项'),
+                    ),
+                  ),
+                ],
                 const SizedBox(height: AppSpacing.md),
                 if (_extractedFiles.isEmpty)
                   AppEmptyState(
@@ -687,18 +946,35 @@ class _SsdtPageState extends State<SsdtPage>
                   )
                 else ...[
                   AppSectionLabel('SSDT 表（${_extractedFiles.length}）'),
-                  _card(
-                    context,
-                    children: [
-                      for (final file in _extractedFiles)
-                        _ExtractRow(
-                          file: file,
-                          added: owned.contains(p.basename(file.path)),
-                          busy: _generating,
-                          onAdd: () => _addExtracted([file]),
-                          onEdit: () => _previewAml(file),
-                        ),
-                    ],
+                  AppCard(
+                    padding: EdgeInsets.zero,
+                    child: Column(
+                      children: [
+                        for (var i = 0; i < _extractedFiles.length; i++) ...[
+                          if (i > 0)
+                            Divider(
+                              height: 1,
+                              thickness: 1,
+                              color: AppPalette.of(context)
+                                  .hairline
+                                  .withValues(alpha: 0.55),
+                            ),
+                          _ExtractRow(
+                            file: _extractedFiles[i],
+                            inspection: _inspections[
+                                p.basename(_extractedFiles[i].path)],
+                            conflicts: conflicts[
+                                    p.basename(_extractedFiles[i].path)] ??
+                                const <String>{},
+                            added: owned
+                                .contains(p.basename(_extractedFiles[i].path)),
+                            busy: _generating,
+                            onAdd: () => _addExtracted([_extractedFiles[i]]),
+                            onEdit: () => _editExtracted(_extractedFiles[i]),
+                          ),
+                        ],
+                      ],
+                    ),
                   ),
                   const SizedBox(height: AppSpacing.md),
                   Align(
@@ -724,102 +1000,13 @@ class _SsdtPageState extends State<SsdtPage>
       ],
     );
   }
-
-  // --- TAB 3 ----------------------------------------------------------------
-
-  Widget _buildAvailableTab(BuildContext context) {
-    if (!_assetsRequested) {
-      _assetsRequested = true;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _loadAvailableAssets();
-      });
-    }
-    final managed = _autoItems.map((item) => item.path).toSet();
-    final owned = _session.ownedFiles;
-    final candidates = _availableAssets
-        .where((name) => !managed.contains(name) && !owned.contains(name))
-        .toList();
-
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.pageGutter,
-        AppSpacing.md,
-        AppSpacing.pageGutter,
-        AppSpacing.xxl,
-      ),
-      children: [
-        Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: AppLayout.pageMaxWidth),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  children: [
-                    const Expanded(
-                      child: Text('内置预置表，可单独加入 EFI；也可导入本地 AML/DSL。'),
-                    ),
-                    OutlinedButton.icon(
-                      onPressed: _generating ? null : _importLocalFiles,
-                      icon: const Icon(Icons.file_upload_outlined, size: 17),
-                      label: const Text('导入本地文件'),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: AppSpacing.md),
-                if (_availableAssets.isEmpty)
-                  AppInfoBanner(
-                    title: _assetsLoading ? '正在读取预置表…' : '没有可用的预置表',
-                    message: _assetsLoading
-                        ? '稍候即可选择要加入的预置 SSDT。'
-                        : 'assets/acpi 内没有可用的 AML，也可以直接导入本地文件。',
-                    tone: AppTone.neutral,
-                    icon: Icons.info_outline_rounded,
-                    action: TextButton(
-                      onPressed: _assetsLoading
-                          ? null
-                          : () {
-                              _assetsRequested = true;
-                              _loadAvailableAssets();
-                            },
-                      child: const Text('重试'),
-                    ),
-                  )
-                else if (candidates.isEmpty)
-                  const AppInfoBanner(
-                    title: '预置表都已使用',
-                    message: '平台自动附加与已加入的 SSDT 已覆盖全部内置预置表。',
-                    tone: AppTone.success,
-                    icon: Icons.check_circle_outline_rounded,
-                  )
-                else
-                  _AvailableList(names: candidates, onAdd: _addAssets),
-              ],
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _card(BuildContext context, {required List<Widget> children}) {
-    final theme = Theme.of(context);
-    final palette = AppPalette.of(context);
-    return Container(
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surface,
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        border: Border.all(color: palette.hairline),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Column(children: children),
-    );
-  }
 }
 
 class _ExtractRow extends StatelessWidget {
   const _ExtractRow({
     required this.file,
+    required this.inspection,
+    required this.conflicts,
     required this.added,
     required this.busy,
     required this.onAdd,
@@ -827,6 +1014,8 @@ class _ExtractRow extends StatelessWidget {
   });
 
   final File file;
+  final SsdtInspection? inspection;
+  final Set<String> conflicts;
   final bool added;
   final bool busy;
   final VoidCallback onAdd;
@@ -834,23 +1023,50 @@ class _ExtractRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     final size = file.existsSync() ? file.lengthSync() : 0;
-    final sizeText =
-        size < 1024 ? '$size B' : '${(size / 1024).toStringAsFixed(1)} KB';
+    final type = inspection?.typeLabel ?? '正在检测';
+    final header = inspection?.header;
+    final meta = [
+      type,
+      ssdtByteSize(size),
+      if (header != null && header.oemTableId.isNotEmpty)
+        'OEM: ${header.oemTableId}',
+    ].join(' · ');
+
     return ListTile(
       dense: true,
+      isThreeLine: true,
       leading: Icon(
         added ? Icons.check_circle_outline_rounded : Icons.description_outlined,
         size: 18,
         color: added ? AppPalette.of(context).success : null,
       ),
       title: Text(p.basename(file.path)),
-      subtitle: Text(sizeText),
+      subtitle: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            meta,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+          ),
+          if (conflicts.isNotEmpty)
+            Text(
+              '与已选 ${conflicts.join('、')} 可能冲突',
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: appToneColor(context, AppTone.warning),
+              ),
+            ),
+        ],
+      ),
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           IconButton(
-            tooltip: '反编译查看',
+            tooltip: '编辑 AML 源码',
             onPressed: onEdit,
             icon: const Icon(Icons.code_rounded, size: 18),
           ),
@@ -860,73 +1076,6 @@ class _ExtractRow extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-class _AvailableList extends StatefulWidget {
-  const _AvailableList({required this.names, required this.onAdd});
-
-  final List<String> names;
-  final Future<void> Function(List<String>) onAdd;
-
-  @override
-  State<_AvailableList> createState() => _AvailableListState();
-}
-
-class _AvailableListState extends State<_AvailableList> {
-  final Set<String> _checked = <String>{};
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Container(
-          decoration: BoxDecoration(
-            color: theme.colorScheme.surface,
-            borderRadius: BorderRadius.circular(AppRadius.md),
-            border: Border.all(color: AppPalette.of(context).hairline),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: Column(
-            children: [
-              for (final name in widget.names)
-                CheckboxListTile(
-                  dense: true,
-                  value: _checked.contains(name),
-                  onChanged: (value) {
-                    setState(() {
-                      if (value == true) {
-                        _checked.add(name);
-                      } else {
-                        _checked.remove(name);
-                      }
-                    });
-                  },
-                  title: Text(name),
-                  controlAffinity: ListTileControlAffinity.leading,
-                ),
-            ],
-          ),
-        ),
-        const SizedBox(height: AppSpacing.sm),
-        Align(
-          alignment: Alignment.centerRight,
-          child: FilledButton.icon(
-            onPressed: _checked.isEmpty
-                ? null
-                : () async {
-                    final selected = _checked.toList();
-                    setState(_checked.clear);
-                    await widget.onAdd(selected);
-                  },
-            icon: const Icon(Icons.playlist_add_rounded, size: 18),
-            label: Text('加入所选（${_checked.length}）'),
-          ),
-        ),
-      ],
     );
   }
 }
