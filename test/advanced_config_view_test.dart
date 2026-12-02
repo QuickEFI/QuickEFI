@@ -62,6 +62,48 @@ void main() {
     document.dispose();
   });
 
+  testWidgets('ACPI 快速添加与字段说明可见', (tester) async {
+    tester.view.physicalSize = const Size(1400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final document = AdvancedConfigDocument(
+      source: ConfigModel(),
+      onApply: (model, {notify = false}) {},
+    );
+    addTearDown(document.dispose);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildAppMaterialTheme(
+          accent: Colors.blue,
+          brightness: Brightness.light,
+        ),
+        home: Scaffold(body: AdvancedConfigView(document: document)),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('快速添加'), findsWidgets);
+    await tester.tap(find.text('快速添加').first);
+    await tester.pumpAndSettle();
+    expect(find.text('SSDT-EC-USBX-DESKTOP'), findsOneWidget);
+    await tester.tap(find.text('SSDT-EC-USBX-DESKTOP'));
+    await tester.pumpAndSettle();
+    final addItems = document.valueAt(['acpi', 'acpiAddItems']);
+    expect(addItems, isA<List>());
+    expect((addItems as List).length, 1);
+    expect((addItems.first as Map)['Path'], 'SSDT-EC-USBX-DESKTOP.aml');
+
+    await tester.tap(find.text('平台信息').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('机型信息').first);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('SMBIOS 机型标识'), findsWidgets);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('高级配置在窄窗口下可切换分区', (tester) async {
     tester.view.physicalSize = const Size(900, 700);
     tester.view.devicePixelRatio = 1;
@@ -133,7 +175,7 @@ void main() {
     expect(contentBox.left, greaterThan(100));
   });
 
-  group('SMBIOS 五码操作', () {
+  group('SMBIOS 五码', () {
     Future<(AdvancedConfigDocument, List<ConfigModel>)> pumpPlatform(
       WidgetTester tester, {
       required Size size,
@@ -165,7 +207,6 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      // 极窄窗口下 Tab 可横向滚动，先滚到可见再点击。
       await tester.ensureVisible(find.text('平台信息').first);
       await tester.pumpAndSettle();
       await tester.tap(find.text('平台信息').first);
@@ -173,75 +214,39 @@ void main() {
       return (document, applied);
     }
 
-    testWidgets('随机五码与读取当前机器 MAC 是醒目的按钮，其它分区不出现', (tester) async {
+    testWidgets('机型选择与一键生成是图标按钮，五码在普通行中编辑', (tester) async {
       await pumpPlatform(
         tester,
         size: const Size(1400, 900),
         generic: PlatformInfoGeneric(systemProductName: 'iMac20,1'),
       );
 
-      final randomButton = find.widgetWithText(FilledButton, '随机五码');
-      final macButton = find.widgetWithText(FilledButton, '读取当前机器 MAC');
-      expect(randomButton, findsOneWidget);
-      expect(macButton, findsOneWidget);
-
-      // 按钮足够大：高度不小于 40，而不是原来的 16px 小图标。
-      expect(tester.getSize(randomButton).height, greaterThanOrEqualTo(40));
-      expect(tester.getSize(macButton).height, greaterThanOrEqualTo(40));
-
-      // 切换到「机型信息」分组按钮依然可见（原来只在该分组的表头里）。
+      expect(find.text('SMBIOS 机型'), findsOneWidget);
+      expect(find.byTooltip('一键生成五码'), findsOneWidget);
       await tester.tap(find.text('机型信息').first);
       await tester.pumpAndSettle();
-      expect(randomButton, findsOneWidget);
-      expect(macButton, findsOneWidget);
+      expect(find.text('随机五码'), findsNothing);
+      expect(find.text('读取当前机器 MAC'), findsNothing);
+      expect(find.byTooltip('使用本机 MAC'), findsOneWidget);
 
-      await tester.tap(find.text('UEFI').first);
-      await tester.pumpAndSettle();
-      expect(randomButton, findsNothing);
-      expect(macButton, findsNothing);
+      for (final label in ['机型', '序列号', '主板序列号', '系统 UUID', 'ROM']) {
+        expect(find.text(label), findsWidgets, reason: '应显示 $label 的普通编辑行');
+      }
+      expect(tester.takeException(), isNull);
     });
 
-    testWidgets('点击随机五码会写入机型、序列号、MLB、UUID 与 ROM', (tester) async {
-      final (document, applied) = await pumpPlatform(
-        tester,
-        size: const Size(1400, 900),
-        generic: PlatformInfoGeneric(),
-      );
-
-      await tester.tap(find.widgetWithText(FilledButton, '随机五码'));
-      await tester.pump();
-      document.flush();
-      await tester.pump(const Duration(seconds: 3));
-
-      final generic = applied.last.platformInfo.generic!;
-      expect(generic.systemProductName, isNotEmpty);
-      expect(generic.systemSerialNumber, hasLength(12));
-      expect(generic.mlb, hasLength(17));
-      expect(generic.systemUUID, hasLength(36));
-      expect(generic.rom, isNotNull);
-      expect(generic.rom!, hasLength(6));
-
-      // 卡片摘要同步显示新生成的机型。
-      expect(find.text(generic.systemSerialNumber), findsOneWidget);
-    });
-
-    testWidgets('Generic 为空时随机五码也能写入', (tester) async {
-      final (document, applied) = await pumpPlatform(
+    testWidgets('Generic 为空时打开平台信息会自动创建', (tester) async {
+      final (document, _) = await pumpPlatform(
         tester,
         size: const Size(1400, 900),
       );
-      expect(document.valueAt(['platformInfo', 'Generic']), isNull);
-
-      await tester.tap(find.widgetWithText(FilledButton, '随机五码'));
-      await tester.pump();
-      document.flush();
-      await tester.pump(const Duration(seconds: 3));
 
       expect(document.valueAt(['platformInfo', 'Generic']), isA<Map>());
-      expect(applied.last.platformInfo.generic?.systemSerialNumber, hasLength(12));
+      expect(find.text('SMBIOS 机型'), findsOneWidget);
+      expect(tester.takeException(), isNull);
     });
 
-    testWidgets('窄窗口下两个按钮换行排列且不溢出', (tester) async {
+    testWidgets('窄窗口下机型行与五码编辑不溢出', (tester) async {
       await pumpPlatform(
         tester,
         size: const Size(520, 900),
@@ -253,8 +258,8 @@ void main() {
         ),
       );
       expect(tester.takeException(), isNull);
-      expect(find.widgetWithText(FilledButton, '随机五码'), findsOneWidget);
-      expect(find.widgetWithText(FilledButton, '读取当前机器 MAC'), findsOneWidget);
+      expect(find.text('SMBIOS 机型'), findsOneWidget);
+      expect(find.byTooltip('一键生成五码'), findsOneWidget);
     });
   });
 }

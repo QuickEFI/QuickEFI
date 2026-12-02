@@ -222,6 +222,20 @@ class ConfigService {
     session.apply(ConfigModel.fromJson(json));
   }
 
+  /// 简化流程原地修改后，丢弃被改字段上的高级覆盖，保证向导最后修改优先。
+  void clearAdvancedOverridesForChanges(Map<String, dynamic> previousJson) {
+    final overrides = _advancedOverrides[_configModelMode];
+    if (overrides == null || overrides.isEmpty) return;
+    final changed = <String>{};
+    _collectChangedPaths(
+      previousJson,
+      configModel.toJson(),
+      const <Object>[],
+      changed,
+    );
+    overrides.removeOverlappingPaths(changed);
+  }
+
   /// 简化流程改写模型后再把高级覆盖写回（例如平台联动会重设 SMBIOS）。
   void reapplyAdvancedOverrides() {
     final overrides = _advancedOverrides[_configModelMode];
@@ -247,6 +261,7 @@ class ConfigService {
   ConfigModelMode get configModelMode => _configModelMode;
 
   ConfigService setConfigModel(ConfigModel configModel) {
+    final previousJson = _configModel.toJson();
     final detachedModel = configModel.detached();
     _seedLegacyRuntimeFields(detachedModel);
     detachedModel.platformCode = PlatformCodeRegistry.resolveCode(
@@ -257,8 +272,19 @@ class ConfigService {
     detachedModel.kernel.kernelKexts =
         normalizeKernelKexts(detachedModel.kernel.kernelKexts);
     final mode = _configModelMode;
-    // 高级编辑优先：整体重建配置后把用户手工值重新写回。
     final overrides = _advancedOverrides[mode];
+    if (overrides != null && overrides.isNotEmpty) {
+      // 简化流程最后修改的字段优先：丢弃这些路径上的旧高级覆盖，
+      // 其余未被向导改动的字段仍保留高级手工值。
+      final changed = <String>{};
+      _collectChangedPaths(
+        previousJson,
+        detachedModel.toJson(),
+        const <Object>[],
+        changed,
+      );
+      overrides.removeOverlappingPaths(changed);
+    }
     final mergedModel = overrides == null || overrides.isEmpty
         ? detachedModel
         : overrides.apply(detachedModel);
@@ -266,6 +292,38 @@ class ConfigService {
     _configModelMode = mode;
     _advancedModelRevisions[mode] = advancedModelRevisionFor(mode) + 1;
     return this;
+  }
+
+  static void _collectChangedPaths(
+    Object? oldValue,
+    Object? newValue,
+    List<Object> path,
+    Set<String> changed,
+  ) {
+    if (oldValue is Map && newValue is Map) {
+      final keys = <String>{
+        ...oldValue.keys.map((key) => key.toString()),
+        ...newValue.keys.map((key) => key.toString()),
+      };
+      for (final key in keys) {
+        _collectChangedPaths(
+          oldValue[key],
+          newValue[key],
+          <Object>[...path, key],
+          changed,
+        );
+      }
+      return;
+    }
+    if (oldValue is List && newValue is List) {
+      if (jsonEncode(oldValue) != jsonEncode(newValue)) {
+        changed.add(jsonEncode(path));
+      }
+      return;
+    }
+    if (oldValue != newValue) {
+      changed.add(jsonEncode(path));
+    }
   }
 
   /// 高级编辑器写回：保留基线，不重置 Kext 顺序与其它手工修改。

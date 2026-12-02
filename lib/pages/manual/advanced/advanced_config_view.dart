@@ -1,12 +1,23 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:oktoast/oktoast.dart';
 import 'package:quickefi/pages/shared/widgets/app_ui.dart';
+import 'package:quickefi/pages/shared/widgets/setting_controls.dart';
 import 'package:quickefi/utils/app_design.dart';
 import 'package:quickefi/utils/config/advanced/advanced_config_document.dart';
 import 'package:quickefi/utils/config/advanced/advanced_config_labels.dart';
+import 'package:quickefi/utils/config/models/kernel/kernel_emulate.dart';
+import 'package:quickefi/utils/config/models/nvram/nvram_add_item.dart';
 import 'package:quickefi/utils/config/models/platform_info/pi_generic.dart';
+import 'package:quickefi/utils/config/presets/patches/acpi_patch.dart';
+import 'package:quickefi/utils/config/presets/sections/config_kernel.dart';
+import 'package:quickefi/utils/config/presets/sections/config_nvram.dart';
+import 'package:quickefi/utils/hardware/ssdt/ssdt_edit_service.dart';
+import 'package:quickefi/utils/ssdttool/table.dart';
 import 'package:quickefi/utils/config/support/smbios_code_service.dart';
+import 'package:quickefi/utils/config/support/smbios_util.dart';
 
 /// 高级配置视图：以 OpenCore 的八个顶层分区为骨架，
 /// 分区内再按数据结构分组，列表项可展开编辑，兼顾覆盖面与层次。
@@ -62,6 +73,8 @@ class _AdvancedConfigViewState extends State<AdvancedConfigView>
   String? _groupKey;
   String _query = '';
   bool _readingMac = false;
+  bool _generatingSmbios = false;
+  bool _platformDefaultsEnsured = false;
 
   AdvancedConfigDocument get _doc => widget.document;
 
@@ -173,7 +186,7 @@ class _AdvancedConfigViewState extends State<AdvancedConfigView>
                     const SizedBox(height: AppSpacing.sm),
                   ],
                   if (showSmbios) ...[
-                    _buildSmbiosCard(context, theme),
+                    _buildSmbiosHeader(context, theme),
                     const SizedBox(height: AppSpacing.md),
                   ],
                   Expanded(child: _buildContent(context, theme)),
@@ -316,133 +329,437 @@ class _AdvancedConfigViewState extends State<AdvancedConfigView>
     setState(() => _query = '');
   }
 
-  /// SMBIOS 五码操作卡：随机生成 / 读取本机 MAC，固定在平台信息分区顶部。
-  Widget _buildSmbiosCard(BuildContext context, ThemeData theme) {
-    final palette = AppPalette.of(context);
-    final generic = _doc.valueAt(['platformInfo', 'Generic']);
-    final fields = generic is Map ? generic : const <Object?, Object?>{};
-    String text(String key) => (fields[key] ?? '').toString().trim();
+  static const Set<String> _ssdtAssetNames = {
+    'SSDT-ALS0',
+    'SSDT-AWAC',
+    'SSDT-CPUR',
+    'SSDT-EC-DESKTOP',
+    'SSDT-EC-LAPTOP',
+    'SSDT-EC-USBX-DESKTOP',
+    'SSDT-EC-USBX-LAPTOP',
+    'SSDT-GPRW',
+    'SSDT-IMEI',
+    'SSDT-PLUG-ALT',
+    'SSDT-PLUG',
+    'SSDT-PMC',
+    'SSDT-PNLF',
+    'SSDT-RHUB',
+    'SSDT-RMNE',
+    'SSDT-RTC0-RANGE',
+    'SSDT-SURFACE',
+    'SSDT-UNC',
+    'SSDT-UPRW',
+    'SSDT-XOSI',
+  };
 
-    final codes = <(String, String)>[
-      ('机型', text('SystemProductName')),
-      ('序列号', text('SystemSerialNumber')),
-      ('MLB', text('MLB')),
-      ('UUID', text('SystemUUID')),
-      ('ROM', _formatRom(fields['ROM'])),
+  List<_QuickEntry> _quickEntriesFor(
+    String listKey,
+    String parentKey,
+    List<Object> path,
+  ) {
+    if (_sectionKey == 'acpi') {
+      if (listKey == 'acpiAddItems') {
+        return [
+          for (final table in ACPITable.all)
+            if (_ssdtAssetNames.contains(table.name))
+              _QuickEntry(
+              title: table.name,
+              subtitle: (table['remark'] ?? '').toString(),
+              value: {
+                'Comment': table.name,
+                'Enabled': true,
+                'Path': '${table.name}.aml',
+              },
+            ),
+        ];
+      }
+      if (listKey == 'acpiDeleteItems') {
+        return [
+          _QuickEntry(
+            title: '删除 CpuPm',
+            subtitle: '删除 OEM CPU 电源管理 SSDT，常见于 Sandy/Ivy Bridge',
+            value: AcpiPatch.deleteCpuPm.toJson(),
+          ),
+          _QuickEntry(
+            title: '删除 Cpu0Ist',
+            subtitle: '删除 OEM CPU0Ist SSDT，配合 CpuPm 使用',
+            value: AcpiPatch.deleteCpu0Ist.toJson(),
+          ),
+        ];
+      }
+      if (listKey == 'acpiPatchItems') {
+        final patches = [
+          AcpiPatch.osiToXOSI,
+          AcpiPatch.fixHPET,
+          AcpiPatch.rename_GPRW_To_XPRW,
+          AcpiPatch.rename_UPRW_To_XPRW,
+          AcpiPatch.rtcFixHPPostError,
+          AcpiPatch.surfacePatch,
+          AcpiPatch.ACPI_PCHA_Z890,
+        ];
+        return [
+          for (final patch in patches)
+            _QuickEntry(
+              title: patch.comment,
+              subtitle: patch.note.isEmpty ? 'ACPI 补丁' : patch.note,
+              value: patch.toJson(),
+            ),
+        ];
+      }
+    }
+
+    if (_sectionKey == 'deviceProperties' && listKey == 'addList') {
+      final devices = SsdtEditService.pciDevices();
+      return [
+        for (final device in devices)
+          if (device.pciPath.trim().isNotEmpty)
+            _QuickEntry(
+            title: '${device.name} · ${device.type}',
+            subtitle: device.pciPath,
+            value: {
+              'pciPath': device.pciPath,
+              'propertyItems': <dynamic>[],
+            },
+          ),
+      ];
+    }
+
+    if (_sectionKey == 'nvram' && listKey == 'addList') {
+      final guid = path.length >= 2
+          ? path[path.length - 2].toString().toUpperCase()
+          : '';
+      final presets = _nvramPresets(guid);
+      return [
+        for (final item in presets)
+          _QuickEntry(
+            title: item.key ?? '',
+            subtitle:
+                '${item.dataType ?? 'string'} · ${item.value?.isEmpty == true ? '（空值）' : item.value}',
+            value: item.toJson(),
+          ),
+      ];
+    }
+    return const [];
+  }
+
+  List<NvramAddItem> _nvramPresets(String guid) {
+    final defaults = ConfigNvram.createAddList();
+    final items = <NvramAddItem>[
+      ...?defaults[guid],
+      if (guid == ConfigNvram.UUID_7C436110_AB2A_4BBB_A880_FE41995C9F82) ...[
+        ConfigNvram.revcpu,
+        ConfigNvram.revcpuname,
+        ConfigNvram.bluetoothExternalDongleFailed,
+        ConfigNvram.bluetoothInternalControllerInfo,
+      ],
+      if (guid == ConfigNvram.UUID_4D1EDE05_38C7_4A6A_9CC6_4BCCA8B38C14)
+        ConfigNvram.ui_scale,
     ];
+    final seen = <String>{};
+    return items.where((item) => seen.add(item.key ?? '')).toList();
+  }
 
-    final randomButton = FilledButton.icon(
-      onPressed: _randomizeSmbios,
-      icon: const Icon(Icons.casino_rounded, size: 18),
-      label: const Text('随机五码'),
-      style: const ButtonStyle(
-        minimumSize: WidgetStatePropertyAll(Size(132, 40)),
-      ),
-    );
-    final macButton = FilledButton.tonalIcon(
-      onPressed: _readingMac ? null : _readWiredMac,
-      icon: _readingMac
-          ? const SizedBox(
-              width: 16,
-              height: 16,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            )
-          : const Icon(Icons.lan_rounded, size: 18),
-      label: Text(_readingMac ? '读取中…' : '读取当前机器 MAC'),
-      style: ButtonStyle(
-        minimumSize: const WidgetStatePropertyAll(Size(0, 40)),
-        side: WidgetStatePropertyAll(
-          BorderSide(color: palette.accent.withValues(alpha: 0.45)),
+  Future<void> _quickAdd(
+    List<Object> path,
+    List<_QuickEntry> entries,
+  ) async {
+    if (entries.isEmpty) return;
+    final value = await _pickQuick('快速添加', entries);
+    if (value == null) return;
+    _doc.addItemValue(path, value);
+  }
+
+  List<(String, String, KernelEmulate)> _cpuSpoofPresets() => [
+        (
+          '不仿冒（清除 CPUID）',
+          '保留当前 CPU 的真实信息',
+          KernelEmulate(),
         ),
-      ),
-    );
+        (
+          'Haswell 家族（0x0306A0）',
+          'Ivy Bridge / Haswell / Broadwell 常用仿冒',
+          ConfigKernel.kernelEmulate_IvyBridge,
+        ),
+        (
+          'Haswell HEDT（0x0306C3）',
+          'X99 / X299 等 HEDT 平台',
+          ConfigKernel.kernelEmulate_Haswell_HEDT,
+        ),
+        (
+          'Broadwell HEDT（0x0306D4）',
+          'Broadwell-E / 服务器平台',
+          ConfigKernel.kernelEmulate_Broadwell_HEDT,
+        ),
+        (
+          'Comet Lake U62（0x0806EC）',
+          '部分 Comet Lake 笔记本 / NUC',
+          ConfigKernel.kernelEmulate_CometLake_U62,
+        ),
+        (
+          '11 代 Rocket Lake → 10 代 Comet Lake',
+          '0x0A0655，常用于 11–15 代桌面平台',
+          ConfigKernel.kernelEmulate_RocketLake_Later,
+        ),
+        (
+          '11 代 Tiger Lake → 10 代',
+          '0x0706E5，常用于 11 代笔记本 / NUC',
+          ConfigKernel.kernelEmulate_TigerLake_Later,
+        ),
+      ];
 
-    final title = Row(
+  Future<void> _quickCpuSpoof() async {
+    final entries = [
+      for (final preset in _cpuSpoofPresets())
+        _QuickEntry(
+          title: preset.$1,
+          subtitle: preset.$2,
+          value: _emulateValue(preset.$3),
+        ),
+    ];
+    final value = await _pickQuick('CPU 仿冒预设', entries);
+    if (value == null) return;
+    _doc.setValueNow(
+      ['kernel', 'kernelEmulate', 'Cpuid1Data'],
+      value['data'],
+    );
+    _doc.setValueNow(
+      ['kernel', 'kernelEmulate', 'Cpuid1Mask'],
+      value['mask'],
+    );
+    _doc.setValueNow(
+      ['kernel', 'kernelEmulate', 'DummyPowerManagement'],
+      value['dummy'],
+    );
+  }
+
+  Map<String, dynamic> _emulateValue(KernelEmulate emulate) {
+    return {
+      'data': emulate.cpuid1Data?.toList() ?? <int>[],
+      'mask': emulate.cpuid1Mask?.toList() ?? <int>[],
+      'dummy': emulate.dummyPowerManagement,
+    };
+  }
+
+  String _cpuSpoofSummary() {
+    final value = _doc.valueAt(['kernel', 'kernelEmulate']);
+    if (value is! Map) return '未设置';
+    final data = value['Cpuid1Data'];
+    final bytes = data is List
+        ? data.whereType<num>().map((item) => item.toInt()).toList()
+        : const <int>[];
+    if (bytes.isEmpty || bytes.every((byte) => byte == 0)) {
+      return '未仿冒';
+    }
+    for (final preset in _cpuSpoofPresets()) {
+      final expected = preset.$3.cpuid1Data;
+      if (expected != null &&
+          expected.length == bytes.length &&
+          List.generate(expected.length, (i) => expected[i] == bytes[i])
+              .every((same) => same)) {
+        return preset.$1;
+      }
+    }
+    final hex = bytes
+        .take(4)
+        .map((byte) => byte.toRadixString(16).padLeft(2, '0'))
+        .join()
+        .toUpperCase();
+    return '自定义仿冒 0x$hex';
+  }
+
+  Future<Map<String, dynamic>?> _pickQuick(
+    String title,
+    List<_QuickEntry> entries,
+  ) {
+    return showDialog<Map<String, dynamic>>(
+      context: context,
+      builder: (dialogContext) {
+        final theme = Theme.of(dialogContext);
+        return AlertDialog(
+          title: Text(title),
+          content: SizedBox(
+            width: 560,
+            height: 420,
+            child: entries.isEmpty
+                ? Center(
+                    child: Text(
+                      '没有可用的预设',
+                      style: theme.textTheme.bodySmall,
+                    ),
+                  )
+                : ListView.separated(
+                    itemCount: entries.length,
+                    separatorBuilder: (_, __) => const Divider(height: 1),
+                    itemBuilder: (context, index) {
+                      final entry = entries[index];
+                      return ListTile(
+                        dense: true,
+                        title: Text(entry.title),
+                        subtitle: entry.subtitle.isEmpty
+                            ? null
+                            : Text(
+                                entry.subtitle,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                        onTap: () =>
+                            Navigator.of(dialogContext).pop(entry.value),
+                      );
+                    },
+                  ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('取消'),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  /// 平台信息顶部：选择机型 + 一键生成五码（图标按钮）。
+  Widget _buildSmbiosHeader(BuildContext context, ThemeData theme) {
+    final current = _currentGeneric();
+    final currentName = current.systemProductName.trim();
+    final models = <String>{
+      ...SmbiosCodeService.productNames,
+      if (currentName.isNotEmpty) currentName,
+    }.toList();
+    final selected = models.contains(currentName) ? currentName : models.first;
+
+    return Wrap(
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: AppSpacing.sm,
+      runSpacing: AppSpacing.xs,
       children: [
-        const AppIconBadge(icon: Icons.fingerprint_rounded, size: 36),
-        const SizedBox(width: AppSpacing.md),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Text(
-                    'SMBIOS 五码',
-                    style: theme.textTheme.titleSmall?.copyWith(fontSize: 14),
-                  ),
-                  const SizedBox(width: 4),
-                  const InfoDot(
-                    message: '随机五码会一次生成机型、序列号、MLB、UUID 与 ROM；'
-                        '「读取当前机器 MAC」读取本机有线网卡的 MAC 并写入 ROM。'
-                        '请勿使用真实 Apple 设备的序列号。',
-                    size: 14,
-                  ),
-                ],
-              ),
-              const SizedBox(height: 2),
-              Text(
-                '一键生成机型与序列号，或把有线网卡 MAC 写入 ROM',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ],
+        Text(
+          'SMBIOS 机型',
+          style: theme.textTheme.labelLarge?.copyWith(
+            fontWeight: FontWeight.w600,
           ),
         ),
-      ],
-    );
-
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.lg),
-      decoration: BoxDecoration(
-        color: palette.soft(palette.accent),
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        border: Border.all(color: palette.accent.withValues(alpha: 0.28)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          LayoutBuilder(
-            builder: (context, constraints) {
-              if (constraints.maxWidth < 700) {
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    title,
-                    const SizedBox(height: AppSpacing.md),
-                    Wrap(
-                      spacing: AppSpacing.sm,
-                      runSpacing: AppSpacing.sm,
-                      children: [randomButton, macButton],
-                    ),
-                  ],
-                );
-              }
-              return Row(
-                children: [
-                  Expanded(child: title),
-                  const SizedBox(width: AppSpacing.lg),
-                  randomButton,
-                  const SizedBox(width: AppSpacing.sm),
-                  macButton,
-                ],
+        const InfoDot(
+          message: '选择机型后点击右侧图标，会立即生成序列号、MLB、UUID，'
+              '并优先把本机有线网卡 MAC 写入 ROM。'
+              '五个字段都在下方「机型信息」中直接编辑，不再单独显示只读副本。',
+          size: 13,
+        ),
+        SizedBox(
+          width: 240,
+          child: AppDropdown<String>(
+            value: selected,
+            items: models,
+            labelBuilder: (name) => name,
+            onChanged: (name) {
+              if (name == null) return;
+              _ensureGeneric();
+              _doc.setValueNow(
+                ['platformInfo', 'Generic', 'SystemProductName'],
+                name,
               );
             },
           ),
-          const SizedBox(height: AppSpacing.md),
-          Wrap(
-            spacing: AppSpacing.sm,
-            runSpacing: AppSpacing.sm,
-            children: [
-              for (final code in codes) _CodeChip(label: code.$1, value: code.$2),
-            ],
-          ),
-        ],
-      ),
+        ),
+        IconButton(
+          tooltip: '一键生成五码',
+          onPressed: _generatingSmbios ? null : _generateSmbiosCodes,
+          icon: _generatingSmbios
+              ? const SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Icon(Icons.auto_fix_high_rounded, size: 20),
+        ),
+      ],
     );
+  }
+
+  PlatformInfoGeneric _currentGeneric() {
+    final value = _doc.valueAt(['platformInfo', 'Generic']);
+    if (value is Map) {
+      return PlatformInfoGeneric.fromJson(Map<String, dynamic>.from(value));
+    }
+    return PlatformInfoGeneric();
+  }
+
+  Future<void> _generateSmbiosCodes() async {
+    if (_generatingSmbios) return;
+    setState(() => _generatingSmbios = true);
+    try {
+      _ensureGeneric();
+      final current = _currentGeneric();
+      final product = current.systemProductName.trim().isEmpty
+          ? SmbiosCodeService.productNames.first
+          : current.systemProductName.trim();
+      final generated = await SMBIOSUtils.generate(
+        current.copyWith(systemProductName: product),
+      );
+      _writeGeneric(generated);
+      if (mounted) showToast('已生成 SMBIOS 五码');
+    } catch (error) {
+      if (mounted) showToast('生成失败：$error');
+    } finally {
+      if (mounted) setState(() => _generatingSmbios = false);
+    }
+  }
+
+  void _writeGeneric(PlatformInfoGeneric value) {
+    _doc.setValueNow(
+      ['platformInfo', 'Generic', 'SystemProductName'],
+      value.systemProductName,
+    );
+    _doc.setValueNow(
+      ['platformInfo', 'Generic', 'SystemSerialNumber'],
+      value.systemSerialNumber,
+    );
+    _doc.setValueNow(['platformInfo', 'Generic', 'MLB'], value.mlb);
+    _doc.setValueNow(
+      ['platformInfo', 'Generic', 'SystemUUID'],
+      value.systemUUID,
+    );
+    _doc.setValueNow(['platformInfo', 'Generic', 'ROM'], value.rom);
+  }
+
+  Future<void> _ensurePlatformDefaults() async {
+    if (_doc.valueAt(['platformInfo', 'Generic']) is! Map) {
+      _doc.setValueNow(
+        ['platformInfo', 'Generic'],
+        advancedMapSeedFor('Generic'),
+      );
+    }
+    final current = _doc.valueAt(['platformInfo', 'Generic']);
+    if (current is! Map) return;
+    final parsed = PlatformInfoGeneric.fromJson(
+      Map<String, dynamic>.from(current),
+    );
+    if (parsed.systemProductName.trim().isEmpty) {
+      parsed.systemProductName = SmbiosCodeService.productNames.first;
+      _doc.setValueNow(
+        ['platformInfo', 'Generic', 'SystemProductName'],
+        parsed.systemProductName,
+      );
+    }
+    if (Platform.environment['FLUTTER_TEST'] == 'true') return;
+    final missingCodes = parsed.systemSerialNumber.trim().isEmpty ||
+        parsed.mlb.trim().isEmpty ||
+        parsed.systemUUID.trim().isEmpty;
+    if (missingCodes) {
+      final generated = await SMBIOSUtils.generate(parsed);
+      if (!mounted) return;
+      _writeGeneric(generated);
+      return;
+    }
+    final rom = current['ROM'];
+    final bytes = rom is List
+        ? rom.whereType<num>().map((item) => item.toInt()).toList()
+        : null;
+    if (!SmbiosCodeService.isDefaultRom(bytes)) return;
+    final mac = await SmbiosCodeService.readWiredMac();
+    if (!mounted || mac == null) return;
+    _doc.setValueNow(['platformInfo', 'Generic', 'ROM'], mac);
   }
 
   /// 平台信息里的 Generic 为空时，先补全结构，避免写入被静默丢弃。
@@ -452,30 +769,6 @@ class _AdvancedConfigViewState extends State<AdvancedConfigView>
       ['platformInfo', 'Generic'],
       advancedMapSeedFor('Generic'),
     );
-  }
-
-  void _randomizeSmbios() {
-    _ensureGeneric();
-    final value = _doc.valueAt(['platformInfo', 'Generic']);
-    final current = value is Map
-        ? PlatformInfoGeneric.fromJson(Map<String, dynamic>.from(value))
-        : PlatformInfoGeneric();
-    final next = SmbiosCodeService.randomize(current);
-    _doc.setValueNow(
-      ['platformInfo', 'Generic', 'SystemProductName'],
-      next.systemProductName,
-    );
-    _doc.setValueNow(
-      ['platformInfo', 'Generic', 'SystemSerialNumber'],
-      next.systemSerialNumber,
-    );
-    _doc.setValueNow(['platformInfo', 'Generic', 'MLB'], next.mlb);
-    _doc.setValueNow(
-      ['platformInfo', 'Generic', 'SystemUUID'],
-      next.systemUUID,
-    );
-    _doc.setValueNow(['platformInfo', 'Generic', 'ROM'], next.rom);
-    showToast('已随机生成 SMBIOS 五码');
   }
 
   Future<void> _readWiredMac() async {
@@ -846,8 +1139,19 @@ class _AdvancedConfigViewState extends State<AdvancedConfigView>
             if (showHeader)
               _subHeader(
                 key: key,
-                trailing: '${entries.length} 项',
+                trailing: _sectionKey == 'kernel' && key == 'kernelEmulate'
+                    ? _cpuSpoofSummary()
+                    : '${entries.length} 项',
                 info: path.map((e) => e.toString()).join(' / '),
+                actions: _sectionKey == 'kernel' && key == 'kernelEmulate'
+                    ? [
+                        _HeaderAction(
+                          icon: Icons.memory_rounded,
+                          label: 'CPU 仿冒预设',
+                          onTap: _quickCpuSpoof,
+                        ),
+                      ]
+                    : const [],
               ),
             if (entries.isEmpty)
               Padding(
@@ -967,6 +1271,15 @@ class _AdvancedConfigViewState extends State<AdvancedConfigView>
               trailing: '${list.length} 项',
               info: advancedKeyLabel(key),
               actions: [
+                if (_quickEntriesFor(key, parentKey, path).isNotEmpty)
+                  _HeaderAction(
+                    icon: Icons.auto_awesome_rounded,
+                    label: '快速添加',
+                    onTap: () => _quickAdd(
+                      path,
+                      _quickEntriesFor(key, parentKey, path),
+                    ),
+                  ),
                 _HeaderAction(
                   icon: Icons.add_rounded,
                   label: '添加',
@@ -1036,7 +1349,7 @@ class _AdvancedConfigViewState extends State<AdvancedConfigView>
                 expansionKey: '$expansionKey/$index',
               ),
             ],
-          if (showHeader && list.isNotEmpty && !allExpanded)
+          if (list.isNotEmpty && !allExpanded)
             Padding(
               padding: const EdgeInsets.fromLTRB(
                 AppSpacing.md,
@@ -1044,17 +1357,29 @@ class _AdvancedConfigViewState extends State<AdvancedConfigView>
                 AppSpacing.md,
                 AppSpacing.sm,
               ),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: TextButton.icon(
-                  onPressed: () => _doc.addItem(
-                    path,
-                    listKey: key,
-                    parentKey: parentKey,
+              child: Wrap(
+                spacing: AppSpacing.sm,
+                runSpacing: 2,
+                children: [
+                  if (_quickEntriesFor(key, parentKey, path).isNotEmpty)
+                    TextButton.icon(
+                      onPressed: () => _quickAdd(
+                        path,
+                        _quickEntriesFor(key, parentKey, path),
+                      ),
+                      icon: const Icon(Icons.auto_awesome_rounded, size: 15),
+                      label: const Text('快速添加'),
+                    ),
+                  TextButton.icon(
+                    onPressed: () => _doc.addItem(
+                      path,
+                      listKey: key,
+                      parentKey: parentKey,
+                    ),
+                    icon: const Icon(Icons.add_rounded, size: 15),
+                    label: const Text('添加一项'),
                   ),
-                  icon: const Icon(Icons.add_rounded, size: 15),
-                  label: const Text('添加一项'),
-                ),
+                ],
               ),
             ),
         ],
@@ -1071,6 +1396,15 @@ class _AdvancedConfigViewState extends State<AdvancedConfigView>
                 key: key,
                 trailing: '0 项',
                 actions: [
+                  if (_quickEntriesFor(key, parentKey, path).isNotEmpty)
+                    _HeaderAction(
+                      icon: Icons.auto_awesome_rounded,
+                      label: '快速添加',
+                      onTap: () => _quickAdd(
+                        path,
+                        _quickEntriesFor(key, parentKey, path),
+                      ),
+                    ),
                   _HeaderAction(
                     icon: Icons.add_rounded,
                     label: '添加',
@@ -1084,17 +1418,29 @@ class _AdvancedConfigViewState extends State<AdvancedConfigView>
               ),
             Padding(
               padding: const EdgeInsets.all(AppSpacing.md),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: TextButton.icon(
-                  onPressed: () => _doc.addItem(
-                    path,
-                    listKey: key,
-                    parentKey: parentKey,
+              child: Wrap(
+                spacing: AppSpacing.sm,
+                runSpacing: 2,
+                children: [
+                  if (_quickEntriesFor(key, parentKey, path).isNotEmpty)
+                    TextButton.icon(
+                      onPressed: () => _quickAdd(
+                        path,
+                        _quickEntriesFor(key, parentKey, path),
+                      ),
+                      icon: const Icon(Icons.auto_awesome_rounded, size: 15),
+                      label: const Text('快速添加'),
+                    ),
+                  TextButton.icon(
+                    onPressed: () => _doc.addItem(
+                      path,
+                      listKey: key,
+                      parentKey: parentKey,
+                    ),
+                    icon: const Icon(Icons.add_rounded, size: 15),
+                    label: const Text('添加第一项'),
                   ),
-                  icon: const Icon(Icons.add_rounded, size: 15),
-                  label: const Text('添加第一项'),
-                ),
+                ],
               ),
             ),
           ],
@@ -1309,17 +1655,41 @@ class _AdvancedConfigViewState extends State<AdvancedConfigView>
           final compact = constraints.maxWidth < 560;
           final label = _labelBlock(key, path);
           final control = _primitiveControl(key, value, path);
+          final trailing = _trailingFor(key);
           if (compact) {
+            final description = advancedKeyDescription(key);
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 label,
                 const SizedBox(height: AppSpacing.sm),
-                Align(alignment: Alignment.centerLeft, child: control),
+                Row(
+                  children: [
+                    Flexible(child: control),
+                    if (trailing != null) ...[
+                      const SizedBox(width: AppSpacing.xs),
+                      trailing,
+                    ],
+                  ],
+                ),
+                if (description != null) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    description,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                          color: Theme.of(context)
+                              .colorScheme
+                              .onSurfaceVariant
+                              .withValues(alpha: 0.85),
+                        ),
+                  ),
+                ],
               ],
             );
           }
-          return Row(
+          final field = Row(
             children: [
               SizedBox(width: 210, child: label),
               const SizedBox(width: AppSpacing.md),
@@ -1329,6 +1699,37 @@ class _AdvancedConfigViewState extends State<AdvancedConfigView>
                   child: control,
                 ),
               ),
+              if (trailing != null) ...[
+                const SizedBox(width: AppSpacing.xs),
+                trailing,
+              ],
+            ],
+          );
+          final description = advancedKeyDescription(key);
+          if (description == null) return field;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              field,
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  210 + AppSpacing.md,
+                  2,
+                  AppSpacing.md,
+                  0,
+                ),
+                child: Text(
+                  description,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        color: Theme.of(context)
+                            .colorScheme
+                            .onSurfaceVariant
+                            .withValues(alpha: 0.85),
+                      ),
+                ),
+              ),
             ],
           );
         },
@@ -1336,20 +1737,46 @@ class _AdvancedConfigViewState extends State<AdvancedConfigView>
     );
   }
 
+  Widget? _trailingFor(String key) {
+    if (_sectionKey != 'platformInfo' || key != 'ROM') return null;
+    return IconButton(
+      tooltip: '使用本机 MAC',
+      onPressed: _readingMac ? null : _readWiredMac,
+      icon: _readingMac
+          ? const SizedBox(
+              width: 16,
+              height: 16,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )
+          : const Icon(Icons.lan_rounded, size: 18),
+    );
+  }
+
   Widget _labelBlock(String key, List<Object> path) {
     final theme = Theme.of(context);
     final raw = path.map((e) => e.toString()).join(' / ');
+    final description = advancedKeyDescription(key);
     return Tooltip(
-      message: raw,
+      message: description ?? raw,
       waitDuration: const Duration(milliseconds: 500),
-      child: Text(
-        advancedKeyLabel(key),
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: theme.textTheme.bodySmall?.copyWith(
-          fontSize: 13,
-          color: theme.colorScheme.onSurface,
-        ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              advancedKeyLabel(key),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.bodySmall?.copyWith(
+                fontSize: 13,
+                color: theme.colorScheme.onSurface,
+              ),
+            ),
+          ),
+          if (description != null) ...[
+            const SizedBox(width: 2),
+            InfoDot(message: description, size: 12),
+          ],
+        ],
       ),
     );
   }
@@ -1431,10 +1858,18 @@ class _AdvancedConfigViewState extends State<AdvancedConfigView>
         onCommit: _doc.flush,
       );
     }
-    if (value is List<int>) {
+    if (value is List &&
+        (value is List<int> ||
+            advancedNullSeedFor(key) == AdvancedNullSeed.bytes ||
+            (value.isNotEmpty &&
+                value.every((item) => item is num)))) {
+      final bytes = value
+          .whereType<num>()
+          .map((item) => item.toInt())
+          .toList();
       return _HexBytesInput(
         key: ValueKey<String>(_pathKey(path)),
-        bytes: value,
+        bytes: bytes,
         onChanged: (next) => _doc.setValue(path, next),
         onCommit: _doc.flush,
       );
@@ -1511,6 +1946,12 @@ class _AdvancedConfigViewState extends State<AdvancedConfigView>
       _groupKey = groupKey;
     });
     if (_scrollController.hasClients) _scrollController.jumpTo(0);
+    if (key == 'platformInfo' && !_platformDefaultsEnsured) {
+      _platformDefaultsEnsured = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _ensurePlatformDefaults();
+      });
+    }
   }
 
   void _setExpandedForGroup(_GroupSpec group, bool expand) {
@@ -1628,6 +2069,18 @@ class _AdvancedConfigViewState extends State<AdvancedConfigView>
   }
 }
 
+class _QuickEntry {
+  const _QuickEntry({
+    required this.title,
+    required this.subtitle,
+    required this.value,
+  });
+
+  final String title;
+  final String subtitle;
+  final Map<String, dynamic> value;
+}
+
 class _SectionSpec {
   const _SectionSpec(this.key, this.label, this.icon, this.description);
 
@@ -1669,55 +2122,6 @@ class _SearchHit {
   final Object? value;
   final String label;
   final String breadcrumb;
-}
-
-class _CodeChip extends StatelessWidget {
-  const _CodeChip({required this.label, required this.value});
-
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final palette = AppPalette.of(context);
-    final empty = value.isEmpty;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(
-        color: palette.surface.withValues(alpha: palette.isDark ? 0.6 : 0.78),
-        borderRadius: BorderRadius.circular(AppRadius.sm),
-        border: Border.all(color: palette.hairline),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            label,
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
-          const SizedBox(width: 8),
-          ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 280),
-            child: Text(
-              empty ? '未设置' : value,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: empty
-                  ? theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant.withValues(
-                        alpha: 0.7,
-                      ),
-                    )
-                  : monoStyle(context, fontSize: 12),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 }
 
 class _GroupPill extends StatelessWidget {

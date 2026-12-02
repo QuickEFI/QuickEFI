@@ -9,7 +9,7 @@ import 'package:quickefi/utils/config/models/platform_info/pi_generic.dart';
 class SmbiosCodeService {
   const SmbiosCodeService._();
 
-  static const _productNames = [
+  static const List<String> productNames = [
     'iMac20,1',
     'iMac19,1',
     'iMacPro1,1',
@@ -21,7 +21,7 @@ class SmbiosCodeService {
   static final Random _random = Random.secure();
 
   static PlatformInfoGeneric randomize(PlatformInfoGeneric current) {
-    final product = _productNames[_random.nextInt(_productNames.length)];
+    final product = productNames[_random.nextInt(productNames.length)];
     return current.copyWith(
       systemProductName: product,
       systemSerialNumber: _randomCode(12),
@@ -31,6 +31,42 @@ class SmbiosCodeService {
         List<int>.generate(6, (_) => _random.nextInt(256)),
       ),
     );
+  }
+
+  /// 本机有线网卡 MAC；读取失败时返回随机 MAC，保证 ROM 始终有值。
+  static Future<Uint8List> localMacOrRandom() async {
+    final mac = await readWiredMac();
+    if (mac != null && mac.length == 6) return mac;
+    return Uint8List.fromList(
+      List<int>.generate(6, (_) => _random.nextInt(256)),
+    );
+  }
+
+  /// 补齐缺失的五码：macserial 不可用时也能得到可用占位值。
+  static Future<PlatformInfoGeneric> completeCodes(
+    PlatformInfoGeneric current,
+  ) async {
+    final result = current.copyWith();
+    if (result.systemSerialNumber.trim().isEmpty) {
+      result.systemSerialNumber = _randomCode(12);
+    }
+    if (result.mlb.trim().isEmpty) {
+      result.mlb = _randomCode(17);
+    }
+    if (result.systemUUID.trim().isEmpty) {
+      result.systemUUID = _randomUuid();
+    }
+    if (isDefaultRom(result.rom)) {
+      result.rom = await localMacOrRandom();
+    }
+    return result;
+  }
+
+  /// 默认占位 ROM（全 0x66 / 全 0 / 空）尚未写入真实 MAC。
+  static bool isDefaultRom(List<int>? rom) {
+    if (rom == null || rom.isEmpty) return true;
+    return rom.every((byte) => byte == 0x66) ||
+        rom.every((byte) => byte == 0x00);
   }
 
   static String _randomCode(int length) {

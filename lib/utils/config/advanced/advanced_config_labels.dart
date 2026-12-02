@@ -4,6 +4,8 @@
 /// 未收录的字段会退化为可读的英文键名，保证完整可编辑性。
 library;
 
+import 'package:quickefi/utils/config/models/kernel/kernel_quirk_notes.dart';
+
 const Map<String, String> _keyLabels = {
   // 顶层分区
   'acpi': 'ACPI',
@@ -83,6 +85,13 @@ const Map<String, String> _keyLabels = {
   'Arch': '架构',
   'Name': '名称',
   'Key': '键',
+  'boot-args': '启动参数 boot-args',
+  'csr-active-config': 'SIP 配置 csr-active-config',
+  'prev-lang:kbd': '安装语言 prev-lang:kbd',
+  'SystemAudioVolume': '系统音量 SystemAudioVolume',
+  'run-efi-updater': 'EFI 固件更新 run-efi-updater',
+  'revcpu': '显示自定义 CPU 名称 revcpu',
+  'revcpuname': '自定义 CPU 名称 revcpuname',
   'key': '键',
   'Value': '值',
   'value': '值',
@@ -311,6 +320,105 @@ const Map<String, String> _keyLabels = {
   'UnicodeCollation': 'Unicode 排序',
 };
 
+
+/// 高频字段的说明；显示在行底部，并可通过信息图标查看。
+const Map<String, String> _keyDescriptions = {
+  ...kernelQuirkNotes,
+  // PlatformInfo
+  'SystemProductName': 'SMBIOS 机型标识，决定 macOS 看到的 Mac 型号。应与 CPU、显卡和目标系统匹配。',
+  'SystemSerialNumber': '系统序列号，macOS 用于识别设备与服务。请使用工具生成，不要填写真实 Apple 设备的序列号。',
+  'MLB': '主板序列号，通常与机型、序列号成对生成；iCloud、iMessage 等服务会校验它。',
+  'SystemUUID': '硬件 UUID，macOS 用它区分同一机型的不同设备；可一键重新生成。',
+  'ROM': '6 字节 MAC 地址。默认优先写入本机有线网卡 MAC，也可手动填写或使用随机值。',
+  'UpdateSMBIOSMode': '决定 SMBIOS 写入方式：Create 创建新表，Custom 自定义 GUID，Overwrite 覆盖原表。普通主板用 Create。',
+  'Automatic': '让 OpenCore 自动决定是否更新 SMBIOS，通常与 UpdateSMBIOS 搭配使用。',
+  'UpdateSMBIOS': '是否把机型信息写入 SMBIOS。关闭后 macOS 可能仍看到固件原来的机型。',
+  'UpdateNVRAM': '是否把机型相关的 NVRAM 变量写入固件，影响 iCloud、Find My 等功能。',
+  'SpoofVendor': '把 SMBIOS 厂商字段伪装成 Apple。部分机型或服务需要开启。',
+  'AdviseFeatures': '在 macOS「关于本机」中显示可升级内存等 PlatformFeature 提示。',
+  'MaxBIOSVersion': '把 BIOS 版本报告为最高版本，避免 macOS 提示固件过旧。',
+  'SystemMemoryStatus': '控制「关于本机」中内存是否可升级：Auto 使用原值，Upgradeable/Soldered 强制指定。',
+  // ACPI
+  'FadtEnableReset': '修复部分老主板 FADT 中的重启标志，让 macOS 能正常关机/重启。',
+  'NormalizeHeaders': '清理 ACPI 表头中的非标准字段，提升 macOS 解析兼容性。',
+  'RebaseRegions': '重定位 ACPI 表中的内存区域，主要用于老平台或修改过 DSDT 的机器。',
+  'ResetHwSig': '清除 ACPI 表中的硬件签名，避免 macOS 因签名变化重置 NVRAM。',
+  'ResetLogoStatus': '重置固件启动 Logo 状态，修复部分机器开机 Logo 卡住或花屏。',
+  'SyncTableIds': '同步 SSDT 的 OEM Table ID，避免同名表被 macOS 忽略。',
+  // Booter
+  'AvoidRuntimeDefrag': '修复 UEFI 运行时内存碎片问题，几乎所有平台都建议开启。',
+  'DevirtualiseMmio': '把固件占用的 MMIO 区域重新映射给 macOS，解决部分主板卡 PCI 配置。',
+  'DisableSingleUser': '禁用 macOS 单用户模式，提升安全性，但也会让排错更困难。',
+  'DisableVariableWrite': '禁止 macOS 写入 NVRAM，防止固件变量被破坏；通常只在排错时开启。',
+  'EnableSafeModeSlide': '允许安全模式使用 slide 参数，老平台或特定显卡需要。',
+  'EnableWriteUnprotector': '移除 UEFI 运行时内存写保护，让 OpenCore 能应用内核补丁。',
+  'ProvideCustomSlide': '为内核提供自定义 slide 值，避开内存冲突。',
+  'RebuildAppleMemoryMap': '重建 Apple 内存映射，修复部分固件内存描述不规范导致的启动失败。',
+  'ProtectUefiServices': '保护 UEFI 服务不被 macOS 覆盖，常见于需要 OVMF 的虚拟机。',
+  'ResizeGpuBars': '调整显卡 PCI BAR 大小；安装阶段通常保持 -1，装好后按显卡需求修改。',
+  'SetupVirtualMap': '建立虚拟内存映射，修复部分固件在 macOS 下无法访问运行时服务。',
+  'SyncRuntimePermissions': '同步运行时内存权限，修复新平台或虚拟机中的权限异常。',
+  // Kernel scheme
+  'Cpuid1Data': 'CPU 仿冒数据（CPUID 1）。建议使用「CPU 仿冒预设」生成，而不是手工填写字节。',
+  'Cpuid1Mask': 'CPU 仿冒掩码，通常保留 FFFFFFFF0000…，只覆盖需要伪装的 CPUID 字段。',
+  'DummyPowerManagement': '禁用 AppleIntelCPUPowerManagement，修复部分平台 CPU 电源管理导致的重启。',
+  'CustomKernel': '使用 ESP 根目录 Kernels 中的自定义内核缓存，主要用于 Atom/AMD 等不受原生支持的平台。',
+  'FuzzyMatch': '允许匹配校验和不同但架构兼容的 kernelcache，改善老系统启动。',
+  'KernelArch': '指定内核架构：Auto 自动选择，i386 使用 32 位内核，x86_64 使用 64 位内核。',
+  'KernelCache': '指定内核缓存来源：Auto 自动，Cache 使用缓存，None 不使用缓存。',
+  // NVRAM
+  'boot-args': '传递给 macOS 内核和驱动的启动参数，例如 -v、keepsyms=1、alcid=1。多个参数用空格分隔。',
+  'csr-active-config': 'SIP 系统完整性保护配置，十六进制数据。关闭 SIP 会降低安全性，仅在需要时修改。',
+  'prev-lang:kbd': '安装器与系统的默认语言/键盘布局，例如 zh-Hans:252 或 en-US:0。',
+  'SystemAudioVolume': '开机音量和系统提示音音量，十六进制数据。',
+  'run-efi-updater': '是否允许 macOS 通过 EFI 更新固件；黑苹果通常设为 No。',
+  'UIScale': '启动界面缩放比例，01 为 1x，02 为 2x（HiDPI）。',
+  'revcpu': '让「关于本机」显示自定义 CPU 名称的开关。',
+  'revcpuname': '自定义 CPU 名称文本，配合 revcpu 使用。',
+  // UEFI
+  'ConnectDrivers': '启动时连接所有 UEFI 驱动。关闭后需要手动指定加载顺序，通常保持开启。',
+  'AppleEvent': 'Apple 事件协议实现方式：Auto 自动，Builtin 内置，OEM 使用固件自带实现。',
+  'GopPassThrough': '允许通过 GOP 输出画面，主要用于 Surface 等特殊设备。',
+  'PlayChime': '开机时播放启动音；Auto 按机型决定，Enabled/Disabled 强制开关。',
+  'TextRenderer': '启动菜单文字渲染方式，影响字体清晰度与兼容性。',
+  // Misc
+  'PickerMode': '启动菜单模式：Builtin 使用 OpenCore 内置界面，External 使用外部主题，Apple 使用 Apple 启动选择器。',
+  'PickerVariant': '主题名称；对应主题目录下的 PickerVariant。',
+  'HideAuxiliary': '隐藏辅助条目（恢复分区、工具等），按空格键可临时显示。',
+  'Timeout': '启动菜单等待秒数；0 表示不自动启动。',
+  'ShowPicker': '是否显示启动菜单。关闭后会直接启动默认项。',
+  'PollAppleHotKeys': '轮询 Apple 热键（如 Option 启动选择器），部分键盘需要开启。',
+  'TakeoffDelay': '按下热键后延迟启动的时间，单位毫秒。',
+  // Common item fields
+  'Enabled': '是否启用该条目。关闭后配置仍保留，但不会生效。',
+  'Path': '文件在 EFI 分区中的相对路径，例如 OC/ACPI/SSDT-PLUG.aml。',
+  'Comment': '备注，仅用于说明，不影响 OpenCore 行为。',
+  'BundlePath': 'kext 目录名，例如 Lilu.kext。',
+  'ExecutablePath': 'kext 内可执行文件路径；插件 kext 可能为空。',
+  'PlistPath': 'kext 内 Info.plist 路径，通常为 Contents/Info.plist。',
+  'MinKernel': '最低内核版本，留空表示不限制。',
+  'MaxKernel': '最高内核版本，留空表示不限制。',
+  'Arch': '适用架构：Any、i386 或 x86_64。',
+  'Base': 'ACPI 补丁的基址路径，例如 \\_SB.PCI0.LPCB.HPET。',
+  'Find': '要查找的字节序列（十六进制）。',
+  'Replace': '替换后的字节序列（十六进制）。',
+  'Mask': '查找时使用的掩码；留空表示逐字节精确匹配。',
+  'Count': '最多替换次数；0 表示不限制。',
+  'Limit': '最多搜索的字节数；0 表示整个表。',
+  'Skip': '跳过前多少次匹配。',
+  'TableSignature': '要匹配的 ACPI 表签名，例如 DSDT、SSDT。',
+  'OemTableId': '要匹配的 OEM Table ID。',
+  'TableLength': '要匹配的表长度；0 表示不限制。',
+  'pciPath': '设备的 PCI 路径，格式为 PciRoot(0x0)/Pci(0x1F,0x3)。',
+  'dataType': 'NVRAM 值类型：string、data、integer 或 boolean。',
+  'key': 'NVRAM 变量名，例如 boot-args。',
+  'value': '变量值；data 类型请填写十六进制字节。',
+  'display': '是否把该属性用于显示器输出。',
+  'LoadEarly': '是否在 OpenCore 早期阶段加载该驱动。',
+  'Arguments': '传给驱动或工具的启动参数。',
+  'Auxiliary': '是否把该工具标记为辅助工具（默认隐藏）。',
+};
+
 const Map<String, List<String>> _valueOptions = {
   'PickerMode': ['Builtin', 'External', 'Apple'],
   'PickerVariant': ['Auto', 'Acidanthera', 'AcidantheraGoldenGate'],
@@ -329,6 +437,7 @@ const Map<String, List<String>> _valueOptions = {
   'PlayChime': ['Auto', 'Enabled', 'Disabled'],
   'Strategy': ['Disable', 'Link', 'None'],
   'SystemMemoryStatus': ['Auto', 'Upgradeable', 'Soldered'],
+  'dataType': ['string', 'data', 'integer', 'boolean'],
 };
 
 const Set<String> _mapLikeNullKeys = {
@@ -400,6 +509,9 @@ String advancedKeyLabel(String key) {
   if (text.isEmpty) return key;
   return text[0].toUpperCase() + text.substring(1);
 }
+
+/// 高频字段说明；未收录字段返回 null。
+String? advancedKeyDescription(String key) => _keyDescriptions[key];
 
 /// 已知枚举字段的可选值。
 List<String>? advancedValueOptions(String key) => _valueOptions[key];

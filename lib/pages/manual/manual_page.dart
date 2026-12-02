@@ -119,20 +119,16 @@ class _ManualPageState extends State<ManualPage> {
       _advancedDocument?.dispose();
       _advancedDocument = AdvancedConfigDocument(
         source: _controller.model,
-        onApply: _applyAdvancedModel,
+        onPathEdited: _controller.applyAdvancedPath,
       );
     } else {
       _advancedDocument?.flush();
       _advancedDocument?.dispose();
       _advancedDocument = null;
-      _controller.applyAdvancedModel(_controller.model, notify: true);
+      _controller.notifyConfigChanged();
     }
 
     setState(() => _advancedMode = value);
-  }
-
-  void _applyAdvancedModel(ConfigModel model, {bool notify = false}) {
-    _controller.applyAdvancedModel(model, notify: notify);
   }
 
   Future<void> _pickOutputDirectory() async {

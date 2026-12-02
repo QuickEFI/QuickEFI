@@ -100,6 +100,16 @@ class AdvancedConfigDocument extends ChangeNotifier {
     applyNow();
   }
 
+  /// 以预设内容追加列表项（快速添加 ACPI / 设备属性等）。
+  void addItemValue(List<Object> listPath, Map<String, dynamic> value) {
+    final list = _nodeAt(listPath);
+    if (list is! List) return;
+    list.add(_clone(value));
+    _dirty = true;
+    _markPathEdited(listPath, list, const [], structural: true);
+    applyNow();
+  }
+
   void addPrimitive(List<Object> listPath, Object? value) {
     final list = _nodeAt(listPath);
     if (list is! List) return;

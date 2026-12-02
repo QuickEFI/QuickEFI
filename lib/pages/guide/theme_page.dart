@@ -11,6 +11,7 @@ import 'package:quickefi/pages/guide/widgets/guide_step_footer.dart';
 import 'package:quickefi/pages/shared/widgets/app_frame.dart';
 import 'package:quickefi/pages/shared/widgets/app_tabs.dart';
 import 'package:quickefi/pages/shared/widgets/app_ui.dart';
+import 'package:quickefi/pages/shared/widgets/setting_controls.dart';
 import 'package:quickefi/utils/app_design.dart';
 import 'package:quickefi/utils/file_util.dart';
 import 'package:quickefi/utils/image/image_download_service.dart';
@@ -18,6 +19,8 @@ import 'package:quickefi/utils/remote/remote_index_service.dart';
 import 'package:quickefi/utils/theme.dart';
 import 'package:quickefi/utils/theme/oc_theme_service.dart';
 import 'package:quickefi/utils/update/update_http.dart';
+
+enum _ThemeViewMode { card, list }
 
 /// 主题管理：选择已安装主题 / 主题市场 / 制作主题。
 class ThemePage extends StatefulWidget {
@@ -34,6 +37,7 @@ class _ThemePageState extends State<ThemePage>
 
   List<OcThemeInfo> _installed = const [];
   bool _loadingInstalled = false;
+  _ThemeViewMode _themeViewMode = _ThemeViewMode.card;
 
   List<ThemeMarketEntry> _market = const [];
   bool _loadingMarket = false;
@@ -369,6 +373,15 @@ class _ThemePageState extends State<ThemePage>
                             ),
                       ),
                     ),
+                    AppSegmentedControl<_ThemeViewMode>(
+                      options: const [
+                        AppSegmentOption(_ThemeViewMode.card, '卡片'),
+                        AppSegmentOption(_ThemeViewMode.list, '列表'),
+                      ],
+                      selected: _themeViewMode,
+                      onChanged: (mode) => setState(() => _themeViewMode = mode),
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
                     TextButton.icon(
                       onPressed: _loadingInstalled ? null : _loadInstalled,
                       icon: const Icon(Icons.refresh_rounded, size: 16),
@@ -377,14 +390,41 @@ class _ThemePageState extends State<ThemePage>
                   ],
                 ),
                 const SizedBox(height: AppSpacing.sm),
-                for (final theme in themes)
-                  _ThemeRow(
-                    theme: theme,
-                    applied: _session.themeId == theme.id,
-                    onApply: () => _apply(theme),
-                    onDelete: theme.builtIn ? null : () => _delete(theme),
-                    onEdit: theme.builtIn ? null : () => _openEditing(theme),
-                  ),
+                if (_themeViewMode == _ThemeViewMode.card)
+                  GridView.builder(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    gridDelegate:
+                        const SliverGridDelegateWithMaxCrossAxisExtent(
+                      maxCrossAxisExtent: 360,
+                      mainAxisExtent: 252,
+                      crossAxisSpacing: AppSpacing.md,
+                      mainAxisSpacing: AppSpacing.md,
+                    ),
+                    itemCount: themes.length,
+                    itemBuilder: (context, index) {
+                      final theme = themes[index];
+                      return _ThemeCard(
+                        theme: theme,
+                        applied: _session.themeId == theme.id,
+                        onApply: () => _apply(theme),
+                        onDelete:
+                            theme.builtIn ? null : () => _delete(theme),
+                        onEdit: theme.builtIn
+                            ? null
+                            : () => _openEditing(theme),
+                      );
+                    },
+                  )
+                else
+                  for (final theme in themes)
+                    _ThemeRow(
+                      theme: theme,
+                      applied: _session.themeId == theme.id,
+                      onApply: () => _apply(theme),
+                      onDelete: theme.builtIn ? null : () => _delete(theme),
+                      onEdit: theme.builtIn ? null : () => _openEditing(theme),
+                    ),
               ],
             ),
           ),
@@ -612,6 +652,192 @@ class _ThemePageState extends State<ThemePage>
           ),
         ),
       ],
+    );
+  }
+}
+
+class _ThemeCard extends StatelessWidget {
+  const _ThemeCard({
+    required this.theme,
+    required this.applied,
+    required this.onApply,
+    this.onDelete,
+    this.onEdit,
+  });
+
+  final OcThemeInfo theme;
+  final bool applied;
+  final VoidCallback onApply;
+  final VoidCallback? onDelete;
+  final VoidCallback? onEdit;
+
+  @override
+  Widget build(BuildContext context) {
+    final themeData = Theme.of(context);
+    final palette = AppPalette.of(context);
+    final background = theme.backgroundPath;
+    return Container(
+      decoration: BoxDecoration(
+        color: themeData.colorScheme.surface,
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        border: Border.all(
+          color: applied ? palette.accent : palette.hairline,
+          width: applied ? 1.4 : 1,
+        ),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(
+            height: 128,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                if (background != null)
+                  Image.file(
+                    File(background),
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => _placeholder(context),
+                  )
+                else
+                  _placeholder(context),
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  child: Container(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.md,
+                      AppSpacing.lg,
+                      AppSpacing.md,
+                      AppSpacing.sm,
+                    ),
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [
+                          Colors.transparent,
+                          Colors.black.withValues(alpha: 0.72),
+                        ],
+                      ),
+                    ),
+                    child: Text(
+                      theme.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: themeData.textTheme.titleSmall?.copyWith(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ),
+                if (applied)
+                  const Positioned(
+                    top: AppSpacing.sm,
+                    right: AppSpacing.sm,
+                    child: AppPill('使用中', tone: AppTone.success),
+                  ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.md,
+                AppSpacing.sm,
+                AppSpacing.sm,
+                AppSpacing.sm,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    [
+                      if (theme.author.trim().isNotEmpty) theme.author,
+                      if (theme.version.trim().isNotEmpty) 'v${theme.version}',
+                      if (theme.variant.trim().isNotEmpty) theme.variant,
+                    ].join(' · '),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: themeData.textTheme.labelSmall?.copyWith(
+                      color: themeData.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  if (theme.description.trim().isNotEmpty) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      theme.description,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: themeData.textTheme.labelSmall?.copyWith(
+                        color: themeData.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                  const Spacer(),
+                  Row(
+                    children: [
+                      if (onEdit != null)
+                        IconButton(
+                          tooltip: '编辑',
+                          visualDensity: VisualDensity.compact,
+                          onPressed: onEdit,
+                          icon: const Icon(Icons.edit_outlined, size: 17),
+                        ),
+                      if (onDelete != null)
+                        IconButton(
+                          tooltip: '删除',
+                          visualDensity: VisualDensity.compact,
+                          onPressed: onDelete,
+                          icon: const Icon(
+                            Icons.delete_outline_rounded,
+                            size: 17,
+                          ),
+                        ),
+                      const Spacer(),
+                      FilledButton(
+                        onPressed: applied ? null : onApply,
+                        style: FilledButton.styleFrom(
+                          minimumSize: const Size(0, 34),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.md,
+                          ),
+                        ),
+                        child: Text(applied ? '已应用' : '应用'),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _placeholder(BuildContext context) {
+    final palette = AppPalette.of(context);
+    return Container(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            palette.soft(palette.accent),
+            Theme.of(context).colorScheme.surfaceContainerHighest,
+          ],
+        ),
+      ),
+      alignment: Alignment.center,
+      child: Icon(
+        Icons.palette_rounded,
+        color: palette.accent,
+        size: 34,
+      ),
     );
   }
 }

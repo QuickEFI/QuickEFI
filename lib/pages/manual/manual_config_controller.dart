@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:quickefi/application/guide/guide_session.dart';
+import 'package:quickefi/utils/config/advanced/advanced_overrides.dart';
 import 'package:quickefi/utils/config/build/efi_build_options.dart';
 import 'package:quickefi/utils/config/build/efi_build_pipeline.dart';
 import 'package:quickefi/utils/config/presets/platform_profiles/platform_configs.dart';
@@ -68,6 +69,29 @@ class ManualConfigController extends ChangeNotifier {
   ConfigModel get model {
     activateSession();
     return _configService.configModel;
+  }
+
+  /// 高级编辑器的路径写回：只更新一个字段，并记录为高级覆盖。
+  void applyAdvancedPath(
+    List<Object> path,
+    Object? value,
+    List<AdvancedListItemAnchor?> anchors, {
+    bool structural = false,
+  }) {
+    activateSession();
+    _configService.applyAdvancedEdit(
+      path: path,
+      value: value,
+      anchors: anchors,
+      structural: structural,
+      mode: _configService.configModelMode,
+    );
+    _configService.normalizeRuntimeConfigModel();
+    _guideSession?.onModelChanged();
+    if (!_isDisposed) {
+      _normalRevision++;
+      notifyListeners();
+    }
   }
 
   /// 高级编辑器的写回入口；文本输入会静默写回，结构变化时再通知界面刷新。
@@ -317,7 +341,9 @@ class ManualConfigController extends ChangeNotifier {
 
   void update(void Function(ConfigModelEditor editor) action) {
     activateSession();
+    final previousJson = _configService.configModel.toJson();
     action(_editor);
+    _configService.clearAdvancedOverridesForChanges(previousJson);
     _configService.normalizeRuntimeConfigModel();
     _guideSession?.onModelChanged();
     _bumpNormal();
@@ -325,6 +351,7 @@ class ManualConfigController extends ChangeNotifier {
 
   void updateIgpu(void Function(ConfigModelEditor editor) action) {
     activateSession();
+    final previousJson = _configService.configModel.toJson();
     final previousIgpu = DevicePropertiesAccessor.getModel(
       _configService.configModel,
       ConfigDp.pciPath,
@@ -342,6 +369,7 @@ class ManualConfigController extends ChangeNotifier {
       igpu.sourceDeviceId = _igpuSourceDeviceId!;
       IntelIgpuMemoryPolicy.applyDisplayDefaults(_configService.configModel);
     }
+    _configService.clearAdvancedOverridesForChanges(previousJson);
     _configService.normalizeRuntimeConfigModel();
     _igpuRevision++;
     notifyListeners();
@@ -402,8 +430,10 @@ class ManualConfigController extends ChangeNotifier {
 
   void updatePlatformBase(void Function(ConfigModelEditor editor) action) {
     activateSession();
+    final previousJson = _configService.configModel.toJson();
     action(_editor);
     _editor.syncWifiOclpSupportForCurrentSelection();
+    _configService.clearAdvancedOverridesForChanges(previousJson);
     _configService.normalizeRuntimeConfigModel();
     _platformBaseRevision++;
     _smbiosRevision++;
@@ -421,7 +451,9 @@ class ManualConfigController extends ChangeNotifier {
 
   void updateConnectivity(void Function(ConfigModelEditor editor) action) {
     activateSession();
+    final previousJson = _configService.configModel.toJson();
     action(_editor);
+    _configService.clearAdvancedOverridesForChanges(previousJson);
     _configService.normalizeRuntimeConfigModel();
     _connectivityRevision++;
     _normalRevision++;

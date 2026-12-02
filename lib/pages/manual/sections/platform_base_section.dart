@@ -15,6 +15,7 @@ import 'package:quickefi/utils/app_design.dart';
 import 'package:quickefi/utils/config/accessors/amd_settings_accessor.dart';
 import 'package:quickefi/utils/config/config_model.dart';
 import 'package:quickefi/utils/config/support/smbios_compatibility.dart';
+import 'package:quickefi/utils/config/support/smbios_util.dart';
 
 /// 平台基础配置
 class PlatformBaseSectionView extends StatelessWidget {
@@ -138,16 +139,21 @@ class PlatformBaseSectionView extends StatelessWidget {
                 SMBiosWidget(
                     platformInfoGenerics: supportedSmbios,
                     selectedChoice: model.platformInfo.generic,
-                    onChanged: (platformInfoGeneric) {
+                    onChanged: (platformInfoGeneric) async {
+                      // 选择机型后立即生成序列号 / MLB / UUID / 本机 MAC，
+                      // 不再要求用户到高级配置里手动点「创建」。
+                      final generated =
+                          await SMBIOSUtils.generate(platformInfoGeneric);
+                      if (!context.mounted) return;
                       controller.updatePlatformBase((editor) {
                         final darwinMajor =
                             SMBIOSCompatibility.recommendDarwinMajorForSMBIOS(
-                          platformInfoGeneric,
+                          generated,
                           editor.configModel.darwinMajorVersion,
                         );
                         editor.setDarwinMajorVersion(darwinMajor);
                         editor.setPlatformInfoGeneric(
-                          platformInfoGeneric,
+                          generated,
                           syncCpuFriendRecommendation: true,
                         );
                       });

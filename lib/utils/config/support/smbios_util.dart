@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:quickefi/extension/string_extension.dart';
 import 'package:quickefi/utils/config/models/platform_info/pi_generic.dart';
+import 'package:quickefi/utils/config/support/smbios_code_service.dart';
 import 'package:quickefi/utils/device_util.dart';
 import 'package:quickefi/utils/file_util.dart';
 import 'package:quickefi/utils/log/log.dart';
@@ -19,7 +20,7 @@ class SMBIOSUtils {
     if (executablePath.isEmpty) {
       Log.error('Unsupported platform for macserial');
       result.systemUUID = const Uuid().v4().toUpperCase();
-      return result;
+      return SmbiosCodeService.completeCodes(result);
     }
 
     final localExecutablePath = await _copyExecutable(executablePath);
@@ -27,7 +28,7 @@ class SMBIOSUtils {
     await _fillSerials(result, localExecutablePath);
     result.systemUUID = await generateUUID();
     result.systemUUID = result.systemUUID.toUpperCase();
-    return result;
+    return SmbiosCodeService.completeCodes(result);
   }
 
   static Future<String> generateUUID() async {

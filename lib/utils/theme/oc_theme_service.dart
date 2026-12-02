@@ -43,12 +43,42 @@ class OcThemeInfo {
 
   String? get previewPath {
     if (builtIn || directory.isEmpty) return null;
-    for (final name in const ['preview.png', 'preview.jpg', 'preview.jpeg']) {
-      final file = File(p.join(directory, name));
-      if (file.existsSync()) return file.path;
+    const names = [
+      'preview.png',
+      'preview.jpg',
+      'preview.jpeg',
+      'background.png',
+      'background.jpg',
+      'background.jpeg',
+    ];
+    final directories = [
+      directory,
+      p.join(directory, 'Resources'),
+      p.join(directory, 'Resources', 'image'),
+    ];
+    for (final dir in directories) {
+      for (final name in names) {
+        final file = File(p.join(dir, name));
+        if (file.existsSync()) return file.path;
+      }
+    }
+    final imageRoot = Directory(p.join(directory, 'Resources', 'image'));
+    if (!imageRoot.existsSync()) return null;
+    for (final entity in imageRoot.listSync(recursive: true)) {
+      if (entity is! File) continue;
+      final name = p.basename(entity.path).toLowerCase();
+      if ((name.contains('background') || name.contains('preview')) &&
+          (name.endsWith('.png') ||
+              name.endsWith('.jpg') ||
+              name.endsWith('.jpeg'))) {
+        return entity.path;
+      }
     }
     return null;
   }
+
+  /// 主题背景图；OpenCore 主题没有统一背景字段，复用 preview/background 图。
+  String? get backgroundPath => previewPath;
 
   Map<String, dynamic> toJson() => {
         'id': id,

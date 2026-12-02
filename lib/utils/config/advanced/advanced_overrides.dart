@@ -109,6 +109,33 @@ class AdvancedOverrideStore {
     return entry;
   }
 
+  /// 简化流程修改了某些字段时，丢弃这些路径上的高级覆盖，
+  /// 让“最后一次修改”生效（向导后改则向导优先，高级后改则高级优先）。
+  void removeOverlappingPaths(Set<String> changedPathKeys) {
+    if (changedPathKeys.isEmpty || _entries.isEmpty) return;
+    final changed = <List<Object>>[];
+    for (final key in changedPathKeys) {
+      try {
+        final decoded = jsonDecode(key);
+        if (decoded is List) changed.add(List<Object>.from(decoded));
+      } catch (_) {
+        // 忽略无法解析的路径。
+      }
+    }
+    if (changed.isEmpty) return;
+    _entries.removeWhere(
+      (entry) => changed.any((path) => _pathsOverlap(entry.path, path)),
+    );
+  }
+
+  static bool _pathsOverlap(List<Object> a, List<Object> b) {
+    final length = a.length < b.length ? a.length : b.length;
+    for (var i = 0; i < length; i++) {
+      if (a[i].toString() != b[i].toString()) return false;
+    }
+    return true;
+  }
+
   /// 把覆盖表写回新配置；模型没有变化时直接返回原对象。
   ConfigModel apply(ConfigModel model) {
     if (_entries.isEmpty) return model;
