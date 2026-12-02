@@ -68,6 +68,10 @@ class _NicWidgetState extends State<NicWidget> {
           allowToggle: true,
           showTip: true,
           layout: ChoiceListLayout.list,
+          // 行内展示完整说明，信息点里保留逐行原文。
+          tips: ethernetOptions
+              .map((kext) => kext.note.join('；'))
+              .toList(),
           tiplist: ethernetOptions
               .map((kext) => kext.note.join('\n'))
               .toList(),

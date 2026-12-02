@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:quickefi/pages/manual/widgets/connectivity/nic_widget.dart';
 import 'package:quickefi/pages/manual/widgets/connectivity/sound_widget.dart';
 import 'package:quickefi/pages/manual/widgets/graphics/igpu.dart';
+import 'package:quickefi/pages/manual/widgets/options/kernel_widget.dart';
 import 'package:quickefi/utils/app_design.dart';
+import 'package:quickefi/utils/config/models/kernel/kernel.dart';
 
 void main() {
   testWidgets('核显页为单下拉且已移除 OCLP 按钮', (tester) async {
@@ -71,6 +74,48 @@ void main() {
       find.byWidgetPredicate((widget) => widget is DropdownButton),
       findsOneWidget,
     );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('有线网卡与内核选项展示详细说明', (tester) async {
+    tester.view.physicalSize = const Size(1100, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildAppMaterialTheme(
+          accent: Colors.blue,
+          brightness: Brightness.light,
+        ),
+        home: Scaffold(
+          body: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              children: [
+                const NicWidget(),
+                const SizedBox(height: 24),
+                KernelWidget(
+                  kernel: Kernel(),
+                  onChanged: (_) {},
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // 网卡行不再只显示“千兆有线网卡驱动”，而是带出支持型号。
+    expect(find.textContaining('支持AR8131'), findsOneWidget);
+    expect(find.textContaining('82578LM'), findsWidgets);
+
+    // 内核 Quirks 逐项带中文说明，而不是只有选项名。
+    expect(find.textContaining('MSR 0xE2'), findsWidgets);
+    expect(find.textContaining('IOMapper'), findsWidgets);
+    expect(find.textContaining('15 个 USB 端口限制'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

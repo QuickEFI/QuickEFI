@@ -301,10 +301,11 @@ class _ChoiceListState<T> extends State<ChoiceList<T>> {
                         const SizedBox(height: 1),
                         Text(
                           description,
-                          maxLines: 1,
+                          maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.labelSmall?.copyWith(
                             color: theme.colorScheme.onSurfaceVariant,
+                            height: 1.45,
                           ),
                         ),
                       ],

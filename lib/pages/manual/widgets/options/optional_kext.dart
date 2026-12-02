@@ -127,9 +127,8 @@ class _OptionalKextWidgetState extends State<OptionalKextWidget>
   ) {
     return ChoiceListCategory<KextGroup>(
       name: category.name,
-      tips: category.options
-          .map((group) => group.bundleNames.join(', '))
-          .toList(),
+      // 行内显示驱动用途，信息点里补充完整说明与包含的 kext。
+      tips: category.options.map(_groupDescription).toList(),
       tooltips: category.options.map(_groupTooltip).toList(),
       choices: category.options,
       selectedChoices:
@@ -182,11 +181,23 @@ String _groupShortLabel(KextGroup group) {
   return group.title;
 }
 
-String _groupTooltip(KextGroup group) {
+String _groupDescription(KextGroup group) {
   if (group.kexts.length == 1) {
     final kext = group.kexts.first;
-    final note = kext.note.join('\n');
-    return note.isNotEmpty ? note : kext.function;
+    final note = kext.note
+        .map((item) => item.trim())
+        .where((item) => item.isNotEmpty)
+        .toList();
+    if (note.isNotEmpty) return note.join('；');
+    return kext.function.trim();
   }
   return group.description.trim();
+}
+
+String _groupTooltip(KextGroup group) {
+  final description = _groupDescription(group);
+  final bundleNames = group.bundleNames.join(', ');
+  if (bundleNames.isEmpty) return description;
+  if (description.isEmpty) return bundleNames;
+  return '$bundleNames\n$description';
 }

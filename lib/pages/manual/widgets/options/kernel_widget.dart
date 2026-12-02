@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:quickefi/pages/shared/widgets/setting_controls.dart';
 import 'package:quickefi/utils/app_design.dart';
 import 'package:quickefi/utils/config/models/kernel/kernel.dart';
+import 'package:quickefi/utils/config/models/kernel/kernel_quirk_notes.dart';
 import 'package:quickefi/utils/config/models/kernel/kernel_quirks.dart';
 import 'package:quickefi/utils/config/presets/patches/kernel_patch.dart';
 import 'package:quickefi/utils/config/presets/sections/config_kernel.dart';
@@ -145,7 +146,12 @@ class _KernelWidgetState extends State<KernelWidget> {
     return AppOptionList<String>(
       options: [
         for (final key in choices)
-          AppOption<String>(value: key, title: key),
+          AppOption<String>(
+            value: key,
+            title: key,
+            description: kernelQuirkNotes[key] ?? '',
+            info: kernelQuirkNotes[key] ?? '',
+          ),
       ],
       selected: selectedChoices.toSet(),
       multiple: true,

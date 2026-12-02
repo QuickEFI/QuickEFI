@@ -51,6 +51,7 @@ class _WifiTypeWidgetState extends State<WifiTypeWidget> {
       layout: ChoiceListLayout.list,
       labelBuilder: kextTitleLabel,
       showTip: true,
+      tips: widget.choices.map((kext) => kext.note.join('；')).toList(),
       tiplist: widget.choices.map((kext) => kext.note.join('\n')).toList(),
       header: const SizedBox(height: 10),
       onChanged: (List<KernelKext> value) {
