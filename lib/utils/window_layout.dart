@@ -1,11 +1,11 @@
 import 'dart:math' as math;
 import 'dart:ui';
 
-/// 默认窗口尺寸：1400 × 1080。
+/// 默认窗口尺寸：1400 × 1100。
 ///
-/// 1400 宽在 200px 侧栏 + 页面留白后仍有 4 列卡片的宽度，
-/// 1080 高刚好一屏放完硬件信息页，方便直接截图。
-const Size kDesignWindowSize = Size(1400, 1080);
+/// 1400 宽在 200px 侧栏 + 页面留白后仍有 4 列卡片的宽度；
+/// 1100 高可以完整展示镜像列表与硬件信息页。
+const Size kDesignWindowSize = Size(1400, 1100);
 
 /// 允许收缩到的最小窗口尺寸。
 const Size kMinWindowSize = Size(940, 600);

@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:oktoast/oktoast.dart';
-import 'package:quickefi/application/nav_registry.dart';
 import 'package:quickefi/pages/shared/widgets/app_card.dart';
 import 'package:quickefi/pages/shared/widgets/app_frame.dart';
 import 'package:quickefi/pages/shared/widgets/app_ui.dart';
+import 'package:quickefi/pages/docs/docs_page.dart';
 import 'package:quickefi/pages/update_check.dart';
 import 'package:quickefi/utils/app_design.dart';
 import 'package:quickefi/utils/app_info.dart';
@@ -162,12 +162,16 @@ class _AboutPageState extends State<AboutPage> {
                         runSpacing: AppSpacing.sm,
                         children: [
                           FilledButton.icon(
-                            onPressed: () => _open(docsSiteUrl),
+                            onPressed: () => Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => const DocsPage(),
+                              ),
+                            ),
                             icon: const Icon(
                               Icons.menu_book_rounded,
                               size: 17,
                             ),
-                            label: const Text('在线文档'),
+                            label: const Text('使用文档'),
                           ),
                           OutlinedButton.icon(
                             onPressed: () => _open(

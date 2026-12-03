@@ -1174,7 +1174,11 @@ class _ImagesPageState extends State<ImagesPage>
             final compact = constraints.maxWidth < 980;
             final info = Row(
               children: [
-                _MacVersionBadge(label: release.major, accent: accent),
+                _MacVersionBadge(
+                  label: release.major,
+                  accent: accent,
+                  iconAsset: 'assets/macos/icons/${release.id}.png',
+                ),
                 const SizedBox(width: AppSpacing.md),
                 Expanded(
                   child: Column(
@@ -2342,14 +2346,36 @@ enum _MacSourceType {
 }
 
 class _MacVersionBadge extends StatelessWidget {
-  const _MacVersionBadge({required this.label, required this.accent});
+  const _MacVersionBadge({
+    required this.label,
+    required this.accent,
+    this.iconAsset,
+  });
 
   final String label;
   final Color accent;
+  final String? iconAsset;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final asset = iconAsset?.trim() ?? '';
+    if (asset.isNotEmpty) {
+      return SizedBox(
+        width: 46,
+        height: 46,
+        child: Image.asset(
+          asset,
+          fit: BoxFit.contain,
+          filterQuality: FilterQuality.high,
+          errorBuilder: (_, __, ___) => _fallback(theme),
+        ),
+      );
+    }
+    return _fallback(theme);
+  }
+
+  Widget _fallback(ThemeData theme) {
     final dark = theme.brightness == Brightness.dark;
     return Container(
       width: 46,
@@ -2369,11 +2395,7 @@ class _MacVersionBadge extends StatelessWidget {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          const Icon(
-            Icons.laptop_mac_rounded,
-            size: 17,
-            color: Colors.white,
-          ),
+          const Icon(Icons.laptop_mac_rounded, size: 17, color: Colors.white),
           const SizedBox(height: 1),
           Text(
             label,

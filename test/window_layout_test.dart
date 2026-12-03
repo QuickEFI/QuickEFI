@@ -5,9 +5,9 @@ import 'package:quickefi/utils/window_layout.dart';
 
 void main() {
   group('computeWindowSize', () {
-    test('大屏用设计尺寸 1400 × 1080', () {
+    test('大屏用设计尺寸 1400 × 1100', () {
       expect(computeWindowSize(const Size(2560, 1440)),
-          const Size(1400, 1080));
+          const Size(1400, 1100));
       // 1080 高的屏幕去掉上下留白后不到 1080，按工作区收缩。
       expect(computeWindowSize(const Size(1920, 1080)),
           const Size(1400, 1048));

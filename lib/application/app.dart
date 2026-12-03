@@ -22,6 +22,7 @@ import 'package:quickefi/pages/guide/theme_page.dart';
 import 'package:quickefi/pages/guide/usb_page.dart';
 import 'package:quickefi/pages/guide/wizard_page.dart';
 import 'package:quickefi/pages/hardware/hardware_page.dart';
+import 'package:quickefi/pages/docs/docs_page.dart';
 import 'package:quickefi/pages/history/history_page.dart';
 import 'package:quickefi/pages/oclp/oclp_tab_page.dart';
 import 'package:quickefi/pages/settings/setting_page.dart';
@@ -40,7 +41,6 @@ import 'package:quickefi/utils/update/oc_version_notifier.dart';
 import 'package:quickefi/widgets/double_click_exit_app.dart';
 import 'package:quickefi/widgets/flutter_picker/picker_localizations_delegate.dart';
 import 'package:sp_util/sp_util.dart';
-import 'package:url_launcher/url_launcher.dart';
 import 'package:window_manager/window_manager.dart';
 
 import '../utils/theme.dart';
@@ -509,12 +509,10 @@ class _AppState extends State<App> {
           if (entry.isVisible) _paneItem(entry, compact: compact),
       ];
 
-  Future<void> _openDocs() async {
-    final opened = await launchUrl(
-      Uri.parse(docsSiteUrl),
-      mode: LaunchMode.externalApplication,
+  Future<void> _openDocs() {
+    return Navigator.of(context).push(
+      material.MaterialPageRoute<void>(builder: (_) => const DocsPage()),
     );
-    if (!opened) showToast('无法打开文档站：$docsSiteUrl');
   }
 
   PaneItem _paneItem(NavEntry entry, {required bool compact}) {
