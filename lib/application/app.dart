@@ -473,21 +473,20 @@ class _AppState extends State<App> {
     if (!compact) {
       return [
         _paneItem(hardwareNav, compact: false),
-        if (guideNavGroup.hasVisibleEntries)
-          _paneExpander(guideNavGroup, compact: false),
-        if (toolsNavGroup.hasVisibleEntries)
-          _paneExpander(toolsNavGroup, compact: false),
+        for (final group in navGroups)
+          if (group.hasVisibleEntries) _paneExpander(group, compact: false),
       ];
     }
     // 折叠时直接展示子菜单，用分割线区分主分组，避免只剩三个主菜单。
     return [
       _paneItem(hardwareNav, compact: true),
-      PaneItemSeparator(),
-      for (final entry in guideNavGroup.visibleEntries)
-        _paneItem(entry, compact: true),
-      PaneItemSeparator(),
-      for (final entry in toolsNavGroup.visibleEntries)
-        _paneItem(entry, compact: true),
+      for (final group in navGroups) ...[
+        if (group.hasVisibleEntries) ...[
+          PaneItemSeparator(),
+          for (final entry in group.visibleEntries)
+            _paneItem(entry, compact: true),
+        ],
+      ],
     ];
   }
 

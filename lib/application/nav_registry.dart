@@ -1,8 +1,8 @@
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:quickefi/utils/theme.dart';
 
-/// 侧栏分区：主区、生成引导、实用工具、底部。
-enum NavSection { main, guide, tools, footer }
+/// 侧栏分区：主区、生成引导、虚拟化、实用工具、底部。
+enum NavSection { main, guide, virtualization, tools, footer }
 
 /// 侧栏可点击叶子项（一个路径对应一个 go_router branch）。
 class NavEntry {
@@ -136,6 +136,31 @@ const NavGroup guideNavGroup = NavGroup(
   ],
 );
 
+const NavGroup virtualNavGroup = NavGroup(
+  title: '虚拟化',
+  icon: FluentIcons.devices3,
+  shortTitle: '虚拟',
+  section: NavSection.virtualization,
+  entries: [
+    NavEntry(
+      path: '/tools/reims',
+      title: 'Reims-Go',
+      icon: FluentIcons.virtual_network,
+      section: NavSection.virtualization,
+      shortTitle: 'Reims',
+      visible: reimsGoPageAvailable,
+    ),
+    NavEntry(
+      path: '/tools/stela',
+      title: 'StelaMod',
+      icon: FluentIcons.rocket,
+      section: NavSection.virtualization,
+      shortTitle: 'Stela',
+      visible: stelaPageAvailable,
+    ),
+  ],
+);
+
 const NavGroup toolsNavGroup = NavGroup(
   title: '实用工具',
   icon: FluentIcons.repair,
@@ -148,22 +173,6 @@ const NavGroup toolsNavGroup = NavGroup(
       icon: FluentIcons.hard_drive,
       section: NavSection.tools,
       shortTitle: '镜像',
-    ),
-    NavEntry(
-      path: '/tools/reims',
-      title: 'Reims-Go',
-      icon: FluentIcons.virtual_network,
-      section: NavSection.tools,
-      shortTitle: 'Reims',
-      visible: reimsGoPageAvailable,
-    ),
-    NavEntry(
-      path: '/tools/stela',
-      title: 'StelaMod',
-      icon: FluentIcons.rocket,
-      section: NavSection.tools,
-      shortTitle: 'Stela',
-      visible: stelaPageAvailable,
     ),
     NavEntry(
       path: '/tools/oclp',
@@ -214,8 +223,12 @@ const List<NavEntry> footerNavEntries = [
   ),
 ];
 
-/// 所有分组（主区以外的两个栏目）。
-const List<NavGroup> navGroups = [guideNavGroup, toolsNavGroup];
+/// 所有分组（主区以外的栏目）。
+const List<NavGroup> navGroups = [
+  guideNavGroup,
+  virtualNavGroup,
+  toolsNavGroup,
+];
 
 /// 用于单测：所有标题。
 List<String> get allNavTitles => [

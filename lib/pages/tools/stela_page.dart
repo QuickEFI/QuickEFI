@@ -504,14 +504,16 @@ class _StelaModPageState extends State<StelaModPage> {
   }
 
   @override
+  @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final palette = AppPalette.of(context);
     final install = _install;
     final updateAvailable = install != null &&
         _latest != null &&
         _latest!.tag.isNotEmpty &&
         _latest!.version != install.version;
+    final supported = StelaModService.isSupported;
+    final primary = _primaryColumn(context, install, updateAvailable);
+    final side = _sideColumn(context, install, updateAvailable);
 
     return AppPageShell(
       title: 'StelaMod',
@@ -520,579 +522,668 @@ class _StelaModPageState extends State<StelaModPage> {
         install == null ? '未安装引擎' : '引擎 ${install.version}',
         tone: install == null ? AppTone.warning : AppTone.success,
       ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(
-          AppSpacing.pageGutter,
-          0,
-          AppSpacing.pageGutter,
-          AppSpacing.xxl,
-        ),
-        children: [
-          const SizedBox(height: AppSpacing.md),
-          Center(
-            child: ConstrainedBox(
-              constraints:
-                  const BoxConstraints(maxWidth: AppLayout.pageMaxWidth),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (!StelaModService.isSupported)
-                    const AppInfoBanner(
-                      title: '当前系统不支持',
-                      message: 'StelaMod 只在 Windows 与 macOS 上提供 U 盘创建与维护；'
-                          'Linux 请直接使用官方的 stela 命令行。',
-                      tone: AppTone.warning,
-                      icon: Icons.info_outline_rounded,
-                    )
-                  else if (!_elevated) ...[
-                    AppInfoBanner(
-                      title: '需要管理员权限',
-                      message: Device.isWindows
-                          ? '写入 U 盘与读取 EFI 分区需要管理员权限；点击操作后会弹出 UAC，'
-                              '本程序将以管理员身份重新启动。'
-                          : '写入 U 盘需要 root 权限；点击操作后会请求授权并重新启动本程序。',
-                      tone: AppTone.warning,
-                      icon: Icons.shield_outlined,
-                    ),
+      body: LayoutBuilder(
+        builder: (context, constraints) {
+          final wide = constraints.maxWidth >= 1040;
+          return SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.pageGutter,
+              AppSpacing.sm,
+              AppSpacing.pageGutter,
+              AppSpacing.xxl,
+            ),
+            child: Center(
+              child: ConstrainedBox(
+                constraints:
+                    const BoxConstraints(maxWidth: AppLayout.pageMaxWidth),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (!supported) ...[
+                      const AppInfoBanner(
+                        title: '当前系统不支持',
+                        message: 'StelaMod 只在 Windows 与 macOS 上提供 U 盘创建与维护；'
+                            'Linux 请直接使用官方的 stela 命令行。',
+                        tone: AppTone.warning,
+                        icon: Icons.info_outline_rounded,
+                      ),
+                      const SizedBox(height: AppSpacing.md),
+                    ] else if (!_elevated) ...[
+                      AppInfoBanner(
+                        title: '需要管理员权限',
+                        message: Device.isWindows
+                            ? '写入 U 盘与读取 EFI 分区需要管理员权限；点击操作后会弹出 UAC，'
+                                '本程序将以管理员身份重新启动。'
+                            : '写入 U 盘需要 root 权限；点击操作后会请求授权并重新启动本程序。',
+                        tone: AppTone.warning,
+                        icon: Icons.shield_outlined,
+                      ),
+                      const SizedBox(height: AppSpacing.md),
+                    ],
+                    _statusStrip(context, install),
                     const SizedBox(height: AppSpacing.md),
+                    if (wide)
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            flex: 3,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: primary,
+                            ),
+                          ),
+                          const SizedBox(width: AppSpacing.md),
+                          Expanded(
+                            flex: 2,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: side,
+                            ),
+                          ),
+                        ],
+                      )
+                    else ...[
+                      ...primary,
+                      const SizedBox(height: AppSpacing.md),
+                      ...side,
+                    ],
+                    if (_running ||
+                        _log.isNotEmpty ||
+                        _lastExitCode != null) ...[
+                      const SizedBox(height: AppSpacing.md),
+                      _logCard(context),
+                    ],
                   ],
-                  const AppInfoBanner(
-                    title: '实验性项目',
-                    message: 'StelaMod 通过翻译层在 x86 PC 上运行 macOS，目前仅支持 '
-                        'GTX 16 与 RTX 20–50 系列显卡（GTX 10 / Pascal 不支持）。'
-                        '安装与启动都可能失败，建议先阅读作者的测试说明。',
-                    tone: AppTone.accent,
-                    icon: Icons.science_outlined,
-                  ),
-                  AppSectionLabel(
-                    'StelaMod 引擎',
-                    trailing: TextButton.icon(
-                      onPressed: _checkingRelease || _downloading
-                          ? null
-                          : () => _refreshRelease(),
-                      icon: _checkingRelease
-                          ? const SizedBox(
-                              width: 12,
-                              height: 12,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Icon(Icons.refresh_rounded, size: 16),
-                      label: Text(_checkingRelease ? '读取中…' : '检查更新'),
-                    ),
-                  ),
-                  AppCard(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Row(
-                          children: [
-                            Icon(
-                              Icons.memory_rounded,
-                              size: 22,
-                              color: palette.accent,
-                            ),
-                            const SizedBox(width: AppSpacing.md),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    install == null
-                                        ? '尚未下载 StelaMod 引擎'
-                                        : 'StelaMod ${install.version}',
-                                    style: theme.textTheme.titleSmall?.copyWith(
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    _engineSubtitle(install, updateAvailable),
-                                    style: theme.textTheme.labelSmall?.copyWith(
-                                      color: theme.colorScheme.onSurfaceVariant,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(width: AppSpacing.sm),
-                            TextButton(
-                              onPressed: _openReleasesPage,
-                              child: const Text('打开发布页'),
-                            ),
-                            const SizedBox(width: AppSpacing.xs),
-                            FilledButton.icon(
-                              onPressed:
-                                  _downloading || !StelaModService.isSupported
-                                      ? null
-                                      : _downloadEngine,
-                              icon: _downloading
-                                  ? const SizedBox(
-                                      width: 14,
-                                      height: 14,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                      ),
-                                    )
-                                  : const Icon(Icons.download_rounded,
-                                      size: 17),
-                              label: Text(
-                                _downloading
-                                    ? '下载中…'
-                                    : install == null
-                                        ? '下载引擎'
-                                        : updateAvailable
-                                            ? '更新到 ${_latest!.version}'
-                                            : '重新下载',
-                              ),
-                            ),
-                          ],
-                        ),
-                        if (_latest != null) ...[
-                          const SizedBox(height: 6),
-                          Text(
-                            '最新发布：${_latest!.tag}'
-                            '${_latest!.title.isEmpty ? '' : ' · ${_latest!.title}'}'
-                            ' · ${_latest!.repo}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.labelSmall?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
-                        if (_downloading) ...[
-                          const SizedBox(height: AppSpacing.sm),
-                          LinearProgressIndicator(value: _downloadProgress),
-                          const SizedBox(height: 6),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  _downloadStage,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: theme.textTheme.labelSmall?.copyWith(
-                                    color: theme.colorScheme.onSurfaceVariant,
-                                  ),
-                                ),
-                              ),
-                              if (_downloadTotal > 0)
-                                Text(
-                                  '${_formatBytes(_downloadReceived)} / '
-                                  '${_formatBytes(_downloadTotal)}',
-                                  style: theme.textTheme.labelSmall?.copyWith(
-                                    color: theme.colorScheme.onSurfaceVariant,
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ],
-                        if (_releaseError != null) ...[
-                          const SizedBox(height: AppSpacing.sm),
-                          AppInfoBanner(
-                            title: '读取发布失败',
-                            message: _releaseError!,
-                            tone: AppTone.danger,
-                            icon: Icons.error_outline_rounded,
-                          ),
-                        ],
-                        const SizedBox(height: AppSpacing.sm),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                '引擎由 GitHub Releases 下载并解压到程序数据目录，'
-                                '内嵌 stela.efi；也可手动把 stela.exe 放进该目录后点「检查更新」。',
-                                style: theme.textTheme.labelSmall?.copyWith(
-                                  color: theme.colorScheme.onSurfaceVariant,
-                                ),
-                              ),
-                            ),
-                            TextButton(
-                              onPressed: _openToolsDir,
-                              child: const Text('打开工具目录'),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                  AppSectionLabel(
-                    '目标 U 盘',
-                    trailing: TextButton.icon(
-                      onPressed: _loadingDisks ? null : _loadDisks,
-                      icon: _loadingDisks
-                          ? const SizedBox(
-                              width: 12,
-                              height: 12,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Icon(Icons.refresh_rounded, size: 16),
-                      label: Text(_loadingDisks ? '刷新中…' : '刷新'),
-                    ),
-                  ),
-                  AppCard(
-                    child: _disks.isEmpty
-                        ? const Text('没有检测到 USB 磁盘，请插入 U 盘后刷新。')
-                        : Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              DropdownButtonHideUnderline(
-                                child: DropdownButton<String>(
-                                  value: _disk?.id,
-                                  isExpanded: true,
-                                  hint: const Text('选择 U 盘（会清空整个磁盘）'),
-                                  items: [
-                                    for (final disk in _disks)
-                                      DropdownMenuItem(
-                                        value: disk.id,
-                                        child: Text(
-                                          disk.displayName,
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
-                                      ),
-                                  ],
-                                  onChanged: _running
-                                      ? null
-                                      : (value) {
-                                          setState(() {
-                                            _disk = _disks
-                                                .where(
-                                                    (item) => item.id == value)
-                                                .firstOrNull;
-                                          });
-                                        },
-                                ),
-                              ),
-                              if (_disk != null) ...[
-                                const SizedBox(height: 6),
-                                Text(
-                                  'stela 标识：${StelaModService.wholeDiskId(_disk!)}'
-                                  ' · 容量 ${StelaModService.sizeText(_disk!.sizeBytes)}',
-                                  style: monoStyle(context).copyWith(
-                                    color: theme.colorScheme.onSurfaceVariant,
-                                  ),
-                                ),
-                              ],
-                            ],
-                          ),
-                  ),
-                  AppSectionLabel('安装介质'),
-                  AppCard(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Wrap(
-                          spacing: AppSpacing.sm,
-                          runSpacing: AppSpacing.xs,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [
-                            ChoiceChip(
-                              label: const Text('离线安装（≥ 32 GB）'),
-                              selected: _installer == 'offline',
-                              onSelected: _running
-                                  ? null
-                                  : (_) =>
-                                      setState(() => _installer = 'offline'),
-                            ),
-                            ChoiceChip(
-                              label: const Text('在线安装（≥ 8 GB）'),
-                              selected: _installer == 'online',
-                              onSelected: _running
-                                  ? null
-                                  : (_) =>
-                                      setState(() => _installer = 'online'),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          _installer == 'offline'
-                              ? '离线安装把完整 macOS 复制到 U 盘，安装时不需要联网；'
-                                  'U 盘至少 32 GB。'
-                              : '在线安装只写入启动文件，安装 macOS 时从 Apple 服务器下载；'
-                                  '需要网线或已配置的 Wi-Fi。',
-                          style: theme.textTheme.labelSmall?.copyWith(
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _statusStrip(BuildContext context, StelaModInstall? install) {
+    final disk = _disk;
+    return AppCard(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.md,
+        vertical: AppSpacing.sm,
+      ),
+      child: Wrap(
+        spacing: AppSpacing.sm,
+        runSpacing: AppSpacing.xs,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          AppPill(
+            install == null ? '引擎未安装' : '引擎 ${install.version}',
+            tone: install == null ? AppTone.warning : AppTone.success,
+            icon: Icons.memory_rounded,
+          ),
+          AppPill(
+            disk == null ? '未选择 U 盘' : disk.displayName,
+            tone: disk == null ? AppTone.neutral : AppTone.accent,
+            icon: Icons.usb_rounded,
+          ),
+          AppPill(
+            _installer == 'offline' ? '离线安装' : '在线安装',
+            tone: AppTone.neutral,
+            icon: _installer == 'offline'
+                ? Icons.inventory_2_outlined
+                : Icons.cloud_outlined,
+          ),
+          AppPill(
+            _elevated ? '管理员权限' : '需要提权',
+            tone: _elevated ? AppTone.success : AppTone.warning,
+            icon: Icons.admin_panel_settings_outlined,
+          ),
+          const InfoDot(
+            message: 'StelaMod 通过翻译层在 x86 PC 上运行 macOS，目前仅支持 GTX 16 与 '
+                'RTX 20–50 系列显卡（GTX 10 / Pascal 不支持）。安装与启动都可能失败，'
+                '建议先阅读作者的测试说明。',
+          ),
+          TextButton.icon(
+            onPressed: _openReleasesPage,
+            icon: const Icon(Icons.open_in_new_rounded, size: 15),
+            label: const Text('发布页'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  List<Widget> _primaryColumn(
+    BuildContext context,
+    StelaModInstall? install,
+    bool updateAvailable,
+  ) {
+    final theme = Theme.of(context);
+    final disk = _disk;
+    final tooSmall = _installer == 'offline' &&
+        disk != null &&
+        disk.sizeBytes > 0 &&
+        disk.sizeBytes < StelaModService.offlineMinBytes;
+
+    return [
+      const AppSectionLabel('创建安装 U 盘'),
+      AppCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: _disks.isEmpty
+                      ? Text(
+                          '没有检测到 USB 磁盘，请插入 U 盘后刷新。',
+                          style: theme.textTheme.bodySmall?.copyWith(
                             color: theme.colorScheme.onSurfaceVariant,
                           ),
-                        ),
-                        if (_installer == 'offline' &&
-                            _disk != null &&
-                            _disk!.sizeBytes > 0 &&
-                            _disk!.sizeBytes <
-                                StelaModService.offlineMinBytes) ...[
-                          const SizedBox(height: AppSpacing.sm),
-                          const AppInfoBanner(
-                            title: 'U 盘容量不足',
-                            message: '离线安装需要 32 GB 以上的 U 盘，请改用在线安装或更换 U 盘。',
-                            tone: AppTone.warning,
-                            icon: Icons.sd_card_alert_outlined,
-                          ),
-                        ],
-                        const SizedBox(height: AppSpacing.md),
-                        DropdownButtonHideUnderline(
+                        )
+                      : DropdownButtonHideUnderline(
                           child: DropdownButton<String>(
-                            value: _macos,
+                            value: disk?.id,
                             isExpanded: true,
+                            hint: const Text('选择 U 盘（会清空整个磁盘）'),
                             items: [
-                              for (final option in _macosOptions)
+                              for (final item in _disks)
                                 DropdownMenuItem(
-                                  value: option.$1,
-                                  child: Text(option.$2),
+                                  value: item.id,
+                                  child: Text(
+                                    item.displayName,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
                                 ),
                             ],
                             onChanged: _running
                                 ? null
-                                : (value) => setState(
-                                      () => _macos = value ?? 'latest',
-                                    ),
+                                : (value) {
+                                    setState(() {
+                                      _disk = _disks
+                                          .where((item) => item.id == value)
+                                          .firstOrNull;
+                                    });
+                                  },
                           ),
                         ),
-                        const Divider(height: AppSpacing.xl),
-                        CheckboxListTile(
-                          value: _useWifi,
-                          onChanged: _running
-                              ? null
-                              : (value) =>
-                                  setState(() => _useWifi = value ?? false),
-                          title: const Text('安装时使用 Wi-Fi'),
-                          subtitle: const Text(
-                            '不勾选时使用有线网络；密码会以明文写入 U 盘（Stela 的既有行为）。',
-                          ),
-                          controlAffinity: ListTileControlAffinity.leading,
-                          dense: true,
-                          contentPadding: EdgeInsets.zero,
-                        ),
-                        if (_useWifi) ...[
-                          const SizedBox(height: AppSpacing.xs),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: TextField(
-                                  controller: _wifiSsid,
-                                  enabled: !_running,
-                                  decoration: const InputDecoration(
-                                    labelText: 'Wi-Fi 名称（SSID）',
-                                    border: OutlineInputBorder(),
-                                    isDense: true,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: AppSpacing.sm),
-                              Expanded(
-                                child: TextField(
-                                  controller: _wifiPass,
-                                  enabled: !_running,
-                                  obscureText: true,
-                                  decoration: const InputDecoration(
-                                    labelText: 'Wi-Fi 密码',
-                                    border: OutlineInputBorder(),
-                                    isDense: true,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ],
-                    ),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                IconButton(
+                  tooltip: '刷新磁盘',
+                  onPressed: _loadingDisks ? null : _loadDisks,
+                  icon: _loadingDisks
+                      ? const SizedBox(
+                          width: 14,
+                          height: 14,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.refresh_rounded, size: 18),
+                ),
+              ],
+            ),
+            if (disk != null) ...[
+              const SizedBox(height: 4),
+              Text(
+                'stela 标识：${StelaModService.wholeDiskId(disk)} · '
+                '容量 ${StelaModService.sizeText(disk.sizeBytes)}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: monoStyle(context).copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+            const Divider(height: AppSpacing.xl),
+            Wrap(
+              spacing: AppSpacing.xs,
+              runSpacing: AppSpacing.xs,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                ChoiceChip(
+                  label: const Text('离线安装'),
+                  selected: _installer == 'offline',
+                  onSelected: _running
+                      ? null
+                      : (_) => setState(() => _installer = 'offline'),
+                ),
+                ChoiceChip(
+                  label: const Text('在线安装'),
+                  selected: _installer == 'online',
+                  onSelected: _running
+                      ? null
+                      : (_) => setState(() => _installer = 'online'),
+                ),
+                const SizedBox(width: AppSpacing.xs),
+                Text(
+                  _installer == 'offline'
+                      ? 'U 盘 ≥ 32 GB，安装时无需联网'
+                      : 'U 盘 ≥ 8 GB，安装时从 Apple 下载',
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
                   ),
-                  const SizedBox(height: AppSpacing.md),
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: FilledButton.icon(
-                      onPressed: _running ||
-                              !StelaModService.isSupported ||
-                              _disk == null ||
-                              _downloading
-                          ? null
-                          : _create,
-                      icon: const Icon(Icons.playlist_add_rounded, size: 18),
-                      label: Text(_running ? '正在运行…' : '创建 StelaMod 安装 U 盘'),
-                      style: const ButtonStyle(
-                        minimumSize: WidgetStatePropertyAll(Size(190, 40)),
-                      ),
-                    ),
-                  ),
-                  AppSectionLabel('维护与日志'),
-                  AppCard(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Text(
-                          '使用上方选择的 U 盘。更新、修复、检查状态与移除会通过整盘标识'
-                          '自动定位 U 盘上的 Stela 安装；保存日志会读取本机所有磁盘的启动记录。',
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                        const SizedBox(height: AppSpacing.sm),
-                        Wrap(
-                          spacing: AppSpacing.sm,
-                          runSpacing: AppSpacing.sm,
-                          children: [
-                            OutlinedButton.icon(
-                              onPressed: _running
-                                  ? null
-                                  : () => _maintenance(
-                                        title: '检查 StelaMod U 盘状态',
-                                        needsDisk: true,
-                                        args: StelaModService.statusArgs,
-                                      ),
-                              icon: const Icon(Icons.fact_check_outlined,
-                                  size: 17),
-                              label: const Text('检查状态'),
-                            ),
-                            OutlinedButton.icon(
-                              onPressed: _running
-                                  ? null
-                                  : () => _maintenance(
-                                        title: '更新 U 盘上的 Stela',
-                                        needsDisk: true,
-                                        args: (stick) =>
-                                            StelaModService.updateArgs(
-                                          stick,
-                                          _cachePathHint,
-                                        ),
-                                        confirmMessage:
-                                            '将用当前引擎替换 U 盘上的 Stela，并按需重新准备启动文件。'
-                                            '已安装的 macOS 不会改动。',
-                                      ),
-                              icon: const Icon(Icons.system_update_rounded,
-                                  size: 17),
-                              label: const Text('更新 Stela'),
-                            ),
-                            OutlinedButton.icon(
-                              onPressed: _running
-                                  ? null
-                                  : () => _maintenance(
-                                        title: '修复 StelaMod U 盘',
-                                        needsDisk: true,
-                                        args: (stick) =>
-                                            StelaModService.repairArgs(
-                                          stick,
-                                          _cachePathHint,
-                                        ),
-                                        confirmMessage: '检查 U 盘并补回缺失或损坏的启动文件；'
-                                            '会写入这块 U 盘，但不会重新格式化。',
-                                      ),
-                              icon: const Icon(Icons.build_outlined, size: 17),
-                              label: const Text('修复'),
-                            ),
-                            OutlinedButton.icon(
-                              onPressed: _running ? null : _saveBootLog,
-                              icon: const Icon(Icons.description_outlined,
-                                  size: 17),
-                              label: const Text('保存启动日志'),
-                            ),
-                            OutlinedButton.icon(
-                              onPressed: _running
-                                  ? null
-                                  : () => _maintenance(
-                                        title: '移除 U 盘上的 Stela',
-                                        needsDisk: true,
-                                        args: StelaModService.uninstallArgs,
-                                        confirmMessage:
-                                            '移除 Stela 写入 U 盘的所有内容（不会重新格式化）。'
-                                            '之后需要重新创建才能启动。',
-                                      ),
-                              icon: const Icon(Icons.delete_outline_rounded,
-                                  size: 17),
-                              label: const Text('移除 Stela'),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                  if (_running || _log.isNotEmpty || _lastExitCode != null) ...[
-                    AppSectionLabel('运行日志'),
-                    AppCard(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Row(
-                            children: [
-                              if (_running)
-                                const SizedBox(
-                                  width: 14,
-                                  height: 14,
-                                  child:
-                                      CircularProgressIndicator(strokeWidth: 2),
-                                )
-                              else
-                                Icon(
-                                  _lastExitCode == 0
-                                      ? Icons.check_circle_outline_rounded
-                                      : Icons.error_outline_rounded,
-                                  size: 16,
-                                  color: _lastExitCode == 0
-                                      ? palette.success
-                                      : palette.danger,
-                                ),
-                              const SizedBox(width: AppSpacing.sm),
-                              Expanded(
-                                child: Text(
-                                  '${_runTitle.isEmpty ? 'StelaMod' : _runTitle}'
-                                  '${_runStage.isEmpty ? '' : ' · $_runStage'}',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: theme.textTheme.labelMedium,
-                                ),
-                              ),
-                              if (_running)
-                                TextButton(
-                                  onPressed: _stop,
-                                  child: const Text('停止'),
-                                ),
-                            ],
-                          ),
-                          if (_running) ...[
-                            const SizedBox(height: AppSpacing.xs),
-                            const LinearProgressIndicator(),
-                          ],
-                          const SizedBox(height: AppSpacing.sm),
-                          Container(
-                            height: 240,
-                            padding: const EdgeInsets.all(AppSpacing.sm),
-                            decoration: BoxDecoration(
-                              color:
-                                  palette.surfaceMuted.withValues(alpha: 0.4),
-                              borderRadius: BorderRadius.circular(AppRadius.sm),
-                              border: Border.all(color: palette.hairline),
-                            ),
-                            child: _log.isEmpty
-                                ? Center(
-                                    child: Text(
-                                      '暂无输出',
-                                      style: theme.textTheme.labelSmall,
-                                    ),
-                                  )
-                                : ListView.builder(
-                                    controller: _logScroll,
-                                    itemCount: _log.length,
-                                    itemBuilder: (context, index) => Text(
-                                      _log[index],
-                                      style: monoStyle(context),
-                                    ),
-                                  ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                  const SizedBox(height: AppSpacing.md),
-                  Text(
-                    'StelaMod 由 QuickEFI/StelaMod 项目提供（基于 Tyler 的 Stela，GPL-3.0）。'
-                    '本页只负责下载并调用官方发布的 stela 引擎，不包含 Apple 软件。',
+                ),
+                const InfoDot(
+                  message: '离线安装把完整 macOS 复制到 U 盘；在线安装只写入启动文件，'
+                      '安装 macOS 时再从 Apple 服务器下载。',
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.md),
+            Row(
+              children: [
+                SizedBox(
+                  width: 96,
+                  child: Text(
+                    'macOS 版本',
                     style: theme.textTheme.labelSmall?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
                   ),
+                ),
+                Expanded(
+                  child: DropdownButtonHideUnderline(
+                    child: DropdownButton<String>(
+                      value: _macos,
+                      isExpanded: true,
+                      items: [
+                        for (final option in _macosOptions)
+                          DropdownMenuItem(
+                            value: option.$1,
+                            child: Text(option.$2),
+                          ),
+                      ],
+                      onChanged: _running
+                          ? null
+                          : (value) =>
+                              setState(() => _macos = value ?? 'latest'),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            CheckboxListTile(
+              value: _useWifi,
+              onChanged: _running
+                  ? null
+                  : (value) => setState(() => _useWifi = value ?? false),
+              title: const Text('安装时使用 Wi-Fi'),
+              subtitle: const Text('不勾选时使用有线网络；密码会以明文写入 U 盘。'),
+              controlAffinity: ListTileControlAffinity.leading,
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+            ),
+            if (_useWifi) ...[
+              const SizedBox(height: AppSpacing.xs),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _wifiSsid,
+                      enabled: !_running,
+                      decoration: const InputDecoration(
+                        labelText: 'Wi-Fi 名称（SSID）',
+                        border: OutlineInputBorder(),
+                        isDense: true,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(
+                    child: TextField(
+                      controller: _wifiPass,
+                      enabled: !_running,
+                      obscureText: true,
+                      decoration: const InputDecoration(
+                        labelText: 'Wi-Fi 密码',
+                        border: OutlineInputBorder(),
+                        isDense: true,
+                      ),
+                    ),
+                  ),
                 ],
               ),
+            ],
+            if (tooSmall) ...[
+              const SizedBox(height: AppSpacing.sm),
+              const AppInfoBanner(
+                title: 'U 盘容量不足',
+                message: '离线安装需要 32 GB 以上的 U 盘，请改用在线安装或更换 U 盘。',
+                tone: AppTone.warning,
+                icon: Icons.sd_card_alert_outlined,
+              ),
+            ],
+            const SizedBox(height: AppSpacing.md),
+            FilledButton.icon(
+              onPressed: _running ||
+                      !StelaModService.isSupported ||
+                      disk == null ||
+                      _downloading
+                  ? null
+                  : _create,
+              icon: _running
+                  ? const SizedBox(
+                      width: 14,
+                      height: 14,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.playlist_add_rounded, size: 18),
+              label: Text(_running ? '正在写入 U 盘…' : '创建安装 U 盘'),
+              style: const ButtonStyle(
+                minimumSize: WidgetStatePropertyAll(Size.fromHeight(42)),
+              ),
             ),
+            if (_running && _runStage.isNotEmpty) ...[
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                _runTitle.isEmpty ? _runStage : '$_runTitle · $_runStage',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    ];
+  }
+
+  List<Widget> _sideColumn(
+    BuildContext context,
+    StelaModInstall? install,
+    bool updateAvailable,
+  ) {
+    return [
+      const AppSectionLabel('引擎'),
+      _engineCard(context, install, updateAvailable),
+      const SizedBox(height: AppSpacing.md),
+      const AppSectionLabel('维护'),
+      _maintenanceCard(context),
+    ];
+  }
+
+  Widget _engineCard(
+    BuildContext context,
+    StelaModInstall? install,
+    bool updateAvailable,
+  ) {
+    final theme = Theme.of(context);
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      install == null
+                          ? '尚未下载引擎'
+                          : 'StelaMod ${install.version}',
+                      style: theme.textTheme.titleSmall,
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      _engineSubtitle(install, updateAvailable),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              FilledButton.icon(
+                onPressed: _downloading || !StelaModService.isSupported
+                    ? null
+                    : _downloadEngine,
+                icon: _downloading
+                    ? const SizedBox(
+                        width: 14,
+                        height: 14,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.download_rounded, size: 17),
+                label: Text(
+                  _downloading
+                      ? '下载中…'
+                      : install == null
+                          ? '下载引擎'
+                          : updateAvailable
+                              ? '更新'
+                              : '重新下载',
+                ),
+              ),
+            ],
+          ),
+          if (_latest != null) ...[
+            const SizedBox(height: 6),
+            Text(
+              '最新发布：${_latest!.tag}'
+              '${_latest!.title.isEmpty ? '' : ' · ${_latest!.title}'}',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+          if (_downloading) ...[
+            const SizedBox(height: AppSpacing.sm),
+            LinearProgressIndicator(value: _downloadProgress),
+            const SizedBox(height: 4),
+            Text(
+              _downloadTotal > 0
+                  ? '$_downloadStage · ${_formatBytes(_downloadReceived)} / ${_formatBytes(_downloadTotal)}'
+                  : _downloadStage,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+          if (_releaseError != null) ...[
+            const SizedBox(height: AppSpacing.sm),
+            AppInfoBanner(
+              message: _releaseError!,
+              tone: AppTone.danger,
+              icon: Icons.error_outline_rounded,
+            ),
+          ],
+          const SizedBox(height: AppSpacing.sm),
+          Wrap(
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.xs,
+            children: [
+              TextButton.icon(
+                onPressed: _checkingRelease || _downloading
+                    ? null
+                    : () => _refreshRelease(),
+                icon: _checkingRelease
+                    ? const SizedBox(
+                        width: 12,
+                        height: 12,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.sync_rounded, size: 16),
+                label: Text(_checkingRelease ? '读取中…' : '检查更新'),
+              ),
+              TextButton.icon(
+                onPressed: _openToolsDir,
+                icon: const Icon(Icons.folder_open_rounded, size: 16),
+                label: const Text('工具目录'),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _maintenanceCard(BuildContext context) {
+    final theme = Theme.of(context);
+    final palette = AppPalette.of(context);
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            '针对当前选择的 U 盘操作，不会影响已安装的 macOS。',
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Wrap(
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.sm,
+            children: [
+              OutlinedButton.icon(
+                onPressed: _running
+                    ? null
+                    : () => _maintenance(
+                          title: '检查 StelaMod U 盘状态',
+                          needsDisk: true,
+                          args: StelaModService.statusArgs,
+                        ),
+                icon: const Icon(Icons.fact_check_outlined, size: 16),
+                label: const Text('检查状态'),
+              ),
+              OutlinedButton.icon(
+                onPressed: _running
+                    ? null
+                    : () => _maintenance(
+                          title: '更新 U 盘上的 Stela',
+                          needsDisk: true,
+                          args: (stick) => StelaModService.updateArgs(
+                            stick,
+                            _cachePathHint,
+                          ),
+                          confirmMessage: '将用当前引擎替换 U 盘上的 Stela，'
+                              '并按需重新准备启动文件。已安装的 macOS 不会改动。',
+                        ),
+                icon: const Icon(Icons.system_update_rounded, size: 16),
+                label: const Text('更新'),
+              ),
+              OutlinedButton.icon(
+                onPressed: _running
+                    ? null
+                    : () => _maintenance(
+                          title: '修复 StelaMod U 盘',
+                          needsDisk: true,
+                          args: (stick) => StelaModService.repairArgs(
+                            stick,
+                            _cachePathHint,
+                          ),
+                          confirmMessage: '检查 U 盘并补回缺失或损坏的启动文件；'
+                              '会写入这块 U 盘，但不会重新格式化。',
+                        ),
+                icon: const Icon(Icons.build_outlined, size: 16),
+                label: const Text('修复'),
+              ),
+              OutlinedButton.icon(
+                onPressed: _running ? null : _saveBootLog,
+                icon: const Icon(Icons.description_outlined, size: 16),
+                label: const Text('保存日志'),
+              ),
+              OutlinedButton.icon(
+                style:
+                    OutlinedButton.styleFrom(foregroundColor: palette.danger),
+                onPressed: _running
+                    ? null
+                    : () => _maintenance(
+                          title: '移除 U 盘上的 Stela',
+                          needsDisk: true,
+                          args: StelaModService.uninstallArgs,
+                          confirmMessage: '移除 Stela 写入 U 盘的所有内容（不会重新格式化）。'
+                              '之后需要重新创建才能启动。',
+                        ),
+                icon: const Icon(Icons.delete_outline_rounded, size: 16),
+                label: const Text('移除'),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _logCard(BuildContext context) {
+    final theme = Theme.of(context);
+    final palette = AppPalette.of(context);
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              if (_running)
+                const SizedBox(
+                  width: 14,
+                  height: 14,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              else
+                Icon(
+                  _lastExitCode == 0
+                      ? Icons.check_circle_outline_rounded
+                      : Icons.error_outline_rounded,
+                  size: 16,
+                  color: _lastExitCode == 0 ? palette.success : palette.danger,
+                ),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: Text(
+                  '${_runTitle.isEmpty ? 'StelaMod' : _runTitle}'
+                  '${_runStage.isEmpty ? '' : ' · $_runStage'}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.labelMedium,
+                ),
+              ),
+              if (_running)
+                TextButton(
+                  onPressed: _stop,
+                  child: const Text('停止'),
+                ),
+            ],
+          ),
+          if (_running) ...[
+            const SizedBox(height: AppSpacing.xs),
+            const LinearProgressIndicator(),
+          ],
+          const SizedBox(height: AppSpacing.sm),
+          Container(
+            height: 200,
+            padding: const EdgeInsets.all(AppSpacing.sm),
+            decoration: BoxDecoration(
+              color: palette.surfaceMuted.withValues(alpha: 0.4),
+              borderRadius: BorderRadius.circular(AppRadius.sm),
+              border: Border.all(color: palette.hairline),
+            ),
+            child: _log.isEmpty
+                ? Center(
+                    child: Text(
+                      '暂无输出',
+                      style: theme.textTheme.labelSmall,
+                    ),
+                  )
+                : ListView.builder(
+                    controller: _logScroll,
+                    itemCount: _log.length,
+                    itemBuilder: (context, index) => Text(
+                      _log[index],
+                      style: monoStyle(context),
+                    ),
+                  ),
           ),
         ],
       ),

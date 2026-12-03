@@ -87,6 +87,42 @@ class ReimsRuntimeRelease {
   final bool installed;
 }
 
+/// Apple 发布的一个 macOS 安装器（镜像来源）。
+class ReimsInstallerEntry {
+  const ReimsInstallerEntry({
+    required this.version,
+    required this.build,
+    required this.title,
+    required this.posted,
+    required this.size,
+  });
+
+  final String version;
+  final String build;
+  final String title;
+  final String posted;
+  final String size;
+
+  /// 适合显示的名称，例如 `Tahoe 26.7.3`。
+  String get label => '$title $version'.trim();
+
+  /// 作为虚拟机创建时的 macOS 版本标识。
+  String get family => title.toLowerCase().trim();
+}
+
+/// 已下载到数据目录的安装器。
+class ReimsCachedInstaller {
+  const ReimsCachedInstaller({
+    required this.name,
+    required this.size,
+    required this.title,
+  });
+
+  final String name;
+  final String size;
+  final String title;
+}
+
 /// `reims-go vm list` 返回的虚拟机（镜像）信息。
 class ReimsVmInfo {
   const ReimsVmInfo({
@@ -99,6 +135,7 @@ class ReimsVmInfo {
     required this.directory,
     required this.pid,
     required this.sshPort,
+    this.capabilities = const [],
   });
 
   factory ReimsVmInfo.fromJson(Map<String, dynamic> json) {
@@ -112,6 +149,9 @@ class ReimsVmInfo {
       directory: (json['directory'] ?? '').toString(),
       pid: (json['pid'] as num?)?.toInt(),
       sshPort: (json['ssh_port'] as num?)?.toInt() ?? 0,
+      capabilities: (json['capabilities'] as List? ?? const [])
+          .map((item) => item.toString())
+          .toList(growable: false),
     );
   }
 
@@ -125,6 +165,11 @@ class ReimsVmInfo {
   final int? pid;
   final int sshPort;
 
+  /// Reims-Go 声明支持的驱动能力（snapshot、cow_clone、resize、qmp…）。
+  final List<String> capabilities;
+
+  bool supports(String capability) => capabilities.contains(capability);
+
   bool get isRunning => state.toLowerCase() == 'running';
 
   bool get isBroken =>
@@ -135,6 +180,7 @@ class ReimsVmInfo {
   String get stateLabel => switch (state.toLowerCase()) {
         'running' => '运行中',
         'stopped' => '已停止',
+        'suspended' => '已挂起',
         'broken' => '配置异常',
         'driver_unavailable' => '驱动不可用',
         _ => state.isEmpty ? '未知' : state,
@@ -747,7 +793,7 @@ class ReimsGoService {
     return parseVmList(result.stdout);
   }
 
-  /// 新建镜像。创建完成后由调用方决定是否启动。
+  /// 新建虚拟机。创建完成后由调用方决定是否启动。
   Future<void> createVm({
     required String name,
     required String macos,
@@ -756,6 +802,9 @@ class ReimsGoService {
     required String diskSize,
     String gpu = 'auto',
     String guestLang = 'zh-Hans:0',
+    String? directory,
+    bool startAfterCreate = false,
+    bool capture = false,
     void Function(String line)? onLine,
   }) async {
     await ensureClientInstalled();
@@ -775,6 +824,12 @@ class ReimsGoService {
         gpu,
         '--guest-lang',
         guestLang,
+        if (directory != null && directory.trim().isNotEmpty) ...[
+          '--dir',
+          directory.trim()
+        ],
+        if (startAfterCreate) '--start',
+        if (capture) '--capture',
         name,
       ],
       timeout: const Duration(minutes: 30),
@@ -853,6 +908,137 @@ class ReimsGoService {
     await ensureClientInstalled();
     final result =
         await run(['vm', 'delete', name], timeout: const Duration(minutes: 10));
+    if (!result.ok) throw ReimsGoException(failureMessage(result));
+  }
+
+  /// 修改虚拟机设置（CPU / 内存 / 分辨率 / GPU / 音频后端 / 引导语言）。
+  Future<void> updateVm(
+    String name, {
+    int? cpus,
+    String? memory,
+    String? resolution,
+    String? gpu,
+    String? audioBackend,
+    String? guestLang,
+  }) async {
+    await ensureClientInstalled();
+    final args = <String>[
+      'vm',
+      'set',
+      if (cpus != null) ...['--cpus', '$cpus'],
+      if (memory != null && memory.trim().isNotEmpty) ...[
+        '--memory',
+        memory.trim()
+      ],
+      if (resolution != null && resolution.trim().isNotEmpty) ...[
+        '--resolution',
+        resolution.trim()
+      ],
+      if (gpu != null && gpu.trim().isNotEmpty) ...['--gpu', gpu.trim()],
+      if (audioBackend != null && audioBackend.trim().isNotEmpty) ...[
+        '--audio-backend',
+        audioBackend.trim()
+      ],
+      if (guestLang != null && guestLang.trim().isNotEmpty) ...[
+        '--guest-lang',
+        guestLang.trim()
+      ],
+      name,
+    ];
+    if (args.length <= 3) return;
+    final result = await run(args, timeout: const Duration(minutes: 3));
+    if (!result.ok) throw ReimsGoException(failureMessage(result));
+  }
+
+  /// 弹出安装器（结束安装引导）。
+  Future<void> ejectInstaller(String name) async {
+    await ensureClientInstalled();
+    final result =
+        await run(['vm', 'eject', name], timeout: const Duration(minutes: 3));
+    if (!result.ok) throw ReimsGoException(failureMessage(result));
+  }
+
+  /// 丢弃已保存的挂起状态。
+  Future<void> discardSuspend(String name) async {
+    await ensureClientInstalled();
+    final result = await run(
+      ['vm', 'discard-suspend', name],
+      timeout: const Duration(minutes: 3),
+    );
+    if (!result.ok) throw ReimsGoException(failureMessage(result));
+  }
+
+  /// 扩容磁盘（如 `256G` 或 `+64G`）。
+  Future<void> resizeVm(String name, String size) async {
+    await ensureClientInstalled();
+    final result = await run(
+      ['vm', 'resize', name, size.trim()],
+      timeout: const Duration(minutes: 30),
+    );
+    if (!result.ok) throw ReimsGoException(failureMessage(result));
+  }
+
+  /// 压缩磁盘，回收未使用空间。
+  Future<void> compactVm(String name) async {
+    await ensureClientInstalled();
+    final result = await run(
+      ['vm', 'compact', name],
+      timeout: const Duration(minutes: 60),
+    );
+    if (!result.ok) throw ReimsGoException(failureMessage(result));
+  }
+
+  /// 向运行中的虚拟机输入文本（按 US 键盘逐字发送）。
+  Future<void> typeText(String name, String text) async {
+    await ensureClientInstalled();
+    final result = await run(
+      ['vm', 'type', name, text],
+      timeout: const Duration(minutes: 2),
+    );
+    if (!result.ok) throw ReimsGoException(failureMessage(result));
+  }
+
+  // --- 镜像（macOS 安装器） --------------------------------------------
+
+  /// Apple 提供的可下载安装器列表。
+  Future<List<ReimsInstallerEntry>> availableInstallers() async {
+    await ensureClientInstalled();
+    final result =
+        await run(['installer', 'list'], timeout: const Duration(minutes: 5));
+    if (!result.ok) throw ReimsGoException(failureMessage(result));
+    return parseInstallerList(result.stdout);
+  }
+
+  /// 已下载的安装器。
+  Future<List<ReimsCachedInstaller>> cachedInstallers() async {
+    await ensureClientInstalled();
+    final result =
+        await run(['installer', 'cached'], timeout: const Duration(minutes: 2));
+    if (!result.ok) throw ReimsGoException(failureMessage(result));
+    return parseCachedInstallers(result.stdout);
+  }
+
+  /// 下载安装器；[version] 可以是版本号（`26.7.1`）、`tahoe` 或 `latest`。
+  Future<void> downloadInstaller(
+    String version, {
+    void Function(String line)? onLine,
+  }) async {
+    await ensureClientInstalled();
+    final result = await run(
+      ['installer', 'download', version.trim()],
+      timeout: const Duration(hours: 3),
+      onLine: onLine,
+    );
+    if (!result.ok) throw ReimsGoException(failureMessage(result));
+  }
+
+  /// 删除已下载的安装器。
+  Future<void> deleteInstaller(String name) async {
+    await ensureClientInstalled();
+    final result = await run(
+      ['installer', 'delete', name],
+      timeout: const Duration(minutes: 3),
+    );
     if (!result.ok) throw ReimsGoException(failureMessage(result));
   }
 
@@ -1013,6 +1199,53 @@ class ReimsGoService {
           publishedAt: match.group(3) ?? '',
           size: (match.group(4) ?? '').trim(),
           installed: match.group(5) == '*',
+        ),
+      );
+    }
+    return result;
+  }
+
+  /// 解析 `installer list` 的表格（列之间用多个空格分隔）。
+  static List<ReimsInstallerEntry> parseInstallerList(String output) {
+    final result = <ReimsInstallerEntry>[];
+    for (final rawLine in output.split(RegExp(r'[\r\n]'))) {
+      final line = rawLine.trimRight();
+      if (line.trim().isEmpty) continue;
+      final columns = line
+          .trim()
+          .split(RegExp(r'\s{2,}'))
+          .map((column) => column.trim())
+          .where((column) => column.isNotEmpty)
+          .toList();
+      if (columns.length < 5) continue;
+      if (columns.first.toUpperCase() == 'VERSION') continue;
+      result.add(
+        ReimsInstallerEntry(
+          version: columns[0],
+          build: columns[1],
+          title: columns[2],
+          posted: columns[3],
+          size: columns.sublist(4).join(' '),
+        ),
+      );
+    }
+    return result;
+  }
+
+  /// 解析 `installer cached` 的列表（末尾的汇总行会被忽略）。
+  static List<ReimsCachedInstaller> parseCachedInstallers(String output) {
+    final result = <ReimsCachedInstaller>[];
+    final pattern = RegExp(r'^(\S+)\s{2,}([\d.]+\s*(?:MB|GB))\s{2,}(.+)$');
+    for (final rawLine in output.split(RegExp(r'[\r\n]'))) {
+      final line = rawLine.trim();
+      if (line.isEmpty) continue;
+      final match = pattern.firstMatch(line);
+      if (match == null) continue;
+      result.add(
+        ReimsCachedInstaller(
+          name: match.group(1)!,
+          size: match.group(2)!.trim(),
+          title: match.group(3)!.trim(),
         ),
       );
     }
