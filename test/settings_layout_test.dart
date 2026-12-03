@@ -60,7 +60,7 @@ void main() {
       find.widgetWithText(AppCard, '主题列表 URL'),
     );
     final wideImageUrl = tester.getRect(
-      find.widgetWithText(AppCard, '镜像列表 URL'),
+      find.widgetWithText(AppCard, 'macOS 镜像索引 URL'),
     );
     expect(wideThemeUrl.top, closeTo(wideImageUrl.top, 1));
     expect(wideImageUrl.left, greaterThan(wideThemeUrl.right));
@@ -71,7 +71,7 @@ void main() {
       find.widgetWithText(AppCard, '主题列表 URL'),
     );
     final narrowImageUrl = tester.getRect(
-      find.widgetWithText(AppCard, '镜像列表 URL'),
+      find.widgetWithText(AppCard, 'macOS 镜像索引 URL'),
     );
     expect(narrowImageUrl.top, greaterThan(narrowThemeUrl.bottom));
   });

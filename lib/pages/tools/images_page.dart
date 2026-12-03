@@ -1777,7 +1777,8 @@ class _MacVersionBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
+    final theme = Theme.of(context);
+    final dark = theme.brightness == Brightness.dark;
     return Container(
       width: 46,
       height: 46,
@@ -1798,9 +1799,8 @@ class _MacVersionBadge extends StatelessWidget {
         textAlign: TextAlign.center,
         maxLines: 1,
         overflow: TextOverflow.fade,
-        style: const TextStyle(
+        style: theme.textTheme.titleMedium?.copyWith(
           color: Colors.white,
-          fontSize: 15,
           fontWeight: FontWeight.w700,
           letterSpacing: -0.2,
         ),
@@ -1833,7 +1833,7 @@ class _SourceAction extends StatelessWidget {
         style: OutlinedButton.styleFrom(
           visualDensity: VisualDensity.compact,
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-          textStyle: const TextStyle(fontSize: 12),
+          textStyle: Theme.of(context).textTheme.labelMedium,
         ),
       ),
     );
