@@ -234,8 +234,9 @@ class _ImagesPageState extends State<ImagesPage>
 
   Future<void> _downloadOffline(
     MacOsRelease release,
-    MacOsVersion version,
-  ) async {
+    MacOsVersion version, {
+    bool force = false,
+  }) async {
     final offline = version.offline;
     if (offline == null) return;
     final key = _actionKey(release.id, version.id, 'offline');
@@ -244,6 +245,7 @@ class _ImagesPageState extends State<ImagesPage>
       final file = await MacMediaService.downloadOffline(
         offline,
         label: label,
+        force: force,
         onProgress: (fraction, received, total) {
           if (!mounted || _busyAction != key) return;
           setState(() {
@@ -273,7 +275,11 @@ class _ImagesPageState extends State<ImagesPage>
     });
   }
 
-  Future<void> _downloadRdr(MacOsRelease release, MacOsVersion version) async {
+  Future<void> _downloadRdr(
+    MacOsRelease release,
+    MacOsVersion version, {
+    bool force = false,
+  }) async {
     final recovery = version.recovery;
     if (recovery == null || recovery.parts.isEmpty) return;
     final key = _actionKey(release.id, version.id, 'recovery');
@@ -282,6 +288,7 @@ class _ImagesPageState extends State<ImagesPage>
       final file = await MacMediaService.downloadRecovery(
         recovery,
         label: label,
+        force: force,
         onStage: (stage) {
           if (mounted && _busyAction == key) setState(() => _busyStage = stage);
         },
@@ -989,15 +996,16 @@ class _ImagesPageState extends State<ImagesPage>
   Future<void> _downloadSelected(
     MacOsRelease release,
     MacOsVersion version,
-    _MacSourceType type,
-  ) async {
+    _MacSourceType type, {
+    bool force = false,
+  }) async {
     switch (type) {
       case _MacSourceType.online:
         return _downloadOnline(release, version);
       case _MacSourceType.offline:
-        return _downloadOffline(release, version);
+        return _downloadOffline(release, version, force: force);
       case _MacSourceType.recovery:
-        return _downloadRdr(release, version);
+        return _downloadRdr(release, version, force: force);
     }
   }
 
@@ -1298,7 +1306,7 @@ class _ImagesPageState extends State<ImagesPage>
             return;
           }
           if (version != null && type != null) {
-            _downloadSelected(release, version, type);
+            _downloadSelected(release, version, type, force: true);
           }
         },
         itemBuilder: (context) => const [

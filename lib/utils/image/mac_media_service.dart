@@ -62,6 +62,7 @@ class MacMediaService {
   static Future<File> downloadOffline(
     MacOfflineSource source, {
     required String label,
+    bool force = false,
     void Function(double? fraction, int received, int total)? onProgress,
   }) async {
     if (source.url.trim().isEmpty) {
@@ -82,7 +83,8 @@ class MacMediaService {
     try {
       await File('${target.path}.label').writeAsString(label, flush: true);
     } catch (_) {}
-    if (await target.exists() &&
+    if (!force &&
+        await target.exists() &&
         source.size > 0 &&
         await target.length() == source.size) {
       onProgress?.call(1, source.size, source.size);
@@ -112,6 +114,7 @@ class MacMediaService {
   static Future<File> downloadRecovery(
     MacRecoverySource source, {
     required String label,
+    bool force = false,
     void Function(String stage)? onStage,
     void Function(double? fraction)? onProgress,
   }) async {
@@ -147,7 +150,8 @@ class MacMediaService {
         '正在下载分卷 ${index + 1}/${source.parts.length}：${p.basename(target.path)}',
       );
       var downloaded = 0;
-      if (await target.exists() &&
+      if (!force &&
+          await target.exists() &&
           part.size > 0 &&
           await target.length() == part.size) {
         downloaded = part.size;
