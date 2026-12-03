@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:oktoast/oktoast.dart';
 import 'package:path/path.dart' as p;
 import 'package:url_launcher/url_launcher.dart';
@@ -1093,6 +1094,11 @@ class _StelaModPageState extends State<StelaModPage> {
                 onPressed: _running ? null : _saveBootLog,
                 icon: const Icon(Icons.description_outlined, size: 16),
                 label: const Text('保存日志'),
+              ),
+              OutlinedButton.icon(
+                onPressed: () => context.go('/tools/images'),
+                icon: const Icon(Icons.inventory_2_outlined, size: 16),
+                label: const Text('镜像管理'),
               ),
               OutlinedButton.icon(
                 style:

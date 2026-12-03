@@ -77,10 +77,7 @@ class MacMediaService {
           )
         : await ImageDownloadService.folderFor(ImageKind.dmg);
     await dir.create(recursive: true);
-    final name = _fileNameOf(
-      source.origin.isNotEmpty ? source.origin : source.url,
-      'Install.${source.kind.name}',
-    );
+    final name = offlineFileName(source);
     final target = File(p.join(dir.path, name));
     try {
       await File('${target.path}.label').writeAsString(label, flush: true);
@@ -409,6 +406,25 @@ class MacMediaService {
       return fallback;
     }
   }
+
+  /// 离线包下载后的文件名（供“已下载”判断复用）。
+  static String offlineFileName(MacOfflineSource source) {
+    return _fileNameOf(
+      source.origin.isNotEmpty ? source.origin : source.url,
+      'Install.${source.kind.name}',
+    );
+  }
+
+  /// 离线包目录名（下载时按 label 分目录）。
+  static String offlineFolderName(String label) => _safe(label);
+
+  /// 在线恢复目录名。
+  static String recoveryFolderName(String label, String boardId) {
+    return _safe('${label}_$boardId');
+  }
+
+  /// 恢复版分卷目录名。
+  static String rdrFolderName(String label) => _safe(label);
 
   static String _safe(String value) {
     final cleaned = value.replaceAll(RegExp(r'[^0-9A-Za-z._\-]+'), '_');

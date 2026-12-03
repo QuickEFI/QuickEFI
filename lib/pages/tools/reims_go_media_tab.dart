@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:quickefi/pages/shared/widgets/app_card.dart';
 import 'package:quickefi/pages/shared/widgets/app_frame.dart';
 import 'package:quickefi/pages/shared/widgets/app_ui.dart';
@@ -124,6 +125,11 @@ class _MediaHeader extends StatelessWidget {
               child: CircularProgressIndicator(strokeWidth: 2),
             ),
           ),
+        TextButton.icon(
+          onPressed: () => context.go('/tools/images'),
+          icon: const Icon(Icons.inventory_2_outlined, size: 16),
+          label: const Text('镜像管理'),
+        ),
         TextButton.icon(
           onPressed:
               controller.loadingInstallers || controller.installerDownloading

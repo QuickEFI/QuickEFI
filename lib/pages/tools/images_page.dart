@@ -13,7 +13,9 @@ import 'package:quickefi/pages/shared/widgets/app_ui.dart';
 import 'package:quickefi/utils/app_design.dart';
 import 'package:quickefi/utils/device_util.dart';
 import 'package:quickefi/utils/file_util.dart';
+import 'package:quickefi/utils/image/image_convert_service.dart';
 import 'package:quickefi/utils/image/image_download_service.dart';
+import 'package:quickefi/utils/image/media_library_service.dart';
 import 'package:quickefi/utils/image/image_market.dart';
 import 'package:quickefi/utils/image/mac_media_service.dart';
 import 'package:quickefi/utils/image/mac_os_index.dart';
@@ -35,7 +37,7 @@ class ImagesPage extends StatefulWidget {
 
 class _ImagesPageState extends State<ImagesPage>
     with SingleTickerProviderStateMixin {
-  late final TabController _tabs = TabController(length: 2, vsync: this);
+  late final TabController _tabs = TabController(length: 3, vsync: this);
 
   // 下载
   MacOsIndex? _osIndex;
@@ -57,6 +59,10 @@ class _ImagesPageState extends State<ImagesPage>
   String _mediaStage = '';
   double? _mediaProgress;
   List<File> _downloaded = const [];
+  List<LibraryMediaEntry> _library = const [];
+  bool _loadingLibrary = false;
+  String? _convertingPath;
+  String _convertingStage = '';
 
   // 烧录
   List<UsbDisk> _disks = const [];
@@ -82,6 +88,7 @@ class _ImagesPageState extends State<ImagesPage>
     super.initState();
     _loadIndex();
     _loadDownloaded();
+    _loadLibrary();
     if (UsbDiskService.isSupported) {
       _loadDisks();
       _checkElevated();
@@ -194,6 +201,7 @@ class _ImagesPageState extends State<ImagesPage>
           _busyStage = '';
         });
       }
+      await _loadLibrary();
     }
   }
 
@@ -220,7 +228,7 @@ class _ImagesPageState extends State<ImagesPage>
       await _loadRecoveryPartitions();
       if (!mounted) return;
       showToast('恢复镜像已就绪，请选择分区写入');
-      _tabs.animateTo(1);
+      _tabs.animateTo(2);
     });
   }
 
@@ -257,7 +265,7 @@ class _ImagesPageState extends State<ImagesPage>
           _sourceFile = null;
         });
         showToast('离线安装包已下载，请在「镜像烧录」制作双分区安装盘');
-        _tabs.animateTo(1);
+        _tabs.animateTo(2);
       } else {
         showToast('安装映像已下载');
         _useForFlash(file);
@@ -539,7 +547,7 @@ class _ImagesPageState extends State<ImagesPage>
       _sourceFile = file;
       _localSource = true;
     });
-    _tabs.animateTo(1);
+    _tabs.animateTo(2);
   }
 
   Future<void> _startWrite() async {
@@ -706,6 +714,7 @@ class _ImagesPageState extends State<ImagesPage>
         ),
         tabs: const [
           Tab(text: '镜像下载'),
+          Tab(text: '镜像管理'),
           Tab(text: '镜像烧录'),
         ],
       ),
@@ -713,6 +722,7 @@ class _ImagesPageState extends State<ImagesPage>
         controller: _tabs,
         children: [
           _buildDownloadTab(context),
+          _buildManagementTab(context),
           _buildFlashTab(context),
         ],
       ),
@@ -1026,6 +1036,9 @@ class _ImagesPageState extends State<ImagesPage>
     final busy = busyKey.isNotEmpty && _busyAction == busyKey;
     final anyBusy = _busyAction != null;
     final latest = release.defaultVersion;
+    final downloaded = selected != null &&
+        type != null &&
+        _isDownloaded(release, selected, type);
 
     final controls = <Widget>[
       SizedBox(
@@ -1129,22 +1142,13 @@ class _ImagesPageState extends State<ImagesPage>
           ),
         ),
       ),
-      FilledButton.icon(
-        onPressed: busy || anyBusy || selected == null || type == null
-            ? null
-            : () => _downloadSelected(release, selected, type),
-        icon: busy
-            ? const SizedBox(
-                width: 14,
-                height: 14,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              )
-            : const Icon(Icons.download_rounded, size: 16),
-        label: Text(busy ? '下载中' : '下载'),
-        style: FilledButton.styleFrom(
-          visualDensity: VisualDensity.compact,
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        ),
+      _buildDownloadButton(
+        release: release,
+        version: selected,
+        type: type,
+        busy: busy,
+        anyBusy: anyBusy,
+        downloaded: downloaded,
       ),
     ];
 
@@ -1260,6 +1264,91 @@ class _ImagesPageState extends State<ImagesPage>
     );
   }
 
+  Widget _buildDownloadButton({
+    required MacOsRelease release,
+    required MacOsVersion? version,
+    required _MacSourceType? type,
+    required bool busy,
+    required bool anyBusy,
+    required bool downloaded,
+  }) {
+    if (busy) {
+      return FilledButton.icon(
+        onPressed: null,
+        icon: const SizedBox(
+          width: 14,
+          height: 14,
+          child: CircularProgressIndicator(strokeWidth: 2),
+        ),
+        label: const Text('下载中'),
+        style: FilledButton.styleFrom(
+          visualDensity: VisualDensity.compact,
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        ),
+      );
+    }
+    if (downloaded) {
+      return PopupMenuButton<String>(
+        tooltip: '镜像已下载',
+        enabled: !anyBusy,
+        onSelected: (value) {
+          if (value == 'manage') {
+            _tabs.animateTo(1);
+            _loadLibrary(showLoading: true);
+            return;
+          }
+          if (version != null && type != null) {
+            _downloadSelected(release, version, type);
+          }
+        },
+        itemBuilder: (context) => const [
+          PopupMenuItem(
+            value: 'manage',
+            child: Row(
+              children: [
+                Icon(Icons.inventory_2_outlined, size: 16),
+                SizedBox(width: 8),
+                Text('打开镜像管理'),
+              ],
+            ),
+          ),
+          PopupMenuItem(
+            value: 'redownload',
+            child: Row(
+              children: [
+                Icon(Icons.refresh_rounded, size: 16),
+                SizedBox(width: 8),
+                Text('重新下载'),
+              ],
+            ),
+          ),
+        ],
+        child: IgnorePointer(
+          child: OutlinedButton.icon(
+            onPressed: () {},
+            icon: const Icon(Icons.check_circle_outline_rounded, size: 16),
+            label: const Text('已下载'),
+            style: OutlinedButton.styleFrom(
+              visualDensity: VisualDensity.compact,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            ),
+          ),
+        ),
+      );
+    }
+    return FilledButton.icon(
+      onPressed: anyBusy || version == null || type == null
+          ? null
+          : () => _downloadSelected(release, version, type),
+      icon: const Icon(Icons.download_rounded, size: 16),
+      label: const Text('下载'),
+      style: FilledButton.styleFrom(
+        visualDensity: VisualDensity.compact,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      ),
+    );
+  }
+
   Widget _buildDropdown<T>({
     required Key key,
     required T? value,
@@ -1319,6 +1408,361 @@ class _ImagesPageState extends State<ImagesPage>
       unit++;
     }
     return '${value.toStringAsFixed(unit >= 3 ? 1 : 0)} ${units[unit]}';
+  }
+
+  // --- 管理 TAB -------------------------------------------------------------
+
+  Future<void> _loadLibrary({bool showLoading = false}) async {
+    if (_loadingLibrary) return;
+    if (showLoading && mounted) setState(() => _loadingLibrary = true);
+    try {
+      final entries = await MediaLibraryService.list();
+      if (!mounted) return;
+      setState(() => _library = entries);
+    } finally {
+      if (mounted) setState(() => _loadingLibrary = false);
+    }
+  }
+
+  bool _isDownloaded(
+    MacOsRelease release,
+    MacOsVersion version,
+    _MacSourceType type,
+  ) {
+    final label = '${release.name} ${version.version}';
+    switch (type) {
+      case _MacSourceType.offline:
+        final offline = version.offline;
+        if (offline == null) return false;
+        final fileName = MacMediaService.offlineFileName(offline);
+        final folder = MacMediaService.offlineFolderName(label);
+        return _library.any(
+          (entry) =>
+              !entry.isDirectory &&
+              entry.name == fileName &&
+              entry.path.split(RegExp(r'[\\/]')).contains(folder),
+        );
+      case _MacSourceType.online:
+        final online = release.online;
+        if (online == null) return false;
+        final folder = MacMediaService.recoveryFolderName(
+          label,
+          online.boardId,
+        );
+        return _library.any(
+          (entry) => entry.isDirectory && entry.name == folder,
+        );
+      case _MacSourceType.recovery:
+        if (version.recovery == null) return false;
+        final folder = MacMediaService.rdrFolderName(label);
+        return _library.any(
+          (entry) =>
+              entry.isDirectory &&
+              entry.format == 'RDR' &&
+              entry.name == folder,
+        );
+    }
+  }
+
+  Future<void> _deleteMedia(LibraryMediaEntry entry) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('删除镜像？'),
+        content: Text(
+          '${entry.name}\n${entry.sizeText} · ${entry.source.label}\n'
+          '删除后无法恢复。',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(context).colorScheme.error,
+            ),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('删除'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    try {
+      await MediaLibraryService.delete(entry);
+      await _loadLibrary();
+      if (mounted) showToast('已删除 ${entry.name}');
+    } catch (error) {
+      if (mounted) showToast('删除失败：$error');
+    }
+  }
+
+  Future<void> _convertMedia(LibraryMediaEntry entry) async {
+    if (_convertingPath != null) return;
+    final targets = ImageConvertService.targetsFor(entry);
+    if (targets.isEmpty) {
+      showToast('当前平台不支持转换 ${entry.format}');
+      return;
+    }
+    final target = await showDialog<ImageConvertFormat>(
+      context: context,
+      builder: (dialogContext) => SimpleDialog(
+        title: Text('转换 ${entry.name}'),
+        children: [
+          for (final format in targets)
+            SimpleDialogOption(
+              onPressed: () => Navigator.of(dialogContext).pop(format),
+              child: ListTile(
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.swap_horiz_rounded),
+                title: Text('转换为 ${format.label}'),
+                subtitle: Text(format.description),
+              ),
+            ),
+        ],
+      ),
+    );
+    if (target == null || !mounted) return;
+
+    setState(() {
+      _convertingPath = entry.path;
+      _convertingStage = '准备转换…';
+    });
+    try {
+      final output = await ImageConvertService.convert(
+        entry,
+        target,
+        onStage: (stage) {
+          if (mounted && _convertingPath == entry.path) {
+            setState(() => _convertingStage = stage);
+          }
+        },
+      );
+      await _loadLibrary();
+      if (mounted) {
+        showToast('已生成 ${p.basename(output.path)}');
+      }
+    } catch (error) {
+      if (mounted) showToast('转换失败：$error');
+    } finally {
+      if (mounted) {
+        setState(() {
+          _convertingPath = null;
+          _convertingStage = '';
+        });
+      }
+    }
+  }
+
+  Widget _buildManagementTab(BuildContext context) {
+    final theme = Theme.of(context);
+    final palette = AppPalette.of(context);
+    final totalBytes = _library.fold<int>(0, (sum, entry) => sum + entry.size);
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.pageGutter,
+        AppSpacing.md,
+        AppSpacing.pageGutter,
+        AppSpacing.xxl,
+      ),
+      children: [
+        Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: AppLayout.pageMaxWidth),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '本地镜像',
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            '${_library.length} 项 · ${LibraryMediaEntry.formatBytes(totalBytes)}'
+                            ' · 含镜像下载、在线恢复、各虚拟化平台缓存',
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    TextButton.icon(
+                      onPressed: _loadingLibrary
+                          ? null
+                          : () => _loadLibrary(showLoading: true),
+                      icon: const Icon(Icons.refresh_rounded, size: 16),
+                      label: const Text('刷新'),
+                    ),
+                    TextButton.icon(
+                      onPressed: () async {
+                        final root = await ImageDownloadService.root();
+                        if (!context.mounted) return;
+                        await Process.run(
+                          Platform.isWindows ? 'explorer.exe' : 'open',
+                          [root.path],
+                        );
+                      },
+                      icon: const Icon(Icons.folder_open_rounded, size: 16),
+                      label: const Text('镜像目录'),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.md),
+                if (_loadingLibrary && _library.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: AppSpacing.lg),
+                    child: LinearProgressIndicator(),
+                  )
+                else if (_library.isEmpty)
+                  AppEmptyState(
+                    icon: Icons.inventory_2_outlined,
+                    title: '还没有本地镜像',
+                    message: '在「镜像下载」下载，或在虚拟机/StelaMod 下载后会出现在这里。',
+                    actions: [
+                      FilledButton.icon(
+                        onPressed: () => _tabs.animateTo(0),
+                        icon: const Icon(Icons.download_rounded, size: 18),
+                        label: const Text('去下载'),
+                      ),
+                    ],
+                  )
+                else
+                  for (final entry in _library) ...[
+                    Container(
+                      decoration: BoxDecoration(
+                        color: theme.colorScheme.surface,
+                        borderRadius: BorderRadius.circular(AppRadius.md),
+                        border: Border.all(color: palette.hairline),
+                      ),
+                      child: Column(
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.all(AppSpacing.md),
+                            child: Row(
+                              children: [
+                                Icon(
+                                  _mediaIcon(entry.format),
+                                  size: 20,
+                                  color: palette.accentStrong,
+                                ),
+                                const SizedBox(width: AppSpacing.sm),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        entry.name,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: theme.textTheme.bodyMedium
+                                            ?.copyWith(
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        '${entry.format} · ${entry.sizeText} · '
+                                        '${entry.source.label}',
+                                        style: theme.textTheme.labelSmall
+                                            ?.copyWith(
+                                          color: theme
+                                              .colorScheme.onSurfaceVariant,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                TextButton.icon(
+                                  onPressed: () =>
+                                      MediaLibraryService.reveal(entry),
+                                  icon: const Icon(
+                                    Icons.folder_open_rounded,
+                                    size: 16,
+                                  ),
+                                  label: const Text('打开'),
+                                ),
+                                if (ImageConvertService.targetsFor(entry)
+                                    .isNotEmpty)
+                                  TextButton.icon(
+                                    onPressed: _convertingPath == null
+                                        ? () => _convertMedia(entry)
+                                        : null,
+                                    icon: const Icon(
+                                      Icons.swap_horiz_rounded,
+                                      size: 16,
+                                    ),
+                                    label: const Text('转换'),
+                                  ),
+                                IconButton(
+                                  tooltip: '删除',
+                                  onPressed: _convertingPath == null
+                                      ? () => _deleteMedia(entry)
+                                      : null,
+                                  icon: const Icon(
+                                    Icons.delete_outline_rounded,
+                                    size: 18,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          if (_convertingPath == entry.path)
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(
+                                AppSpacing.md,
+                                0,
+                                AppSpacing.md,
+                                AppSpacing.md,
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const LinearProgressIndicator(minHeight: 3),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    _convertingStage,
+                                    style: theme.textTheme.labelSmall?.copyWith(
+                                      color: theme.colorScheme.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                  ],
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  static IconData _mediaIcon(String format) {
+    return switch (format) {
+      'REC' => Icons.settings_backup_restore_rounded,
+      'RDR' => Icons.archive_outlined,
+      'PKG' => Icons.inventory_2_outlined,
+      'ISO' || 'CDR' => Icons.album_outlined,
+      'IMG' => Icons.disc_full_rounded,
+      _ => Icons.insert_drive_file_outlined,
+    };
   }
 
   // --- 烧录 TAB -------------------------------------------------------------
