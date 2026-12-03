@@ -15,6 +15,7 @@ import 'package:quickefi/pages/shared/widgets/setting_controls.dart';
 import 'package:quickefi/utils/app_design.dart';
 import 'package:quickefi/utils/constant.dart';
 import 'package:quickefi/utils/i18n.dart';
+import 'package:quickefi/utils/image/mac_os_index.dart';
 import 'package:quickefi/utils/remote/remote_index_service.dart';
 import 'package:quickefi/utils/theme.dart';
 import 'package:sp_util/sp_util.dart';
@@ -216,14 +217,18 @@ class _SettingPageState extends State<SettingPage> {
         },
       ),
       _UrlSourceCard(
-        title: '镜像列表 URL',
-        hint: 'https://example.com/images.json',
+        title: 'macOS 镜像索引 URL',
+        hint: '留空使用内置资源站索引',
         value: appTheme.imageIndexUrl,
-        snippet: '镜像下载页从这里读取列表；schema=1，images[] 内用 type 区分 dmg/iso/rdr/cdr。',
+        snippet: 'schema=1，releases[] 结构。镜像下载页按主版本展开，'
+            '每个子版本提供在线 REC / 离线安装包 / 恢复版三类来源；'
+            '留空时使用 QuickEFI-RES 的 releases.json，离线回退到内置索引。',
         onSave: (url) => appTheme.imageIndexUrl = url,
         onTest: (url) async {
-          final index = await RemoteIndexService.fetchImageIndex(url);
-          return '读取成功：${index.images.length} 个镜像';
+          final index = await MacOsIndexService.fetchRemote(
+            url.trim().isEmpty ? MacOsIndexService.defaultUrl : url,
+          );
+          return '读取成功：${index.releases.length} 个主版本';
         },
       ),
       _UrlSourceCard(

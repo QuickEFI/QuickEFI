@@ -99,6 +99,7 @@ flutter:
       - assets/oclp/images/
       - assets/acpi/
       - assets/kexts/
+      - assets/macos/
       - assets/theme/
       - assets/tools/
       - assets/tools/windows/

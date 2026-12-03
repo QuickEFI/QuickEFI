@@ -21,8 +21,9 @@ class MacRecoveryEntry {
   final String osType;
   final bool diagnostics;
 
-  String get displayLabel =>
-      diagnostics ? '$label · 诊断' : '$label · ${osType == 'latest' ? '最新' : '默认'}';
+  String get displayLabel => diagnostics
+      ? '$label · 诊断'
+      : '$label · ${osType == 'latest' ? '最新' : '默认'}';
 }
 
 /// 通过 OpenCore 自带 macrecovery.py 下载恢复镜像，并写入 FAT32/ESP 分区。

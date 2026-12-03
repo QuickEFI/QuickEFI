@@ -41,7 +41,7 @@ class ImageDownloadService {
       final dir = Directory(p.join(base.path, kind.name));
       if (!dir.existsSync()) continue;
       files.addAll(
-        dir.listSync().whereType<File>().where((file) {
+        dir.listSync(recursive: true).whereType<File>().where((file) {
           final name = file.path.toLowerCase();
           return name.endsWith('.${kind.extension}') ||
               name.endsWith('.img') ||

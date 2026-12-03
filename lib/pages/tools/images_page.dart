@@ -15,13 +15,14 @@ import 'package:quickefi/utils/device_util.dart';
 import 'package:quickefi/utils/file_util.dart';
 import 'package:quickefi/utils/image/image_download_service.dart';
 import 'package:quickefi/utils/image/image_market.dart';
+import 'package:quickefi/utils/image/mac_media_service.dart';
+import 'package:quickefi/utils/image/mac_os_index.dart';
 import 'package:quickefi/utils/image/mac_recovery_service.dart';
 import 'package:quickefi/utils/storage/partition_service.dart';
 import 'package:quickefi/utils/image/image_writer_service.dart';
 import 'package:quickefi/utils/image/r_drive_service.dart';
 import 'package:quickefi/utils/image/usb_disk_service.dart';
 import 'package:quickefi/utils/platform/elevation_service.dart';
-import 'package:quickefi/utils/remote/remote_index_service.dart';
 import 'package:quickefi/utils/theme.dart';
 
 /// 镜像管理：下载安装镜像，或把镜像写入 U 盘。
@@ -37,13 +38,23 @@ class _ImagesPageState extends State<ImagesPage>
   late final TabController _tabs = TabController(length: 2, vsync: this);
 
   // 下载
-  List<ImageMarketEntry> _market = const [];
-  ImageKind? _filter;
-  String _query = '';
-  bool _loadingMarket = false;
-  String? _marketError;
-  String? _downloadingId;
-  double? _downloadProgress;
+  MacOsIndex? _osIndex;
+  bool _loadingIndex = false;
+  String? _indexError;
+  String _macQuery = '';
+  final Set<String> _expandedReleases = <String>{};
+  final Map<String, String> _selectedVersions = <String, String>{};
+  String? _busyAction;
+  double? _busyProgress;
+  String _busyStage = '';
+  File? _offlinePkg;
+  String _offlinePkgLabel = '';
+  MacOnlineSource? _offlinePkgOnline;
+  bool _offlinePkgLegacyRecovery = false;
+  Directory? _offlineEfi;
+  bool _creatingMedia = false;
+  String _mediaStage = '';
+  double? _mediaProgress;
   List<File> _downloaded = const [];
 
   // 烧录
@@ -60,8 +71,6 @@ class _ImagesPageState extends State<ImagesPage>
   String? _rDrivePath;
   bool _elevated = true;
   bool _dragging = false;
-  List<MacRecoveryEntry> _recoveryEntries = const [];
-  MacRecoveryEntry? _recoveryEntry;
   Directory? _recoveryDir;
   bool _recoveryBusy = false;
   List<DiskPartition> _recoveryPartitions = const [];
@@ -70,8 +79,8 @@ class _ImagesPageState extends State<ImagesPage>
   @override
   void initState() {
     super.initState();
+    _loadIndex();
     _loadDownloaded();
-    _loadRecoveryEntries();
     if (UsbDiskService.isSupported) {
       _loadDisks();
       _checkElevated();
@@ -94,7 +103,19 @@ class _ImagesPageState extends State<ImagesPage>
 
   Future<void> _loadDownloaded() async {
     final files = await ImageDownloadService.listDownloaded();
-    if (mounted) setState(() => _downloaded = files);
+    final packages = await MacMediaService.listOfflinePackages();
+    String? restoredLabel;
+    if (_offlinePkg == null && packages.isNotEmpty) {
+      restoredLabel = await MacMediaService.offlineLabel(packages.first);
+    }
+    if (!mounted) return;
+    setState(() {
+      _downloaded = files;
+      if (_offlinePkg == null && packages.isNotEmpty) {
+        _offlinePkg = packages.first;
+        _offlinePkgLabel = restoredLabel ?? '';
+      }
+    });
   }
 
   Future<void> _loadDisks() async {
@@ -113,61 +134,339 @@ class _ImagesPageState extends State<ImagesPage>
     }
   }
 
-  Future<void> _loadMarket() async {
-    if (_loadingMarket) return;
-    final url = context.read<AppTheme>().imageIndexUrl.trim();
-    if (url.isEmpty) {
-      setState(() => _marketError = '尚未设置镜像列表 URL');
-      return;
-    }
+  Future<void> _loadIndex() async {
+    if (_loadingIndex) return;
+    final custom = context.read<AppTheme>().imageIndexUrl.trim();
     setState(() {
-      _loadingMarket = true;
-      _marketError = null;
+      _loadingIndex = true;
+      _indexError = null;
     });
     try {
-      final index = await RemoteIndexService.fetchImageIndex(url);
+      final index = await MacOsIndexService.load(
+        url: custom.isEmpty ? null : custom,
+      );
       if (!mounted) return;
-      setState(() => _market = index.images);
+      setState(() {
+        _osIndex = index;
+        if (_expandedReleases.isEmpty && index.releases.isNotEmpty) {
+          _expandedReleases.add(index.releases.last.id);
+        }
+        for (final release in index.releases) {
+          _selectedVersions.putIfAbsent(
+            release.id,
+            () => release.defaultVersion?.id ?? '',
+          );
+        }
+      });
     } catch (error) {
-      if (mounted) setState(() => _marketError = '$error');
+      if (mounted) setState(() => _indexError = '$error');
     } finally {
-      if (mounted) setState(() => _loadingMarket = false);
+      if (mounted) setState(() => _loadingIndex = false);
     }
   }
 
-  Future<void> _download(ImageMarketEntry entry) async {
-    if (_downloadingId != null) return;
+  MacOsVersion? _selectedVersionOf(MacOsRelease release) {
+    final id = _selectedVersions[release.id];
+    if (id == null) return release.defaultVersion;
+    for (final version in release.versions) {
+      if (version.id == id) return version;
+    }
+    return release.defaultVersion;
+  }
+
+  static String _actionKey(String releaseId, String versionId, String kind) =>
+      '$releaseId::$versionId::$kind';
+
+  Future<void> _runAction(String key, Future<void> Function() body) async {
+    if (_busyAction != null) return;
     setState(() {
-      _downloadingId = entry.id;
-      _downloadProgress = null;
+      _busyAction = key;
+      _busyProgress = null;
+      _busyStage = '';
     });
     try {
-      final file = await ImageDownloadService.download(
-        entry,
-        onProgress: (fraction, received, total) {
-          if (!mounted) return;
-          setState(() => _downloadProgress = fraction);
-        },
-      );
-      if (entry.sha256.trim().isNotEmpty) {
-        final ok = await ImageDownloadService.verify(file, entry.sha256);
-        if (!ok) {
-          await file.delete();
-          throw StateError('sha256 校验失败，已删除下载文件');
-        }
-      }
-      await _loadDownloaded();
-      if (mounted) showToast('已下载 ${p.basename(file.path)}');
+      await body();
     } catch (error) {
-      if (mounted) showToast('下载失败：$error');
+      if (mounted) showToast('操作失败：$error');
     } finally {
       if (mounted) {
         setState(() {
-          _downloadingId = null;
-          _downloadProgress = null;
+          _busyAction = null;
+          _busyProgress = null;
+          _busyStage = '';
         });
       }
     }
+  }
+
+  Future<void> _downloadOnline(
+      MacOsRelease release, MacOsVersion version) async {
+    final online = release.online;
+    if (online == null) return;
+    final key = _actionKey(release.id, version.id, 'online');
+    await _runAction(key, () async {
+      final label = '${release.name} ${version.version}';
+      final directory = await MacMediaService.downloadRecoveryBoot(
+        source: online,
+        label: label,
+        onStage: (stage) {
+          if (mounted && _busyAction == key) setState(() => _busyStage = stage);
+        },
+      );
+      if (!mounted) return;
+      setState(() {
+        _recoveryDir = directory;
+        _sourceFile = null;
+        _localSource = false;
+      });
+      await _loadRecoveryPartitions();
+      if (!mounted) return;
+      showToast('恢复镜像已就绪，请选择分区写入');
+      _tabs.animateTo(1);
+    });
+  }
+
+  Future<void> _downloadOffline(
+    MacOsRelease release,
+    MacOsVersion version,
+  ) async {
+    final offline = version.offline;
+    if (offline == null) return;
+    final key = _actionKey(release.id, version.id, 'offline');
+    await _runAction(key, () async {
+      final label = '${release.name} ${version.version}';
+      final file = await MacMediaService.downloadOffline(
+        offline,
+        label: label,
+        onProgress: (fraction, received, total) {
+          if (!mounted || _busyAction != key) return;
+          setState(() {
+            _busyProgress = fraction;
+            _busyStage = total > 0
+                ? '已下载 ${_formatBytes(received)} / ${_formatBytes(total)}'
+                : '已下载 ${_formatBytes(received)}';
+          });
+        },
+      );
+      await _loadDownloaded();
+      if (!mounted) return;
+      if (offline.kind == MacInstallKind.pkg) {
+        setState(() {
+          _offlinePkg = file;
+          _offlinePkgLabel = label;
+          _offlinePkgOnline = release.online;
+          _offlinePkgLegacyRecovery = release.legacyRecovery;
+          _sourceFile = null;
+        });
+        showToast('离线安装包已下载，请在「镜像烧录」制作双分区安装盘');
+        _tabs.animateTo(1);
+      } else {
+        showToast('安装映像已下载');
+        _useForFlash(file);
+      }
+    });
+  }
+
+  Future<void> _downloadRdr(MacOsRelease release, MacOsVersion version) async {
+    final recovery = version.recovery;
+    if (recovery == null || recovery.parts.isEmpty) return;
+    final key = _actionKey(release.id, version.id, 'recovery');
+    await _runAction(key, () async {
+      final label = '${release.name} ${version.version}';
+      final file = await MacMediaService.downloadRecovery(
+        recovery,
+        label: label,
+        onStage: (stage) {
+          if (mounted && _busyAction == key) setState(() => _busyStage = stage);
+        },
+        onProgress: (fraction) {
+          if (mounted && _busyAction == key) {
+            setState(() => _busyProgress = fraction);
+          }
+        },
+      );
+      await _loadDownloaded();
+      if (!mounted) return;
+      showToast('恢复版已解压，请选择 U 盘后用 R-Drive 还原');
+      _useForFlash(file);
+    });
+  }
+
+  Future<void> _pickOfflineEfi() async {
+    final path = await FilePicker.platform.getDirectoryPath(
+      dialogTitle: '选择 OpenCore EFI 目录',
+    );
+    if (path == null || path.isEmpty) return;
+    setState(() => _offlineEfi = Directory(path));
+  }
+
+  Future<void> _createOfflineMedia() async {
+    if (_creatingMedia) return;
+    final disk = _disk;
+    final pkg = _offlinePkg;
+    if (disk == null) {
+      showToast('请先插入并选择 U 盘');
+      return;
+    }
+    if (pkg == null) {
+      showToast('请先下载离线安装包');
+      return;
+    }
+    if (_offlineEfi == null) {
+      showToast('请先选择用于引导的 EFI 目录');
+      return;
+    }
+    if (!await ElevationService.ensureElevated()) return;
+    if (!mounted) return;
+    final confirmed = await _confirmEraseDisk(disk);
+    if (confirmed != true || !mounted) return;
+
+    setState(() {
+      _creatingMedia = true;
+      _mediaStage = '准备中…';
+      _mediaProgress = null;
+    });
+    try {
+      var boot = _recoveryDir;
+      if (_offlinePkgLegacyRecovery) {
+        final legacy = _legacyRecoverySource();
+        if (legacy != null) {
+          setState(() => _mediaStage = '正在下载 Monterey 引导 Recovery…');
+          boot = await MacMediaService.downloadRecoveryBoot(
+            source: legacy,
+            label: 'macOS Monterey Recovery',
+            onStage: (stage) {
+              if (mounted) setState(() => _mediaStage = stage);
+            },
+          );
+        }
+      }
+      if (boot == null && _offlinePkgOnline != null) {
+        setState(() => _mediaStage = '正在下载对应版本 Recovery…');
+        boot = await MacMediaService.downloadRecoveryBoot(
+          source: _offlinePkgOnline!,
+          label: _offlinePkgLabel,
+          onStage: (stage) {
+            if (mounted) setState(() => _mediaStage = stage);
+          },
+        );
+      }
+      await MacMediaService.createOfflineMedia(
+        disk: disk,
+        pkg: pkg,
+        efi: _offlineEfi,
+        recoveryBoot: boot,
+        onProgress: (stage, fraction) {
+          if (!mounted) return;
+          setState(() {
+            _mediaStage = stage;
+            _mediaProgress = fraction;
+          });
+        },
+      );
+      if (!mounted) return;
+      setState(() => _recoveryDir = boot);
+      showToast('离线安装盘制作完成：FAT32 引导 + ExFAT 安装包');
+      await _loadDisks();
+    } catch (error) {
+      if (mounted) showToast('制作失败：$error');
+    } finally {
+      if (mounted) {
+        setState(() {
+          _creatingMedia = false;
+          _mediaStage = '';
+          _mediaProgress = null;
+        });
+      }
+    }
+  }
+
+  MacOnlineSource? _legacyRecoverySource() {
+    final index = _osIndex;
+    if (index == null) return null;
+    for (final release in index.releases) {
+      if (release.id == 'monterey' || release.major == '12') {
+        return release.online;
+      }
+    }
+    return null;
+  }
+
+  Future<bool?> _confirmEraseDisk(UsbDisk disk) {
+    final expected = 'ERASE';
+    final controller = TextEditingController();
+    return showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) {
+        var acknowledged = false;
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            final confirmed = acknowledged &&
+                controller.text.trim().toUpperCase() == expected;
+            return AlertDialog(
+              title: const Text('重建 U 盘分区（会清空整个磁盘）'),
+              content: SizedBox(
+                width: 480,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('目标：${disk.displayName}'),
+                    const SizedBox(height: 4),
+                    Text(
+                      '将重建为 GPT：2GB FAT32（EFI + Recovery）+ '
+                      '剩余容量 ExFAT（${p.basename(_offlinePkg?.path ?? '')}）。',
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    const Text(
+                      '该磁盘上的所有分区与数据都会被清除，且不可恢复。',
+                      style: TextStyle(color: Colors.redAccent),
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    CheckboxListTile(
+                      value: acknowledged,
+                      onChanged: (value) => setDialogState(
+                        () => acknowledged = value ?? false,
+                      ),
+                      title: const Text('我已确认目标磁盘正确'),
+                      controlAffinity: ListTileControlAffinity.leading,
+                      dense: true,
+                    ),
+                    TextField(
+                      controller: controller,
+                      decoration: const InputDecoration(
+                        labelText: '输入 ERASE 以继续',
+                        border: OutlineInputBorder(),
+                        isDense: true,
+                      ),
+                      onChanged: (_) => setDialogState(() {}),
+                    ),
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.of(dialogContext).pop(false),
+                  child: const Text('取消'),
+                ),
+                FilledButton(
+                  onPressed: confirmed
+                      ? () => Navigator.of(dialogContext).pop(true)
+                      : null,
+                  child: const Text('开始制作'),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    ).whenComplete(controller.dispose);
+  }
+
+  Future<void> _openDownloadsDirectory() async {
+    final dir = await ImageDownloadService.root();
+    FileUtils.revealInFileExplorer(dir.path);
   }
 
   Future<void> _pickLocalSource() async {
@@ -191,31 +490,6 @@ class _ImagesPageState extends State<ImagesPage>
     });
   }
 
-  Future<void> _burnMarketEntry(ImageMarketEntry entry) async {
-    File? file;
-    for (final item in _downloaded) {
-      if (p.basename(item.path) == entry.fileName) {
-        file = item;
-        break;
-      }
-    }
-    if (file == null) {
-      await _download(entry);
-      for (final item in _downloaded) {
-        if (p.basename(item.path) == entry.fileName) {
-          file = item;
-          break;
-        }
-      }
-    }
-    if (file == null) {
-      if (mounted) showToast('镜像尚未下载完成');
-      return;
-    }
-    if (!mounted) return;
-    _useForFlash(file);
-  }
-
   void _handleDroppedImage(List<DropItem> files) {
     if (files.isEmpty || _writing) return;
     final path = files.first.path;
@@ -233,59 +507,17 @@ class _ImagesPageState extends State<ImagesPage>
     showToast('已选择 ${p.basename(path)}，请选择目标磁盘后开始写入');
   }
 
-  Future<void> _loadRecoveryEntries() async {
-    try {
-      final entries = await MacRecoveryService.loadEntries();
-      if (!mounted) return;
-      setState(() {
-        _recoveryEntries = entries;
-        _recoveryEntry ??= entries.isEmpty
-            ? null
-            : entries.lastWhere(
-                (entry) => !entry.diagnostics,
-                orElse: () => entries.last,
-              );
-      });
-    } catch (_) {}
-  }
-
   Future<void> _loadRecoveryPartitions() async {
     final partitions = await PartitionService.list();
     if (!mounted) return;
     setState(() {
       _recoveryPartitions = partitions
           .where((item) =>
-              item.isEsp ||
-              item.fileSystem.toUpperCase().contains('FAT'))
+              item.isEsp || item.fileSystem.toUpperCase().contains('FAT'))
           .toList();
-      _recoveryPartition ??= _recoveryPartitions.isEmpty
-          ? null
-          : _recoveryPartitions.first;
+      _recoveryPartition ??=
+          _recoveryPartitions.isEmpty ? null : _recoveryPartitions.first;
     });
-  }
-
-  Future<void> _downloadRecovery() async {
-    final entry = _recoveryEntry;
-    if (entry == null || _recoveryBusy) return;
-    setState(() => _recoveryBusy = true);
-    try {
-      final directory = await MacRecoveryService.download(
-        entry,
-        onStage: (stage) {},
-      );
-      if (!mounted) return;
-      setState(() {
-        _recoveryDir = directory;
-        _localSource = false;
-        _sourceFile = null;
-      });
-      await _loadRecoveryPartitions();
-      if (mounted) showToast('REC 恢复镜像已下载');
-    } catch (error) {
-      if (mounted) showToast('REC 下载失败：$error');
-    } finally {
-      if (mounted) setState(() => _recoveryBusy = false);
-    }
   }
 
   Future<void> _writeRecovery() async {
@@ -466,9 +698,7 @@ class _ImagesPageState extends State<ImagesPage>
       icon: Icons.usb_rounded,
       trailing: AppPill(
         UsbWriterCapability.label,
-        tone: UsbWriterCapability.supported
-            ? AppTone.success
-            : AppTone.warning,
+        tone: UsbWriterCapability.supported ? AppTone.success : AppTone.warning,
       ),
       tabs: AppTabs(
         variant: AppTabVariant.underline,
@@ -496,14 +726,18 @@ class _ImagesPageState extends State<ImagesPage>
   Widget _buildDownloadTab(BuildContext context) {
     final theme = Theme.of(context);
     final palette = AppPalette.of(context);
-    final url = context.watch<AppTheme>().imageIndexUrl.trim();
-    final filtered = _market.where((entry) {
-      if (_filter != null && entry.kind != _filter) return false;
-      final query = _query.trim().toLowerCase();
+    final index = _osIndex;
+    final query = _macQuery.trim().toLowerCase();
+    final releases =
+        (index?.releases ?? const <MacOsRelease>[]).where((release) {
       if (query.isEmpty) return true;
-      return entry.name.toLowerCase().contains(query) ||
-          entry.id.toLowerCase().contains(query) ||
-          entry.version.toLowerCase().contains(query);
+      if (release.name.toLowerCase().contains(query)) return true;
+      if (release.major.contains(query)) return true;
+      return release.versions.any(
+        (version) =>
+            version.version.contains(query) ||
+            version.build.toLowerCase().contains(query),
+      );
     }).toList();
 
     return ListView(
@@ -521,81 +755,73 @@ class _ImagesPageState extends State<ImagesPage>
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
                     Expanded(
-                      child: Text(
-                        url.isEmpty ? '未设置镜像列表 URL（偏好设置 → 资源源）' : url,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: monoStyle(context).copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'macOS 安装介质',
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            index == null
+                                ? '正在读取版本索引…'
+                                : '共 ${index.releases.length} 个版本 · '
+                                    '在线恢复 / 离线安装包 / 恢复版'
+                                    '${index.fromRemote ? '' : ' · 内置索引'}',
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
+                    SizedBox(
+                      width: 220,
+                      child: TextField(
+                        decoration: const InputDecoration(
+                          isDense: true,
+                          hintText: '搜索版本或构建号',
+                          prefixIcon: Icon(Icons.search_rounded, size: 16),
+                          border: OutlineInputBorder(),
+                        ),
+                        onChanged: (value) => setState(() => _macQuery = value),
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.xs),
                     TextButton.icon(
-                      onPressed: _loadingMarket ? null : _loadMarket,
-                      icon: _loadingMarket
+                      onPressed: _loadingIndex ? null : _loadIndex,
+                      icon: _loadingIndex
                           ? const SizedBox(
                               width: 12,
                               height: 12,
                               child: CircularProgressIndicator(strokeWidth: 2),
                             )
-                          : const Icon(Icons.cloud_download_rounded, size: 16),
-                      label: Text(_loadingMarket ? '读取中…' : '读取列表'),
+                          : const Icon(Icons.refresh_rounded, size: 16),
+                      label: Text(_loadingIndex ? '刷新中…' : '刷新索引'),
                     ),
                     TextButton(
-                      onPressed: () async {
-                        final dir = await ImageDownloadService.root();
-                        FileUtils.revealInFileExplorer(dir.path);
-                      },
-                      child: const Text('打开下载目录'),
+                      onPressed: _openDownloadsDirectory,
+                      child: const Text('下载目录'),
                     ),
                   ],
                 ),
-                if (_marketError != null) ...[
+                if (_indexError != null) ...[
                   const SizedBox(height: AppSpacing.sm),
                   AppInfoBanner(
-                    title: '读取失败',
-                    message: _marketError!,
+                    title: '索引读取失败',
+                    message: _indexError!,
                     tone: AppTone.danger,
                     icon: Icons.error_outline_rounded,
                   ),
                 ],
-                const SizedBox(height: AppSpacing.sm),
-                Wrap(
-                  spacing: AppSpacing.xs,
-                  runSpacing: AppSpacing.xs,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    ChoiceChip(
-                      label: const Text('全部'),
-                      selected: _filter == null,
-                      onSelected: (_) => setState(() => _filter = null),
-                    ),
-                    for (final kind in ImageKind.values)
-                      ChoiceChip(
-                        label: Text(kind.label),
-                        selected: _filter == kind,
-                        onSelected: (_) => setState(() => _filter = kind),
-                      ),
-                    SizedBox(
-                      width: 240,
-                      child: TextField(
-                        decoration: const InputDecoration(
-                          isDense: true,
-                          hintText: '搜索名称或版本',
-                          prefixIcon: Icon(Icons.search_rounded, size: 16),
-                          border: OutlineInputBorder(),
-                        ),
-                        onChanged: (value) => setState(() => _query = value),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: AppSpacing.md),
-                _buildRecoveryCard(context),
-                const SizedBox(height: AppSpacing.md),
                 if (_downloaded.isNotEmpty) ...[
+                  const SizedBox(height: AppSpacing.md),
                   const AppSectionLabel('已下载'),
                   Container(
                     decoration: BoxDecoration(
@@ -618,7 +844,7 @@ class _ImagesPageState extends State<ImagesPage>
                             ),
                             subtitle: Text(
                               '${ImageDownloadService.kindOf(file.path).label} · '
-                              '${(file.lengthSync() / (1024 * 1024)).toStringAsFixed(0)} MB',
+                              '${_formatBytes(file.lengthSync())}',
                             ),
                             trailing: Wrap(
                               spacing: AppSpacing.xs,
@@ -633,8 +859,10 @@ class _ImagesPageState extends State<ImagesPage>
                                     await file.delete();
                                     await _loadDownloaded();
                                   },
-                                  icon: const Icon(Icons.delete_outline_rounded,
-                                      size: 17),
+                                  icon: const Icon(
+                                    Icons.delete_outline_rounded,
+                                    size: 17,
+                                  ),
                                 ),
                               ],
                             ),
@@ -642,36 +870,48 @@ class _ImagesPageState extends State<ImagesPage>
                       ],
                     ),
                   ),
-                  const SizedBox(height: AppSpacing.md),
                 ],
-                AppSectionLabel('镜像列表（${filtered.length}）'),
-                if (_market.isEmpty)
+                const SizedBox(height: AppSpacing.md),
+                AppSectionLabel('版本列表（${releases.length}）'),
+                if (index == null && _loadingIndex)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: AppSpacing.lg),
+                    child: LinearProgressIndicator(),
+                  )
+                else if (releases.isEmpty)
                   AppEmptyState(
                     icon: Icons.cloud_download_outlined,
-                    title: '还没有镜像列表',
-                    message: url.isEmpty
-                        ? '先在偏好设置里填写镜像列表 URL。'
-                        : '点击「读取列表」从服务器拉取可用镜像。',
+                    title: query.isEmpty ? '还没有版本索引' : '没有匹配的版本',
+                    message: query.isEmpty
+                        ? '点击「刷新索引」从资源站拉取；离线时会自动使用内置索引。'
+                        : '换个版本号或构建号再试。',
                     actions: [
-                      if (url.isNotEmpty)
-                        FilledButton.icon(
-                          onPressed: _loadMarket,
-                          icon: const Icon(Icons.cloud_download_rounded,
-                              size: 18),
-                          label: const Text('读取列表'),
-                        ),
+                      FilledButton.icon(
+                        onPressed: _loadIndex,
+                        icon: const Icon(Icons.refresh_rounded, size: 18),
+                        label: const Text('刷新索引'),
+                      ),
                     ],
                   )
                 else
-                  for (final entry in filtered)
-                    _MarketImageRow(
-                      entry: entry,
-                      downloading: _downloadingId == entry.id,
-                      progress:
-                          _downloadingId == entry.id ? _downloadProgress : null,
-                      onDownload: () => _download(entry),
-                      onBurn: () => _burnMarketEntry(entry),
+                  for (final release in releases) ...[
+                    _buildReleaseCard(
+                      context,
+                      release,
+                      forceExpanded: query.isNotEmpty,
                     ),
+                    const SizedBox(height: AppSpacing.sm),
+                  ],
+                const SizedBox(height: AppSpacing.sm),
+                Text(
+                  '在线恢复 = macrecovery 直接从 Apple 下载 Recovery；'
+                  '离线安装包 = Apple PKG/DMG 原样下载（Windows 上做成'
+                  'FAT32 + ExFAT 双分区安装盘，不做 PKG 转 DMG）；'
+                  '恢复版 = pika 的 .rdr 分卷，解压后用 R-Drive 还原。',
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
               ],
             ),
           ),
@@ -680,70 +920,296 @@ class _ImagesPageState extends State<ImagesPage>
     );
   }
 
-  Widget _buildRecoveryCard(BuildContext context) {
+  Widget _buildReleaseCard(
+    BuildContext context,
+    MacOsRelease release, {
+    required bool forceExpanded,
+  }) {
     final theme = Theme.of(context);
-    return AppCard(
+    final palette = AppPalette.of(context);
+    final expanded = forceExpanded || _expandedReleases.contains(release.id);
+    final selected = _selectedVersionOf(release);
+    final accent = _parseAccent(release.accent) ?? palette.accent;
+    final latest = release.defaultVersion;
+
+    return Container(
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surface,
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        border: Border.all(color: palette.hairline),
+      ),
+      clipBehavior: Clip.antiAlias,
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              const AppPill('REC', tone: AppTone.accent),
-              const SizedBox(width: AppSpacing.sm),
-              Expanded(
-                child: Text(
-                  'OpenCore 恢复镜像',
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w600,
+          InkWell(
+            onTap: forceExpanded
+                ? null
+                : () => setState(() {
+                      if (!_expandedReleases.remove(release.id)) {
+                        _expandedReleases.add(release.id);
+                      }
+                    }),
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpacing.md),
+              child: Row(
+                children: [
+                  _MacVersionBadge(label: release.major, accent: accent),
+                  const SizedBox(width: AppSpacing.md),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Flexible(
+                              child: Text(
+                                release.name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.titleSmall?.copyWith(
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                            if (latest != null) ...[
+                              const SizedBox(width: AppSpacing.xs),
+                              AppPill(latest.version, tone: AppTone.success),
+                            ],
+                          ],
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '${release.major} · ${release.versions.length} 个子版本 · '
+                          '已选 ${selected?.version ?? '—'}'
+                          '${selected != null && selected.build.isNotEmpty ? '（${selected.build}）' : ''}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
+                  if (release.legacyRecovery) ...[
+                    const AppPill(
+                      '需旧版 Recovery',
+                      tone: AppTone.warning,
+                      icon: Icons.info_outline_rounded,
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                  ],
+                  Icon(
+                    expanded
+                        ? Icons.expand_less_rounded
+                        : Icons.expand_more_rounded,
+                    size: 20,
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ],
               ),
-              TextButton.icon(
-                onPressed: _recoveryBusy ? null : _downloadRecovery,
-                icon: _recoveryBusy
-                    ? const SizedBox(
-                        width: 13,
-                        height: 13,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.download_rounded, size: 17),
-                label: Text(_recoveryBusy ? '下载中…' : '下载 REC'),
-              ),
-            ],
-          ),
-          const SizedBox(height: 2),
-          Text(
-            '无需提供镜像 URL，直接通过 macrecovery 从 Apple 下载；写入时选择 ESP 或任意 FAT32 分区，不格式化 U 盘。',
-            style: theme.textTheme.labelSmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
             ),
           ),
-          const SizedBox(height: AppSpacing.sm),
-          if (_recoveryEntries.isEmpty)
-            const Text('未读取到 macrecovery 版本列表')
-          else
-            DropdownButtonFormField<MacRecoveryEntry>(
-              initialValue: _recoveryEntry,
-              isExpanded: true,
-              isDense: true,
-              decoration: const InputDecoration(
-                labelText: 'macOS 版本',
-                isDense: true,
+          if (expanded) ...[
+            Divider(height: 1, color: palette.hairline),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.md,
+                AppSpacing.xs,
+                AppSpacing.md,
+                AppSpacing.sm,
               ),
-              items: [
-                for (final entry in _recoveryEntries)
-                  DropdownMenuItem(
-                    value: entry,
-                    child: Text(entry.displayLabel),
-                  ),
-              ],
-              onChanged: _recoveryBusy
-                  ? null
-                  : (value) => setState(() => _recoveryEntry = value),
+              child: Column(
+                children: [
+                  for (final version in release.versions)
+                    _buildVersionRow(
+                      context,
+                      release,
+                      version,
+                      selected?.id == version.id,
+                    ),
+                ],
+              ),
             ),
+          ],
         ],
       ),
     );
+  }
+
+  Widget _buildVersionRow(
+    BuildContext context,
+    MacOsRelease release,
+    MacOsVersion version,
+    bool selected,
+  ) {
+    final theme = Theme.of(context);
+    final palette = AppPalette.of(context);
+    final online = release.online;
+    final offline = version.offline;
+    final recovery = version.recovery;
+    final onlineKey = _actionKey(release.id, version.id, 'online');
+    final offlineKey = _actionKey(release.id, version.id, 'offline');
+    final rdrKey = _actionKey(release.id, version.id, 'recovery');
+    final busy = _busyAction == onlineKey ||
+        _busyAction == offlineKey ||
+        _busyAction == rdrKey;
+    final muted = theme.colorScheme.onSurfaceVariant;
+
+    return InkWell(
+      onTap: () => setState(() => _selectedVersions[release.id] = version.id),
+      borderRadius: BorderRadius.circular(AppRadius.sm),
+      child: Container(
+        margin: const EdgeInsets.symmetric(vertical: 3),
+        padding: const EdgeInsets.all(AppSpacing.sm),
+        decoration: BoxDecoration(
+          color: selected ? palette.soft(palette.accent) : Colors.transparent,
+          borderRadius: BorderRadius.circular(AppRadius.sm),
+          border: Border.all(
+            color: selected
+                ? palette.accent.withValues(alpha: 0.35)
+                : Colors.transparent,
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(
+                  selected
+                      ? Icons.radio_button_checked_rounded
+                      : Icons.radio_button_unchecked_rounded,
+                  size: 16,
+                  color: selected ? palette.accent : muted,
+                ),
+                const SizedBox(width: AppSpacing.xs),
+                Text(
+                  version.version,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                if (version.build.isNotEmpty) ...[
+                  const SizedBox(width: AppSpacing.xs),
+                  Text(
+                    version.build,
+                    style: monoStyle(context).copyWith(color: muted),
+                  ),
+                ],
+                if (version.latest) ...[
+                  const SizedBox(width: AppSpacing.xs),
+                  const AppPill('最新', tone: AppTone.accent),
+                ],
+                if (version.date.isNotEmpty) ...[
+                  const SizedBox(width: AppSpacing.xs),
+                  Text(
+                    version.date,
+                    style: theme.textTheme.labelSmall?.copyWith(color: muted),
+                  ),
+                ],
+              ],
+            ),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: AppSpacing.xs,
+              runSpacing: AppSpacing.xs,
+              children: [
+                _SourceAction(
+                  icon: Icons.cloud_download_rounded,
+                  label: '在线恢复（REC）',
+                  tooltip: online == null
+                      ? '该主版本没有可用的 macrecovery 参数'
+                      : '通过 macrecovery 从 Apple 下载 ${release.name} 恢复镜像',
+                  onPressed: online == null || _busyAction != null
+                      ? null
+                      : () => _downloadOnline(release, version),
+                ),
+                _SourceAction(
+                  icon: Icons.inventory_2_outlined,
+                  label: offline == null
+                      ? '离线安装包（无）'
+                      : '离线安装包（${offline.kind.label}）',
+                  tooltip: offline == null
+                      ? 'Apple 未提供可直接下载的安装包'
+                      : '下载 ${offline.kind.description} '
+                          '${_formatBytes(offline.size)}，原样保存不转换',
+                  onPressed: offline == null || _busyAction != null
+                      ? null
+                      : () => _downloadOffline(release, version),
+                ),
+                _SourceAction(
+                  icon: Icons.archive_outlined,
+                  label: recovery == null || recovery.parts.isEmpty
+                      ? '恢复版（无）'
+                      : '恢复版（${recovery.parts.length} 卷）',
+                  tooltip: recovery == null || recovery.parts.isEmpty
+                      ? '该版本没有恢复版分卷'
+                      : '下载 ${_formatBytes(recovery.totalSize)} 分卷并解压出 .rdr，'
+                          '再用 R-Drive 还原到 U 盘',
+                  onPressed: recovery == null ||
+                          recovery.parts.isEmpty ||
+                          _busyAction != null
+                      ? null
+                      : () => _downloadRdr(release, version),
+                ),
+              ],
+            ),
+            if (busy) ...[
+              const SizedBox(height: 6),
+              LinearProgressIndicator(value: _busyProgress, minHeight: 3),
+              const SizedBox(height: 4),
+              Text(
+                _busyStage.isEmpty ? '处理中…' : _busyStage,
+                style: theme.textTheme.labelSmall?.copyWith(color: muted),
+              ),
+            ],
+            if (offline != null) ...[
+              const SizedBox(height: 4),
+              Text(
+                '离线：${offline.kind.description} · ${_formatBytes(offline.size)}',
+                style: theme.textTheme.labelSmall?.copyWith(color: muted),
+              ),
+            ],
+            if (recovery != null && recovery.parts.isNotEmpty) ...[
+              const SizedBox(height: 2),
+              Text(
+                '恢复版：${recovery.parts.length} 个分卷 · '
+                '${_formatBytes(recovery.totalSize)}',
+                style: theme.textTheme.labelSmall?.copyWith(color: muted),
+              ),
+            ],
+            if (version.note.isNotEmpty) ...[
+              const SizedBox(height: 2),
+              Text(
+                version.note,
+                style: theme.textTheme.labelSmall?.copyWith(color: muted),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  static Color? _parseAccent(String raw) {
+    final value = raw.trim().replaceFirst('#', '');
+    if (value.length != 6) return null;
+    final parsed = int.tryParse(value, radix: 16);
+    if (parsed == null) return null;
+    return Color(0xFF000000 | parsed);
+  }
+
+  static String _formatBytes(int bytes) {
+    if (bytes <= 0) return '0 B';
+    const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+    var value = bytes.toDouble();
+    var unit = 0;
+    while (value >= 1024 && unit < units.length - 1) {
+      value /= 1024;
+      unit++;
+    }
+    return '${value.toStringAsFixed(unit >= 3 ? 1 : 0)} ${units[unit]}';
   }
 
   // --- 烧录 TAB -------------------------------------------------------------
@@ -890,9 +1356,10 @@ class _ImagesPageState extends State<ImagesPage>
                         Align(
                           alignment: Alignment.centerRight,
                           child: FilledButton.icon(
-                            onPressed: _recoveryBusy || _recoveryPartition == null
-                                ? null
-                                : _writeRecovery,
+                            onPressed:
+                                _recoveryBusy || _recoveryPartition == null
+                                    ? null
+                                    : _writeRecovery,
                             icon: const Icon(
                               Icons.save_rounded,
                               size: 17,
@@ -956,6 +1423,128 @@ class _ImagesPageState extends State<ImagesPage>
                                   }),
                         ),
                 ),
+                if (_offlinePkg != null) ...[
+                  AppSectionLabel(
+                    '离线安装盘（PKG 原样写入）',
+                    trailing: TextButton(
+                      onPressed: _creatingMedia
+                          ? null
+                          : () => setState(() => _offlinePkg = null),
+                      child: const Text('移除'),
+                    ),
+                  ),
+                  AppCard(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          children: [
+                            const AppPill('PKG', tone: AppTone.accent),
+                            const SizedBox(width: AppSpacing.sm),
+                            Expanded(
+                              child: Text(
+                                _offlinePkgLabel.isEmpty
+                                    ? p.basename(_offlinePkg!.path)
+                                    : '$_offlinePkgLabel · '
+                                        '${p.basename(_offlinePkg!.path)}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.bodyMedium?.copyWith(
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                            Text(
+                              _formatBytes(_offlinePkg!.lengthSync()),
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          'Windows 不把 PKG 转成 DMG：改为 GPT 双分区，'
+                          'FAT32 放 OpenCore 与 Recovery，ExFAT 放安装包。',
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                        const SizedBox(height: AppSpacing.sm),
+                        Row(
+                          children: [
+                            Icon(
+                              Icons.folder_open_rounded,
+                              size: 16,
+                              color: palette.accent,
+                            ),
+                            const SizedBox(width: AppSpacing.xs),
+                            Expanded(
+                              child: Text(
+                                _offlineEfi == null
+                                    ? '未选择引导 EFI（必填）'
+                                    : _offlineEfi!.path,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: monoStyle(context),
+                              ),
+                            ),
+                            TextButton(
+                              onPressed:
+                                  _creatingMedia ? null : _pickOfflineEfi,
+                              child: Text(
+                                _offlineEfi == null ? '选择 EFI' : '更换 EFI',
+                              ),
+                            ),
+                          ],
+                        ),
+                        Text(
+                          _offlinePkgLegacyRecovery
+                              ? 'Recovery：该版本需旧版引导，制作时自动下载 Monterey Recovery'
+                              : _recoveryDir != null
+                                  ? 'Recovery：使用已下载的 ${p.basename(_recoveryDir!.path)}'
+                                  : _offlinePkgOnline != null
+                                      ? 'Recovery：制作时自动通过 macrecovery 下载'
+                                      : 'Recovery：无可用参数，将只写入 EFI 与安装包',
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                        if (_creatingMedia) ...[
+                          const SizedBox(height: AppSpacing.sm),
+                          LinearProgressIndicator(
+                            value: _mediaProgress,
+                            minHeight: 4,
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            _mediaStage.isEmpty ? '制作中…' : _mediaStage,
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                        const SizedBox(height: AppSpacing.sm),
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: FilledButton.icon(
+                            onPressed: _creatingMedia ||
+                                    _disk == null ||
+                                    _offlineEfi == null
+                                ? null
+                                : _createOfflineMedia,
+                            icon: const Icon(
+                              Icons.usb_rounded,
+                              size: 17,
+                            ),
+                            label: const Text('制作双分区安装盘'),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                ],
                 AppSectionLabel(
                   '镜像来源',
                   trailing: TextButton(
@@ -1180,91 +1769,72 @@ class UsbWriterCapability {
   static String get label => supported ? '可写入' : '仅支持查看';
 }
 
-class _MarketImageRow extends StatelessWidget {
-  const _MarketImageRow({
-    required this.entry,
-    required this.downloading,
-    required this.progress,
-    required this.onDownload,
-    required this.onBurn,
-  });
+class _MacVersionBadge extends StatelessWidget {
+  const _MacVersionBadge({required this.label, required this.accent});
 
-  final ImageMarketEntry entry;
-  final bool downloading;
-  final double? progress;
-  final VoidCallback onDownload;
-  final VoidCallback onBurn;
+  final String label;
+  final Color accent;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final palette = AppPalette.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
     return Container(
-      margin: const EdgeInsets.only(bottom: AppSpacing.sm),
-      padding: const EdgeInsets.all(AppSpacing.md),
+      width: 46,
+      height: 46,
+      alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: theme.colorScheme.surface,
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        border: Border.all(color: palette.hairline),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              AppPill(entry.kind.label, tone: AppTone.neutral),
-              const SizedBox(width: AppSpacing.sm),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      entry.name.isEmpty ? entry.id : entry.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    Text(
-                      [
-                        if (entry.version.trim().isNotEmpty) entry.version,
-                        entry.sizeText,
-                        if (entry.notes.trim().isNotEmpty) entry.notes,
-                      ].join(' · '),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              OutlinedButton.icon(
-                onPressed: downloading ? null : onBurn,
-                icon: const Icon(Icons.local_fire_department_outlined, size: 17),
-                label: const Text('烧录'),
-              ),
-              const SizedBox(width: AppSpacing.xs),
-              FilledButton.icon(
-                onPressed: downloading ? null : onDownload,
-                icon: downloading
-                    ? const SizedBox(
-                        width: 13,
-                        height: 13,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.download_rounded, size: 17),
-                label: Text(downloading ? '下载中…' : '下载'),
-              ),
-            ],
-          ),
-          if (downloading) ...[
-            const SizedBox(height: AppSpacing.sm),
-            LinearProgressIndicator(value: progress),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            accent.withValues(alpha: dark ? 0.85 : 1),
+            Color.lerp(accent, Colors.black, 0.4) ?? accent,
           ],
-        ],
+        ),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Text(
+        label,
+        textAlign: TextAlign.center,
+        maxLines: 1,
+        overflow: TextOverflow.fade,
+        style: const TextStyle(
+          color: Colors.white,
+          fontSize: 15,
+          fontWeight: FontWeight.w700,
+          letterSpacing: -0.2,
+        ),
+      ),
+    );
+  }
+}
+
+class _SourceAction extends StatelessWidget {
+  const _SourceAction({
+    required this.icon,
+    required this.label,
+    required this.tooltip,
+    required this.onPressed,
+  });
+
+  final IconData icon;
+  final String label;
+  final String tooltip;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: tooltip,
+      child: OutlinedButton.icon(
+        onPressed: onPressed,
+        icon: Icon(icon, size: 15),
+        label: Text(label),
+        style: OutlinedButton.styleFrom(
+          visualDensity: VisualDensity.compact,
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          textStyle: const TextStyle(fontSize: 12),
+        ),
       ),
     );
   }
