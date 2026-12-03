@@ -10,6 +10,7 @@ import 'package:provider/provider.dart';
 import 'package:quickefi/extension/int_extension.dart';
 import 'package:quickefi/pages/hardware/widgets/efi_build_progress_dialog.dart';
 import 'package:quickefi/pages/manual/manual_page.dart';
+import 'package:quickefi/pages/history/efi_upload_dialog.dart';
 import 'package:quickefi/pages/history/history_event_notifier.dart';
 import 'package:quickefi/pages/history/model/history_model.dart';
 import 'package:quickefi/pages/shared/widgets/app_card.dart';
@@ -22,6 +23,7 @@ import 'package:quickefi/utils/config/config_model.dart';
 import 'package:quickefi/utils/config/services/config_apply_inbox.dart';
 import 'package:quickefi/utils/config/services/config_service.dart';
 import 'package:quickefi/utils/config/services/config_session.dart';
+import 'package:quickefi/utils/community/efi_upload_service.dart';
 import 'package:quickefi/utils/constant.dart';
 import 'package:quickefi/utils/file_util.dart';
 import 'package:quickefi/utils/theme.dart';
@@ -49,6 +51,7 @@ class HistoryPageState extends State<HistoryPage> {
   bool _exporting = false;
   bool _deletingAll = false;
   bool _importingEfi = false;
+  bool _uploadingEfi = false;
   bool _newestFirst = true;
   String _query = '';
   ConfigModel? _editingConfigModel;
@@ -164,6 +167,105 @@ class HistoryPageState extends State<HistoryPage> {
       debugPrintStack(stackTrace: stackTrace);
     } finally {
       _exporting = false;
+    }
+  }
+
+  /// 生成 EFI 压缩包并上传到社区审核。
+  Future<void> uploadEfi(HistoryModel historyModel) async {
+    if (_uploadingEfi) return;
+    final configModel = await loadConfigModel(historyModel);
+    if (!mounted) return;
+    final request = await showDialog<EfiUploadRequest>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => EfiUploadDialog(
+        config: configModel,
+        history: historyModel,
+      ),
+    );
+    if (request == null || !mounted) return;
+
+    setState(() => _uploadingEfi = true);
+    final progress = EfiBuildProgressDialog.show(context);
+    Directory? temp;
+    try {
+      progress.addLine('正在生成 EFI…');
+      final result = await EfiBuildPipeline(ConfigService()).buildResult(
+        configModel: configModel,
+        mode: ConfigModelMode.history,
+        options: EfiBuildOptions(
+          efiNameOverride: historyModel.name,
+          saveHistory: false,
+        ),
+      );
+      if (!result.success || result.efiRootPath.isEmpty) {
+        progress.complete(
+          success: false,
+          outputPath: '',
+          message: 'EFI 生成失败，请先生成一次 EFI 再上传。',
+        );
+        return;
+      }
+
+      progress.addLine('正在压缩 EFI…');
+      temp = await Directory.systemTemp.createTemp('quickefi-upload');
+      final zipped = await FileUtils.compressFileOrFolder(
+        result.efiRootPath,
+        outputPath: temp.path,
+      );
+      final zip = File(
+        p.join(temp.path, '${p.basename(result.efiRootPath)}.zip'),
+      );
+      if (!zipped || !await zip.exists()) {
+        progress.complete(
+          success: false,
+          outputPath: '',
+          message: 'EFI 压缩失败。',
+        );
+        return;
+      }
+
+      progress.addLine('正在上传到社区…');
+      final response = await EfiUploadService.submit(
+        efiZip: zip,
+        fields: {
+          'platform': request.platform,
+          'os_version': request.osVersion,
+          'board_model': request.boardModel,
+          'chipset': request.chipset,
+          'cpu': request.cpu,
+          'igpu': request.igpu,
+          'dgpu_model': request.dgpu,
+          'audio_model': request.audio,
+          'eth': request.network,
+          'vendor': request.vendor,
+          'generation': request.generation,
+          'notes': request.notes,
+          'device_status': request.deviceStatus,
+          'hardware_report': request.hardwareReport,
+          'agree': 'true',
+        },
+      );
+      progress.complete(
+        success: response.success,
+        outputPath: response.id,
+        message: response.message,
+      );
+    } catch (error, stackTrace) {
+      debugPrint('uploadEfi failed: $error');
+      debugPrintStack(stackTrace: stackTrace);
+      progress.complete(
+        success: false,
+        outputPath: '',
+        message: '上传失败：$error',
+      );
+    } finally {
+      if (temp != null) {
+        try {
+          await temp.delete(recursive: true);
+        } catch (_) {}
+      }
+      if (mounted) setState(() => _uploadingEfi = false);
     }
   }
 
@@ -396,8 +498,7 @@ class HistoryPageState extends State<HistoryPage> {
               onPressed: () => Navigator.pop(context, true),
               style: FilledButton.styleFrom(
                 backgroundColor: palette.danger,
-                foregroundColor:
-                    palette.isDark ? Colors.black87 : Colors.white,
+                foregroundColor: palette.isDark ? Colors.black87 : Colors.white,
               ),
               child: const Text('清空'),
             ),
@@ -428,25 +529,25 @@ class HistoryPageState extends State<HistoryPage> {
 
   Future<void> _importEfiFromPath(String selected) async {
     final model = await FileUtils.readFromFile(directoryPath: selected);
-      final rawName = p.basename(selected);
-      final displayName = rawName == 'configModel' ? '导入的 EFI' : rawName;
-      final timestamp = DateTime.now().millisecondsSinceEpoch;
-      final historyDirectory = await FileUtils.getHistoryDirectory();
-      final fileName = '$displayName-${timestamp.yyyy_MM_dd_HH_mm_ss()}';
-      await FileUtils.saveToFile(
-        content: jsonEncode(model.toJson()),
-        directoryPath: historyDirectory,
-        fileName: fileName,
-      );
+    final rawName = p.basename(selected);
+    final displayName = rawName == 'configModel' ? '导入的 EFI' : rawName;
+    final timestamp = DateTime.now().millisecondsSinceEpoch;
+    final historyDirectory = await FileUtils.getHistoryDirectory();
+    final fileName = '$displayName-${timestamp.yyyy_MM_dd_HH_mm_ss()}';
+    await FileUtils.saveToFile(
+      content: jsonEncode(model.toJson()),
+      directoryPath: historyDirectory,
+      fileName: fileName,
+    );
 
-      final historyModel = HistoryModel(
-        path: p.join(historyDirectory, displayName),
-        name: displayName,
-        fileName: displayName,
-        timestamp: timestamp,
-      );
-      _saveHistoryModels([...historyModels, historyModel]);
-      await loadHistoryModels();
+    final historyModel = HistoryModel(
+      path: p.join(historyDirectory, displayName),
+      name: displayName,
+      fileName: displayName,
+      timestamp: timestamp,
+    );
+    _saveHistoryModels([...historyModels, historyModel]);
+    await loadHistoryModels();
 
     ConfigApplyInbox.push(model);
     if (!mounted) return;
@@ -510,7 +611,9 @@ class HistoryPageState extends State<HistoryPage> {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 4),
             child: Text(
-              historyModels.isEmpty ? '' : '$visibleCount / ${historyModels.length} 条',
+              historyModels.isEmpty
+                  ? ''
+                  : '$visibleCount / ${historyModels.length} 条',
               style: theme.textTheme.labelSmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
@@ -601,6 +704,7 @@ class HistoryPageState extends State<HistoryPage> {
               historyModel: historyModel,
               onContinue: () => gotoManualPage(historyModel),
               onRegenerate: () => exportEFI(historyModel),
+              onUpload: () => uploadEfi(historyModel),
               onExportConfig: () => _exportConfigModel(historyModel),
               onDelete: () => deleteHistory(historyModel),
             ),
@@ -616,6 +720,7 @@ class _HistoryListRow extends StatelessWidget {
     required this.historyModel,
     required this.onContinue,
     required this.onRegenerate,
+    required this.onUpload,
     required this.onExportConfig,
     required this.onDelete,
   });
@@ -623,6 +728,7 @@ class _HistoryListRow extends StatelessWidget {
   final HistoryModel historyModel;
   final VoidCallback onContinue;
   final VoidCallback onRegenerate;
+  final VoidCallback onUpload;
   final VoidCallback onExportConfig;
   final VoidCallback onDelete;
 
@@ -632,8 +738,7 @@ class _HistoryListRow extends StatelessWidget {
     final palette = AppPalette.of(context);
     final meta = [
       if (historyModel.platform.trim().isNotEmpty) historyModel.platform,
-      if (historyModel.smbios.trim().isNotEmpty)
-        '机型 ${historyModel.smbios}',
+      if (historyModel.smbios.trim().isNotEmpty) '机型 ${historyModel.smbios}',
       if (historyModel.kextCount > 0) '${historyModel.kextCount} 个 KEXT',
     ].join(' · ');
     return AppCard(
@@ -716,6 +821,11 @@ class _HistoryListRow extends StatelessWidget {
                   onPressed: onRegenerate,
                   icon: const Icon(Icons.refresh_rounded, size: 16),
                   label: const Text('重新生成'),
+                ),
+                TextButton.icon(
+                  onPressed: onUpload,
+                  icon: const Icon(Icons.cloud_upload_rounded, size: 16),
+                  label: const Text('上传社区'),
                 ),
                 TextButton.icon(
                   onPressed: onExportConfig,
