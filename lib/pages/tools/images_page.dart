@@ -981,7 +981,8 @@ class _ImagesPageState extends State<ImagesPage>
                         Text(
                           '${release.major} · ${release.versions.length} 个子版本 · '
                           '已选 ${selected?.version ?? '—'}'
-                          '${selected != null && selected.build.isNotEmpty ? '（${selected.build}）' : ''}',
+                          '${selected != null && selected.build.isNotEmpty ? '（${selected.build}）' : ''}'
+                          '${release.legacyRecovery ? ' · 需旧版 Recovery' : ''}',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.labelSmall?.copyWith(
@@ -991,7 +992,8 @@ class _ImagesPageState extends State<ImagesPage>
                       ],
                     ),
                   ),
-                  if (release.legacyRecovery) ...[
+                  if (release.legacyRecovery &&
+                      MediaQuery.sizeOf(context).width >= 900) ...[
                     const AppPill(
                       '需旧版 Recovery',
                       tone: AppTone.warning,
@@ -1074,7 +1076,10 @@ class _ImagesPageState extends State<ImagesPage>
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
+            Wrap(
+              spacing: AppSpacing.xs,
+              runSpacing: 2,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 Icon(
                   selected
@@ -1083,31 +1088,23 @@ class _ImagesPageState extends State<ImagesPage>
                   size: 16,
                   color: selected ? palette.accent : muted,
                 ),
-                const SizedBox(width: AppSpacing.xs),
                 Text(
                   version.version,
                   style: theme.textTheme.bodyMedium?.copyWith(
                     fontWeight: FontWeight.w600,
                   ),
                 ),
-                if (version.build.isNotEmpty) ...[
-                  const SizedBox(width: AppSpacing.xs),
+                if (version.build.isNotEmpty)
                   Text(
                     version.build,
                     style: monoStyle(context).copyWith(color: muted),
                   ),
-                ],
-                if (version.latest) ...[
-                  const SizedBox(width: AppSpacing.xs),
-                  const AppPill('最新', tone: AppTone.accent),
-                ],
-                if (version.date.isNotEmpty) ...[
-                  const SizedBox(width: AppSpacing.xs),
+                if (version.latest) const AppPill('最新', tone: AppTone.accent),
+                if (version.date.isNotEmpty)
                   Text(
                     version.date,
                     style: theme.textTheme.labelSmall?.copyWith(color: muted),
                   ),
-                ],
               ],
             ),
             const SizedBox(height: 6),
