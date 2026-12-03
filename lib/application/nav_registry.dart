@@ -158,6 +158,22 @@ const NavGroup virtualNavGroup = NavGroup(
       shortTitle: 'Stela',
       visible: stelaPageAvailable,
     ),
+    NavEntry(
+      path: '/tools/hyperv',
+      title: 'HyperMac',
+      icon: FluentIcons.server,
+      section: NavSection.virtualization,
+      shortTitle: 'Hyper',
+      visible: hyperMacPageAvailable,
+    ),
+    NavEntry(
+      path: '/tools/vmware',
+      title: 'VMwareOS',
+      icon: FluentIcons.desktop_screenshot,
+      section: NavSection.virtualization,
+      shortTitle: 'VMware',
+      visible: vmwareOsPageAvailable,
+    ),
   ],
 );
 
@@ -205,6 +221,9 @@ const NavGroup toolsNavGroup = NavGroup(
     ),
   ],
 );
+
+/// 在线文档站：侧边栏「使用文档」与关于页共用。
+const String docsSiteUrl = 'https://efibox.opkg.cn/guide/';
 
 const List<NavEntry> footerNavEntries = [
   NavEntry(

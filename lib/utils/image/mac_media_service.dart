@@ -77,7 +77,10 @@ class MacMediaService {
           )
         : await ImageDownloadService.folderFor(ImageKind.dmg);
     await dir.create(recursive: true);
-    final name = _fileNameOf(source.url, 'Install.${source.kind.name}');
+    final name = _fileNameOf(
+      source.origin.isNotEmpty ? source.origin : source.url,
+      'Install.${source.kind.name}',
+    );
     final target = File(p.join(dir.path, name));
     try {
       await File('${target.path}.label').writeAsString(label, flush: true);
@@ -89,7 +92,7 @@ class MacMediaService {
       return target;
     }
     await UpdateHttp.download(
-      [source.url],
+      source.urls,
       target,
       expectedBytes: source.size,
       onProgress: onProgress,
@@ -132,7 +135,15 @@ class MacMediaService {
         throw StateError('第 ${index + 1} 个分卷缺少下载地址');
       }
       final target = File(
-        p.join(dir.path, _fileNameOf(part.url, 'part${index + 1}.rar')),
+        p.join(
+          dir.path,
+          part.name.isNotEmpty
+              ? part.name
+              : _fileNameOf(
+                  part.origin.isNotEmpty ? part.origin : part.url,
+                  'part${index + 1}.rar',
+                ),
+        ),
       );
       files.add(target);
       onStage?.call(
@@ -145,7 +156,7 @@ class MacMediaService {
         downloaded = part.size;
       } else {
         await UpdateHttp.download(
-          [part.url],
+          part.urls,
           target,
           expectedBytes: part.size,
           onProgress: (fraction, received, size) {

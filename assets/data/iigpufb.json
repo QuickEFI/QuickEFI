@@ -1657,7 +1657,7 @@
       "framebuffer-stolenmem": "0x00003001",
       "framebuffer-unifiedmem": "0x00000080",
       "hda-gfx": "onboard-1",
-      "model": "Intel HD Graphics 630",
+      "model": "Intel HD Graphics 620",
       "igpu": "HD620"
     },
     "i5-7260u(Iris640)": {

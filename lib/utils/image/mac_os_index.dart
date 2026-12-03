@@ -28,17 +28,29 @@ class MacInstallFile {
     required this.name,
     required this.url,
     required this.size,
+    this.origin = '',
   });
 
   final String name;
+
+  /// 资源站地址（worker 转发），失败时回退 [origin]。
   final String url;
   final int size;
+
+  /// 上游原始地址（Apple / pika）。
+  final String origin;
+
+  List<String> get urls => [
+        if (url.isNotEmpty) url,
+        if (origin.isNotEmpty && origin != url) origin,
+      ];
 
   factory MacInstallFile.fromJson(Map<String, dynamic> json) {
     return MacInstallFile(
       name: json['name']?.toString() ?? '',
       url: json['url']?.toString() ?? '',
       size: (json['size'] as num?)?.toInt() ?? 0,
+      origin: json['origin']?.toString() ?? '',
     );
   }
 }
@@ -49,17 +61,25 @@ class MacOfflineSource {
     required this.kind,
     required this.url,
     required this.size,
+    this.origin = '',
   });
 
   final MacInstallKind kind;
   final String url;
   final int size;
+  final String origin;
+
+  List<String> get urls => [
+        if (url.isNotEmpty) url,
+        if (origin.isNotEmpty && origin != url) origin,
+      ];
 
   factory MacOfflineSource.fromJson(Map<String, dynamic> json) {
     return MacOfflineSource(
       kind: MacInstallKind.fromName(json['kind']?.toString()),
       url: json['url']?.toString() ?? '',
       size: (json['size'] as num?)?.toInt() ?? 0,
+      origin: json['origin']?.toString() ?? '',
     );
   }
 }
@@ -218,6 +238,169 @@ class MacOsIndex {
           .toList(),
     );
   }
+
+  /// 把 pkg / rec / rdr 三份索引合并成一个版本视图。
+  factory MacOsIndex.fromSplit({
+    required Map<String, dynamic> pkg,
+    required Map<String, dynamic> rec,
+    required Map<String, dynamic> rdr,
+    bool remote = true,
+  }) {
+    final builders = <String, _ReleaseBuilder>{};
+
+    _ReleaseBuilder ensure(String id) =>
+        builders.putIfAbsent(id, () => _ReleaseBuilder(id));
+
+    for (final raw in (rec['entries'] as List<dynamic>? ?? const [])
+        .whereType<Map<String, dynamic>>()) {
+      final id = raw['release']?.toString() ?? '';
+      if (id.isEmpty) continue;
+      ensure(id)
+        ..name = raw['name']?.toString() ?? ''
+        ..major = raw['major']?.toString() ?? ''
+        ..accent = raw['accent']?.toString() ?? ''
+        ..legacyRecovery = raw['legacyRecovery'] == true
+        ..online = MacOnlineSource.fromJson(raw);
+      for (final versionRaw
+          in (raw['versions'] as List<dynamic>? ?? const [])
+              .whereType<Map<String, dynamic>>()) {
+        final versionId = versionRaw['id']?.toString() ?? '';
+        if (versionId.isEmpty) continue;
+        final version = ensure(id).version(versionId);
+        version.version = versionRaw['version']?.toString() ?? versionId;
+        version.build = versionRaw['build']?.toString() ?? '';
+        version.date = versionRaw['date']?.toString() ?? '';
+        version.latest = versionRaw['latest'] == true;
+        version.note = versionRaw['note']?.toString() ?? '';
+      }
+    }
+
+    for (final raw in (pkg['catalog'] as List<dynamic>? ?? const [])
+        .whereType<Map<String, dynamic>>()) {
+      final id = raw['release']?.toString() ?? '';
+      if (id.isEmpty) continue;
+      final builder = ensure(id);
+      if (builder.name.isEmpty) builder.name = raw['name']?.toString() ?? '';
+      if (builder.major.isEmpty) builder.major = raw['major']?.toString() ?? '';
+      if (builder.accent.isEmpty) {
+        builder.accent = raw['accent']?.toString() ?? '';
+      }
+      for (final versionRaw in (raw['versions'] as List<dynamic>? ?? const [])
+          .whereType<Map<String, dynamic>>()) {
+        final versionId = versionRaw['id']?.toString() ?? '';
+        if (versionId.isEmpty) continue;
+        final version = builder.version(versionId);
+        version.version = versionRaw['version']?.toString() ?? versionId;
+        version.build = versionRaw['build']?.toString() ?? '';
+        version.date = versionRaw['date']?.toString() ?? '';
+        version.latest = versionRaw['latest'] == true;
+        version.note = versionRaw['note']?.toString() ?? '';
+        version.offline = MacOfflineSource.fromJson(versionRaw);
+      }
+    }
+
+    for (final raw in (rdr['catalog'] as List<dynamic>? ?? const [])
+        .whereType<Map<String, dynamic>>()) {
+      final id = raw['release']?.toString() ?? '';
+      if (id.isEmpty) continue;
+      final builder = ensure(id);
+      if (builder.name.isEmpty) builder.name = raw['name']?.toString() ?? '';
+      if (builder.major.isEmpty) builder.major = raw['major']?.toString() ?? '';
+      if (builder.accent.isEmpty) {
+        builder.accent = raw['accent']?.toString() ?? '';
+      }
+      for (final versionRaw in (raw['versions'] as List<dynamic>? ?? const [])
+          .whereType<Map<String, dynamic>>()) {
+        final versionId = versionRaw['id']?.toString() ?? '';
+        if (versionId.isEmpty) continue;
+        final version = builder.version(versionId);
+        version.version = versionRaw['version']?.toString() ?? versionId;
+        version.build = versionRaw['build']?.toString() ?? '';
+        version.date = versionRaw['date']?.toString() ?? '';
+        version.latest = version.latest || versionRaw['latest'] == true;
+        if (version.note.isEmpty) {
+          version.note = versionRaw['note']?.toString() ?? '';
+        }
+        version.recovery = MacRecoverySource.fromJson(versionRaw);
+      }
+    }
+
+    final releases = builders.values
+        .where((builder) => builder.versions.isNotEmpty)
+        .map((builder) => builder.build())
+        .toList();
+    final updated = [
+      pkg['updated']?.toString() ?? '',
+      rec['updated']?.toString() ?? '',
+      rdr['updated']?.toString() ?? '',
+    ].where((value) => value.isNotEmpty).fold<String>(
+          '',
+          (latest, value) => value.compareTo(latest) > 0 ? value : latest,
+        );
+
+    return MacOsIndex(
+      updated: updated,
+      releases: releases,
+      fromRemote: remote,
+    );
+  }
+}
+
+class _ReleaseBuilder {
+  _ReleaseBuilder(this.id);
+
+  final String id;
+  String name = '';
+  String major = '';
+  String accent = '';
+  bool legacyRecovery = false;
+  MacOnlineSource? online;
+  final Map<String, _VersionBuilder> versions = {};
+
+  _VersionBuilder version(String versionId) =>
+      versions.putIfAbsent(versionId, () => _VersionBuilder(versionId));
+
+  MacOsRelease build() {
+    final list = versions.values.map((item) => item.toVersion()).toList();
+    list.sort((a, b) {
+      final left = a.version.isEmpty ? a.id : a.version;
+      final right = b.version.isEmpty ? b.id : b.version;
+      return right.compareTo(left);
+    });
+    return MacOsRelease(
+      id: id,
+      name: name,
+      major: major,
+      accent: accent,
+      legacyRecovery: legacyRecovery,
+      online: online,
+      versions: list,
+    );
+  }
+}
+
+class _VersionBuilder {
+  _VersionBuilder(this.id);
+
+  final String id;
+  String version = '';
+  String build = '';
+  String date = '';
+  bool latest = false;
+  String note = '';
+  MacOfflineSource? offline;
+  MacRecoverySource? recovery;
+
+  MacOsVersion toVersion() => MacOsVersion(
+        id: id,
+        version: version.isEmpty ? id : version,
+        build: build,
+        date: date,
+        latest: latest,
+        note: note,
+        offline: offline,
+        recovery: recovery,
+      );
 }
 
 /// macOS 版本索引：内置兜底 + RES 远程更新。
@@ -226,7 +409,18 @@ class MacOsIndexService {
 
   static const String builtinAsset = 'assets/macos/releases.json';
 
-  static const String defaultUrl = 'https://efires.opkg.cn/data/releases.json';
+  static const String resourceBase = 'https://efires.opkg.cn';
+
+  static const String defaultUrl = '$resourceBase/data/releases.json';
+
+  static const String themeIndexUrl = '$resourceBase/data/themes.json';
+
+  /// 拆分索引的基地址：资源站优先，GitHub 作为回退。
+  static const List<String> dataBases = <String>[
+    resourceBase,
+    'https://raw.githubusercontent.com/QuickEFI/QuickEFI-RES/main/docs/public',
+    'https://quickefi.github.io/QuickEFI-RES',
+  ];
 
   static const List<String> mirrors = <String>[
     defaultUrl,
@@ -234,10 +428,24 @@ class MacOsIndexService {
     'https://quickefi.github.io/QuickEFI-RES/data/releases.json',
   ];
 
-  static Future<File> _cacheFile() async {
+  static const List<String> themeMirrors = <String>[
+    themeIndexUrl,
+    'https://raw.githubusercontent.com/QuickEFI/QuickEFI-RES/main/docs/public/data/themes.json',
+    'https://quickefi.github.io/QuickEFI-RES/data/themes.json',
+  ];
+
+  static Future<Directory> _cacheDir() async {
     final dir = Directory(await AppPaths.sub('index'));
     await dir.create(recursive: true);
-    return File(p.join(dir.path, 'macos_releases.json'));
+    return dir;
+  }
+
+  static Future<File> _cacheFile() async {
+    return File(p.join((await _cacheDir()).path, 'macos_releases.json'));
+  }
+
+  static Future<File> _splitCacheFile(String name) async {
+    return File(p.join((await _cacheDir()).path, 'macos_$name.json'));
   }
 
   static Future<MacOsIndex> loadBuiltin() async {
@@ -261,7 +469,25 @@ class MacOsIndexService {
     }
   }
 
-  /// 拉取远程索引并写入缓存；失败时抛异常，由调用方决定回退。
+  static Future<MacOsIndex?> _loadCachedSplit() async {
+    try {
+      final pkg = await _splitCacheFile('pkg');
+      final rec = await _splitCacheFile('rec');
+      final rdr = await _splitCacheFile('rdr');
+      if (!await pkg.exists() || !await rec.exists() || !await rdr.exists()) {
+        return null;
+      }
+      return MacOsIndex.fromSplit(
+        pkg: jsonDecode(await pkg.readAsString()) as Map<String, dynamic>,
+        rec: jsonDecode(await rec.readAsString()) as Map<String, dynamic>,
+        rdr: jsonDecode(await rdr.readAsString()) as Map<String, dynamic>,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// 拉取远程合并索引并写入缓存；失败时抛异常，由调用方决定回退。
   static Future<MacOsIndex> fetchRemote(String url) async {
     final target = url.trim().isEmpty ? defaultUrl : url.trim();
     final text = await RemoteIndexService.fetchText(target);
@@ -275,19 +501,47 @@ class MacOsIndexService {
     return index;
   }
 
-  /// 先按自定义地址、再按镜像列表尝试远程刷新；
-  /// 全部失败时回退缓存，最后回退内置索引。
+  /// 拉取 pkg / rec / rdr 三份拆分索引并合并。
+  static Future<MacOsIndex> fetchSplit(String base) async {
+    final root = base.replaceAll(RegExp(r'/+$'), '');
+    final texts = await Future.wait([
+      for (final name in const ['pkg', 'rec', 'rdr'])
+        RemoteIndexService.fetchText('$root/data/$name.json'),
+    ]);
+    final index = MacOsIndex.fromSplit(
+      pkg: jsonDecode(texts[0]) as Map<String, dynamic>,
+      rec: jsonDecode(texts[1]) as Map<String, dynamic>,
+      rdr: jsonDecode(texts[2]) as Map<String, dynamic>,
+    );
+    if (index.releases.isEmpty) {
+      throw const RemoteIndexException('拆分索引中没有版本数据');
+    }
+    for (var index = 0; index < texts.length; index++) {
+      final file = await _splitCacheFile(const ['pkg', 'rec', 'rdr'][index]);
+      await file.writeAsString(texts[index], flush: true);
+    }
+    return index;
+  }
+
+  /// 自定义地址优先；否则依次尝试拆分索引、合并索引、缓存与内置索引。
   static Future<MacOsIndex> load({String? url}) async {
-    final candidates = <String>[
-      if (url != null && url.trim().isNotEmpty) url.trim(),
-      ...mirrors,
-    ];
-    for (final candidate in candidates) {
+    final custom = url?.trim() ?? '';
+    if (custom.isNotEmpty) {
       try {
-        return await fetchRemote(candidate);
+        return await fetchRemote(custom);
       } catch (_) {}
     }
-    final cached = await loadCached();
+    for (final base in dataBases) {
+      try {
+        return await fetchSplit(base);
+      } catch (_) {}
+    }
+    for (final mergedUrl in mirrors) {
+      try {
+        return await fetchRemote(mergedUrl);
+      } catch (_) {}
+    }
+    final cached = await loadCached() ?? await _loadCachedSplit();
     if (cached != null) return cached;
     return loadBuiltin();
   }

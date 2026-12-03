@@ -15,6 +15,7 @@ import 'package:quickefi/pages/shared/widgets/setting_controls.dart';
 import 'package:quickefi/utils/app_design.dart';
 import 'package:quickefi/utils/file_util.dart';
 import 'package:quickefi/utils/image/image_download_service.dart';
+import 'package:quickefi/utils/image/mac_os_index.dart';
 import 'package:quickefi/utils/remote/remote_index_service.dart';
 import 'package:quickefi/utils/theme.dart';
 import 'package:quickefi/utils/theme/oc_theme_service.dart';
@@ -54,6 +55,7 @@ class _ThemePageState extends State<ThemePage>
     super.initState();
     _session.addListener(_onSessionChanged);
     _loadInstalled();
+    _loadMarket();
   }
 
   @override
@@ -100,24 +102,30 @@ class _ThemePageState extends State<ThemePage>
 
   Future<void> _loadMarket() async {
     if (_loadingMarket) return;
-    final url = context.read<AppTheme>().themeIndexUrl;
-    if (url.trim().isEmpty) {
-      setState(() {
-        _marketError = null;
-        _market = const [];
-      });
-      return;
-    }
+    final custom = context.read<AppTheme>().themeIndexUrl.trim();
+    final candidates = <String>[
+      if (custom.isNotEmpty) custom,
+      if (custom.isEmpty) ...MacOsIndexService.themeMirrors,
+    ];
     setState(() {
       _loadingMarket = true;
       _marketError = null;
     });
+    Object? lastError;
     try {
-      final index = await RemoteIndexService.fetchThemeIndex(url);
-      if (!mounted) return;
-      setState(() => _market = index.themes);
-    } catch (error) {
-      if (mounted) setState(() => _marketError = '$error');
+      for (final url in candidates) {
+        try {
+          final index = await RemoteIndexService.fetchThemeIndex(url);
+          if (!mounted) return;
+          setState(() => _market = index.themes);
+          return;
+        } catch (error) {
+          lastError = error;
+        }
+      }
+      if (mounted && lastError != null) {
+        setState(() => _marketError = '$lastError');
+      }
     } finally {
       if (mounted) setState(() => _loadingMarket = false);
     }
@@ -385,7 +393,8 @@ class _ThemePageState extends State<ThemePage>
                         AppSegmentOption(_ThemeViewMode.list, '列表'),
                       ],
                       selected: _themeViewMode,
-                      onChanged: (mode) => setState(() => _themeViewMode = mode),
+                      onChanged: (mode) =>
+                          setState(() => _themeViewMode = mode),
                     ),
                     const SizedBox(width: AppSpacing.sm),
                     TextButton.icon(
@@ -414,11 +423,9 @@ class _ThemePageState extends State<ThemePage>
                         theme: theme,
                         applied: isThemeApplied(theme),
                         onApply: () => _apply(theme),
-                        onDelete:
-                            theme.builtIn ? null : () => _delete(theme),
-                        onEdit: theme.builtIn
-                            ? null
-                            : () => _openEditing(theme),
+                        onDelete: theme.builtIn ? null : () => _delete(theme),
+                        onEdit:
+                            theme.builtIn ? null : () => _openEditing(theme),
                       );
                     },
                   )

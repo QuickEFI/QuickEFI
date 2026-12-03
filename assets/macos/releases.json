@@ -1,12 +1,13 @@
 {
   "schema": 1,
-  "updated": "2026-12-03T16:14:13.115Z",
+  "updated": "2026-12-03T17:16:01.509Z",
   "releases": [
     {
       "id": "lion",
       "name": "Mac OS X Lion",
       "major": "10.7",
       "accent": "#b08968",
+      "legacyRecovery": false,
       "online": {
         "boardId": "Mac-2E6FAB96566FE58C",
         "mlb": "00000000000F25Y00",
@@ -17,13 +18,14 @@
           "id": "10.7.5",
           "version": "10.7.5",
           "build": "11G63",
+          "date": "",
           "latest": true,
+          "note": "Apple 官方 dmg，内含 InstallMacOSX.pkg",
           "offline": {
             "kind": "dmg",
             "url": "https://updates.cdn-apple.com/2021/macos/041-7683-20210614-E610947E-C7CE-46EB-8860-D26D71F0D3EA/InstallMacOSX.dmg",
             "size": 4720237409
-          },
-          "note": "Apple 官方 dmg，内含 InstallMacOSX.pkg"
+          }
         }
       ]
     },
@@ -32,6 +34,7 @@
       "name": "OS X Mountain Lion",
       "major": "10.8",
       "accent": "#6b705c",
+      "legacyRecovery": false,
       "online": {
         "boardId": "Mac-7DF2A3B5E5D671ED",
         "mlb": "00000000000F65100",
@@ -42,13 +45,14 @@
           "id": "10.8.5",
           "version": "10.8.5",
           "build": "12F45",
+          "date": "",
           "latest": true,
+          "note": "Apple 官方 dmg",
           "offline": {
             "kind": "dmg",
             "url": "https://updates.cdn-apple.com/2021/macos/031-0627-20210614-90D11F33-1A65-42DD-BBEA-E1D9F43A6B3F/InstallMacOSX.dmg",
             "size": 4449317520
-          },
-          "note": "Apple 官方 dmg"
+          }
         }
       ]
     },
@@ -57,6 +61,7 @@
       "name": "OS X Mavericks",
       "major": "10.9",
       "accent": "#457b9d",
+      "legacyRecovery": false,
       "online": {
         "boardId": "Mac-F60DEB81FF30ACF6",
         "mlb": "00000000000FNN100",
@@ -67,6 +72,7 @@
           "id": "10.9.5",
           "version": "10.9.5",
           "build": "13F34",
+          "date": "",
           "latest": true,
           "note": "Apple 已下架，仅 App Store 历史渠道可获取"
         }
@@ -77,6 +83,7 @@
       "name": "OS X Yosemite",
       "major": "10.10",
       "accent": "#2a9d8f",
+      "legacyRecovery": false,
       "online": {
         "boardId": "Mac-E43C1C25D4880AD6",
         "mlb": "00000000000GDVW00",
@@ -87,13 +94,14 @@
           "id": "10.10.5",
           "version": "10.10.5",
           "build": "14F27",
+          "date": "",
           "latest": true,
+          "note": "Apple 官方 dmg",
           "offline": {
             "kind": "dmg",
             "url": "https://updates.cdn-apple.com/2019/cert/061-41343-20191023-02465f92-3ab5-4c92-bfe2-b725447a070d/InstallMacOSX.dmg",
             "size": 5718074248
-          },
-          "note": "Apple 官方 dmg"
+          }
         }
       ]
     },
@@ -102,6 +110,7 @@
       "name": "OS X El Capitan",
       "major": "10.11",
       "accent": "#5f7a8a",
+      "legacyRecovery": false,
       "online": {
         "boardId": "Mac-FFE5EF870D7BA81A",
         "mlb": "00000000000GQRX00",
@@ -112,13 +121,14 @@
           "id": "10.11.6",
           "version": "10.11.6",
           "build": "15G22010",
+          "date": "",
           "latest": true,
+          "note": "Apple 官方 dmg",
           "offline": {
             "kind": "dmg",
             "url": "https://updates.cdn-apple.com/2019/cert/061-41424-20191024-218af9ec-cf50-4516-9011-228c78eda3d2/InstallMacOSX.dmg",
             "size": 6204629298
-          },
-          "note": "Apple 官方 dmg"
+          }
         }
       ]
     },
@@ -127,6 +137,7 @@
       "name": "macOS Sierra",
       "major": "10.12",
       "accent": "#4a7c9b",
+      "legacyRecovery": false,
       "online": {
         "boardId": "Mac-77F17D7DA9285301",
         "mlb": "00000000000J0DX00",
@@ -137,13 +148,14 @@
           "id": "10.12.6",
           "version": "10.12.6",
           "build": "16G29",
+          "date": "",
           "latest": true,
+          "note": "Apple 官方 dmg",
           "offline": {
             "kind": "dmg",
             "url": "https://updates.cdn-apple.com/2019/cert/061-39476-20191023-48f365f4-0015-4c41-9f44-39d3d2aca067/InstallOS.dmg",
             "size": 5007882126
-          },
-          "note": "Apple 官方 dmg"
+          }
         }
       ]
     },
@@ -152,6 +164,7 @@
       "name": "macOS High Sierra",
       "major": "10.13",
       "accent": "#6a8caf",
+      "legacyRecovery": false,
       "online": {
         "boardId": "Mac-7BA5B2D9E42DDD94",
         "mlb": "00000000000J80300",
@@ -162,8 +175,11 @@
           "id": "10.13.6",
           "version": "10.13.6",
           "build": "17G14042",
+          "date": "",
           "latest": true,
+          "note": "Apple 无公开直链，离线安装包需 App Store",
           "recovery": {
+            "kind": "rdr-rar",
             "parts": [
               {
                 "name": "macOS-10.13.6-unactived.part1.rar",
@@ -175,10 +191,8 @@
                 "url": "https://shared.pika.net.cn/d/Sources/OSImages/MacOS/Rec-rdr/macOS-10.13.6-unactived/macOS-10.13.6-unactived.part2.rar",
                 "size": 1803139391
               }
-            ],
-            "kind": "rdr-rar"
-          },
-          "note": "Apple 无公开直链，离线安装包需 App Store"
+            ]
+          }
         }
       ]
     },
@@ -187,6 +201,7 @@
       "name": "macOS Mojave",
       "major": "10.14",
       "accent": "#3d405b",
+      "legacyRecovery": false,
       "online": {
         "boardId": "Mac-7BA5B2DFE22DDD8C",
         "mlb": "00000000000KXPG00",
@@ -197,18 +212,19 @@
           "id": "10.14.6",
           "version": "10.14.6",
           "build": "18G9323",
+          "date": "",
           "latest": true,
+          "note": "Apple 无公开直链，离线安装包需 App Store",
           "recovery": {
+            "kind": "rdr-rar",
             "parts": [
               {
                 "name": "macOS-10.14.6-unactived.rar",
                 "url": "https://shared.pika.net.cn/d/Sources/OSImages/MacOS/Rec-rdr/macOS-10.14.6-unactived/macOS-10.14.6-unactived.rar",
                 "size": 8488737452
               }
-            ],
-            "kind": "rdr-rar"
-          },
-          "note": "Apple 无公开直链，离线安装包需 App Store"
+            ]
+          }
         }
       ]
     },
@@ -217,6 +233,7 @@
       "name": "macOS Catalina",
       "major": "10.15",
       "accent": "#2d6a4f",
+      "legacyRecovery": false,
       "online": {
         "boardId": "Mac-CFF7D910A743CAAF",
         "mlb": "00000000000PHCD00",
@@ -227,8 +244,11 @@
           "id": "10.15.7",
           "version": "10.15.7",
           "build": "19H2026",
+          "date": "",
           "latest": true,
+          "note": "Apple 无公开直链，离线安装包需 App Store",
           "recovery": {
+            "kind": "rdr-rar",
             "parts": [
               {
                 "name": "macOS-10.15.7-unactived.part1.rar",
@@ -240,10 +260,8 @@
                 "url": "https://shared.pika.net.cn/d/Sources/OSImages/MacOS/Rec-rdr/macOS-10.15.7-unactived/macOS-10.15.7-unactived.part2.rar",
                 "size": 2484348519
               }
-            ],
-            "kind": "rdr-rar"
-          },
-          "note": "Apple 无公开直链，离线安装包需 App Store"
+            ]
+          }
         }
       ]
     },
@@ -252,6 +270,7 @@
       "name": "macOS Big Sur",
       "major": "11",
       "accent": "#1d3557",
+      "legacyRecovery": false,
       "online": {
         "boardId": "Mac-2BD1B31983FE1663",
         "mlb": "00000000000000000",
@@ -264,12 +283,14 @@
           "build": "20G1443",
           "date": "2026-02-02",
           "latest": true,
+          "note": "",
           "offline": {
             "kind": "pkg",
             "url": "https://swcdn.apple.com/content/downloads/10/18/047-32248-A_Y7S9K47C9M/rqg3zuwb6dkofsdilmz22awvxtq2sxwr15/InstallAssistant.pkg",
             "size": 12413681835
           },
           "recovery": {
+            "kind": "rdr-rar",
             "parts": [
               {
                 "name": "macOS Big Sur 11.7.11 (20G1443) 恢复版.part1.rar",
@@ -281,8 +302,7 @@
                 "url": "https://shared.pika.net.cn/d/Sources/OSImages/MacOS/Rec-rdr/macOS-11.7.11-unactived/macOS%20Big%20Sur%2011.7.11%20(20G1443)%20%E6%81%A2%E5%A4%8D%E7%89%88.part2.rar",
                 "size": 5960830832
               }
-            ],
-            "kind": "rdr-rar"
+            ]
           }
         },
         {
@@ -290,6 +310,8 @@
           "version": "11.7.10",
           "build": "20G1427",
           "date": "2023-08-11",
+          "latest": false,
+          "note": "",
           "offline": {
             "kind": "pkg",
             "url": "https://swcdn.apple.com/content/downloads/14/38/042-45246-A_NLFOFLCJFZ/jk992zbv98sdzz3rgc7mrccjl3l22ruk1c/InstallAssistant.pkg",
@@ -303,6 +325,7 @@
       "name": "macOS Monterey",
       "major": "12",
       "accent": "#264653",
+      "legacyRecovery": false,
       "online": {
         "boardId": "Mac-E43C1C25D4880AD6",
         "mlb": "00000000000000000",
@@ -313,13 +336,16 @@
           "id": "12.7.6",
           "version": "12.7.6",
           "build": "21H1320",
+          "date": "",
           "latest": true,
+          "note": "",
           "offline": {
             "kind": "pkg",
             "url": "https://swcdn.apple.com/content/downloads/24/16/062-40406-A_LQ4WW26M04/j7bl9ygay5prezturwh72ai10fvseh2uhw/InstallAssistant.pkg",
             "size": 12409187001
           },
           "recovery": {
+            "kind": "rdr-rar",
             "parts": [
               {
                 "name": "macOS Monterey 12.7.6 (21H1320) 恢复版.part1.rar",
@@ -331,14 +357,16 @@
                 "url": "https://shared.pika.net.cn/d/Sources/OSImages/MacOS/Rec-rdr/macOS-12.7.06-unactived/macOS%20Monterey%2012.7.6%20(21H1320)%20%E6%81%A2%E5%A4%8D%E7%89%88.part2.rar",
                 "size": 7753475629
               }
-            ],
-            "kind": "rdr-rar"
+            ]
           }
         },
         {
           "id": "12.7.6-21H1317",
           "version": "12.7.6",
           "build": "21H1317",
+          "date": "",
+          "latest": false,
+          "note": "",
           "offline": {
             "kind": "pkg",
             "url": "https://swcdn.apple.com/content/downloads/20/06/062-34032-A_4NQKPP7NYJ/rdsbqare86atoqg2lubskvr5tab2b49fsf/InstallAssistant.pkg",
@@ -352,6 +380,7 @@
       "name": "macOS Ventura",
       "major": "13",
       "accent": "#e76f51",
+      "legacyRecovery": false,
       "online": {
         "boardId": "Mac-B4831CEBD52A0C4C",
         "mlb": "00000000000000000",
@@ -359,37 +388,14 @@
       },
       "versions": [
         {
-          "id": "13.7.8",
-          "version": "13.7.8",
-          "build": "22H730",
-          "date": "2025-08-20",
-          "latest": true,
-          "offline": {
-            "kind": "pkg",
-            "url": "https://swcdn.apple.com/content/downloads/09/46/093-22004-A_QNZEDC334I/phigx2zvoggml6sh79my4y51fnvgy8hix4/InstallAssistant.pkg",
-            "size": 12205110942
-          },
-          "recovery": {
-            "parts": [
-              {
-                "name": "macOS Ventura 13.7.8 (22H730) 恢复版.part1.rar",
-                "url": "https://shared.pika.net.cn/d/Sources/OSImages/MacOS/Rec-rdr/macOS-13.7.08-unactived/macOS%20Ventura%2013.7.8%20(22H730)%20%E6%81%A2%E5%A4%8D%E7%89%88.part1.rar",
-                "size": 8588886016
-              },
-              {
-                "name": "macOS Ventura 13.7.8 (22H730) 恢复版.part2.rar",
-                "url": "https://shared.pika.net.cn/d/Sources/OSImages/MacOS/Rec-rdr/macOS-13.7.08-unactived/macOS%20Ventura%2013.7.8%20(22H730)%20%E6%81%A2%E5%A4%8D%E7%89%88.part2.rar",
-                "size": 4146068978
-              }
-            ],
-            "kind": "rdr-rar"
-          }
-        },
-        {
           "id": "13.7.8-avx2",
           "version": "13.7.8 AVX2 补丁",
           "build": "22H730",
+          "date": "",
+          "latest": false,
+          "note": "",
           "recovery": {
+            "kind": "rdr-rar",
             "parts": [
               {
                 "name": "macOS Ventura 13.7.8 (22H730) 恢复版 AVX2补丁.part1.rar",
@@ -401,8 +407,35 @@
                 "url": "https://shared.pika.net.cn/d/Sources/OSImages/MacOS/Rec-rdr/macOS-13.7.08-unactived-AVX2Patch/macOS%20Ventura%2013.7.8%20(22H730)%20%E6%81%A2%E5%A4%8D%E7%89%88%20AVX2%E8%A1%A5%E4%B8%81.part2.rar",
                 "size": 4491531278
               }
-            ],
-            "kind": "rdr-rar"
+            ]
+          }
+        },
+        {
+          "id": "13.7.8",
+          "version": "13.7.8",
+          "build": "22H730",
+          "date": "2025-08-20",
+          "latest": true,
+          "note": "",
+          "offline": {
+            "kind": "pkg",
+            "url": "https://swcdn.apple.com/content/downloads/09/46/093-22004-A_QNZEDC334I/phigx2zvoggml6sh79my4y51fnvgy8hix4/InstallAssistant.pkg",
+            "size": 12205110942
+          },
+          "recovery": {
+            "kind": "rdr-rar",
+            "parts": [
+              {
+                "name": "macOS Ventura 13.7.8 (22H730) 恢复版.part1.rar",
+                "url": "https://shared.pika.net.cn/d/Sources/OSImages/MacOS/Rec-rdr/macOS-13.7.08-unactived/macOS%20Ventura%2013.7.8%20(22H730)%20%E6%81%A2%E5%A4%8D%E7%89%88.part1.rar",
+                "size": 8588886016
+              },
+              {
+                "name": "macOS Ventura 13.7.8 (22H730) 恢复版.part2.rar",
+                "url": "https://shared.pika.net.cn/d/Sources/OSImages/MacOS/Rec-rdr/macOS-13.7.08-unactived/macOS%20Ventura%2013.7.8%20(22H730)%20%E6%81%A2%E5%A4%8D%E7%89%88.part2.rar",
+                "size": 4146068978
+              }
+            ]
           }
         }
       ]
@@ -425,6 +458,7 @@
           "build": "23J631",
           "date": "2026-08-06",
           "latest": true,
+          "note": "",
           "offline": {
             "kind": "pkg",
             "url": "https://swcdn.apple.com/content/downloads/13/30/140-88558-A_TN3FIE7J63/p61cqj3ktmcqilz3q64ls4ekp1os9c8qbp/InstallAssistant.pkg",
@@ -432,30 +466,14 @@
           }
         },
         {
-          "id": "14.8.5",
-          "version": "14.8.5",
-          "build": "23J423",
-          "recovery": {
-            "parts": [
-              {
-                "name": "macOS Sonoma 14.8.5 (23J423) 恢复版.part1.rar",
-                "url": "https://shared.pika.net.cn/d/Sources/OSImages/MacOS/Rec-rdr/macOS-14.8.05-unactived/macOS%20Sonoma%2014.8.5%20(23J423)%20%E6%81%A2%E5%A4%8D%E7%89%88.part1.rar",
-                "size": 8588886016
-              },
-              {
-                "name": "macOS Sonoma 14.8.5 (23J423) 恢复版.part2.rar",
-                "url": "https://shared.pika.net.cn/d/Sources/OSImages/MacOS/Rec-rdr/macOS-14.8.05-unactived/macOS%20Sonoma%2014.8.5%20(23J423)%20%E6%81%A2%E5%A4%8D%E7%89%88.part2.rar",
-                "size": 3086668242
-              }
-            ],
-            "kind": "rdr-rar"
-          }
-        },
-        {
           "id": "14.8.5-avx2",
           "version": "14.8.5 AVX2 补丁",
           "build": "23J423",
+          "date": "",
+          "latest": false,
+          "note": "",
           "recovery": {
+            "kind": "rdr-rar",
             "parts": [
               {
                 "name": "macOS Sonoma 14.8.5 (23J423) 恢复版 AVX2补丁.part1.rar",
@@ -467,8 +485,30 @@
                 "url": "https://shared.pika.net.cn/d/Sources/OSImages/MacOS/Rec-rdr/macOS-14.8.05-unactived-AVX2Patch/macOS%20Sonoma%2014.8.5%20(23J423)%20%E6%81%A2%E5%A4%8D%E7%89%88%20AVX2%E8%A1%A5%E4%B8%81.part2.rar",
                 "size": 6055747844
               }
-            ],
-            "kind": "rdr-rar"
+            ]
+          }
+        },
+        {
+          "id": "14.8.5",
+          "version": "14.8.5",
+          "build": "23J423",
+          "date": "",
+          "latest": false,
+          "note": "",
+          "recovery": {
+            "kind": "rdr-rar",
+            "parts": [
+              {
+                "name": "macOS Sonoma 14.8.5 (23J423) 恢复版.part1.rar",
+                "url": "https://shared.pika.net.cn/d/Sources/OSImages/MacOS/Rec-rdr/macOS-14.8.05-unactived/macOS%20Sonoma%2014.8.5%20(23J423)%20%E6%81%A2%E5%A4%8D%E7%89%88.part1.rar",
+                "size": 8588886016
+              },
+              {
+                "name": "macOS Sonoma 14.8.5 (23J423) 恢复版.part2.rar",
+                "url": "https://shared.pika.net.cn/d/Sources/OSImages/MacOS/Rec-rdr/macOS-14.8.05-unactived/macOS%20Sonoma%2014.8.5%20(23J423)%20%E6%81%A2%E5%A4%8D%E7%89%88.part2.rar",
+                "size": 3086668242
+              }
+            ]
           }
         }
       ]
@@ -491,6 +531,7 @@
           "build": "24H241",
           "date": "2026-11-09",
           "latest": true,
+          "note": "",
           "offline": {
             "kind": "pkg",
             "url": "https://swcdn.apple.com/content/downloads/35/30/142-54123-A_L1FDSOKH17/4v632s6ip8ranyhu7hc09akv6d5239x9tq/InstallAssistant.pkg",
@@ -502,6 +543,8 @@
           "version": "15.8.2",
           "build": "24H232",
           "date": "2026-10-16",
+          "latest": false,
+          "note": "",
           "offline": {
             "kind": "pkg",
             "url": "https://swcdn.apple.com/content/downloads/31/10/142-50013-A_0GMSQ8FVZX/kpmee5466o6dmojjdqw34x6ckj6b332of6/InstallAssistant.pkg",
@@ -509,30 +552,14 @@
           }
         },
         {
-          "id": "15.7.5",
-          "version": "15.7.5",
-          "build": "24G624",
-          "recovery": {
-            "parts": [
-              {
-                "name": "macOS Sequoia 15.7.5 (24G624) 恢复版.part1.rar",
-                "url": "https://shared.pika.net.cn/d/Sources/OSImages/MacOS/Rec-rdr/macOS-15.7.05-unactived/macOS%20Sequoia%2015.7.5%20(24G624)%20%E6%81%A2%E5%A4%8D%E7%89%88.part1.rar",
-                "size": 8588886016
-              },
-              {
-                "name": "macOS Sequoia 15.7.5 (24G624) 恢复版.part2.rar",
-                "url": "https://shared.pika.net.cn/d/Sources/OSImages/MacOS/Rec-rdr/macOS-15.7.05-unactived/macOS%20Sequoia%2015.7.5%20(24G624)%20%E6%81%A2%E5%A4%8D%E7%89%88.part2.rar",
-                "size": 4542436284
-              }
-            ],
-            "kind": "rdr-rar"
-          }
-        },
-        {
           "id": "15.7.5-avx2",
           "version": "15.7.5 AVX2 补丁",
           "build": "24G624",
+          "date": "",
+          "latest": false,
+          "note": "",
           "recovery": {
+            "kind": "rdr-rar",
             "parts": [
               {
                 "name": "macOS Sequoia 15.7.5 (24G624) 恢复版 AVX2补丁.part1.rar",
@@ -544,8 +571,30 @@
                 "url": "https://shared.pika.net.cn/d/Sources/OSImages/MacOS/Rec-rdr/macOS-15.7.05-unactived-AVX2Patch/macOS%20Sequoia%2015.7.5%20(24G624)%20%E6%81%A2%E5%A4%8D%E7%89%88%20AVX2%E8%A1%A5%E4%B8%81.part2.rar",
                 "size": 8089485024
               }
-            ],
-            "kind": "rdr-rar"
+            ]
+          }
+        },
+        {
+          "id": "15.7.5",
+          "version": "15.7.5",
+          "build": "24G624",
+          "date": "",
+          "latest": false,
+          "note": "",
+          "recovery": {
+            "kind": "rdr-rar",
+            "parts": [
+              {
+                "name": "macOS Sequoia 15.7.5 (24G624) 恢复版.part1.rar",
+                "url": "https://shared.pika.net.cn/d/Sources/OSImages/MacOS/Rec-rdr/macOS-15.7.05-unactived/macOS%20Sequoia%2015.7.5%20(24G624)%20%E6%81%A2%E5%A4%8D%E7%89%88.part1.rar",
+                "size": 8588886016
+              },
+              {
+                "name": "macOS Sequoia 15.7.5 (24G624) 恢复版.part2.rar",
+                "url": "https://shared.pika.net.cn/d/Sources/OSImages/MacOS/Rec-rdr/macOS-15.7.05-unactived/macOS%20Sequoia%2015.7.5%20(24G624)%20%E6%81%A2%E5%A4%8D%E7%89%88.part2.rar",
+                "size": 4542436284
+              }
+            ]
           }
         }
       ]
@@ -568,6 +617,7 @@
           "build": "25G342",
           "date": "2026-11-09",
           "latest": true,
+          "note": "",
           "offline": {
             "kind": "pkg",
             "url": "https://swcdn.apple.com/content/downloads/02/21/142-54128-A_OWMUBNYT6S/xlorkwl2msc8dgn34ayr8dk2jm8xka68z3/InstallAssistant.pkg",
@@ -579,6 +629,8 @@
           "version": "26.7.2",
           "build": "25G332",
           "date": "2026-10-26",
+          "latest": false,
+          "note": "",
           "offline": {
             "kind": "pkg",
             "url": "https://swcdn.apple.com/content/downloads/38/31/142-50020-A_7SHECS0ACF/ncy3h2j7nwse4aoz0rjot59fp0z9s4yf3o/InstallAssistant.pkg",
@@ -586,30 +638,14 @@
           }
         },
         {
-          "id": "26.4",
-          "version": "26.4",
-          "build": "25E246",
-          "recovery": {
-            "parts": [
-              {
-                "name": "macOS Tahoe 26.4 (25E246) 恢复版.part1.rar",
-                "url": "https://shared.pika.net.cn/d/Sources/OSImages/MacOS/Rec-rdr/macOS-26.4.00-unactived/macOS%20Tahoe%2026.4%20(25E246)%20%E6%81%A2%E5%A4%8D%E7%89%88.part1.rar",
-                "size": 8588886016
-              },
-              {
-                "name": "macOS Tahoe 26.4 (25E246) 恢复版.part2.rar",
-                "url": "https://shared.pika.net.cn/d/Sources/OSImages/MacOS/Rec-rdr/macOS-26.4.00-unactived/macOS%20Tahoe%2026.4%20(25E246)%20%E6%81%A2%E5%A4%8D%E7%89%88.part2.rar",
-                "size": 6047738748
-              }
-            ],
-            "kind": "rdr-rar"
-          }
-        },
-        {
           "id": "26.4-avx2",
           "version": "26.4 AVX2 补丁",
           "build": "25E246",
+          "date": "",
+          "latest": false,
+          "note": "",
           "recovery": {
+            "kind": "rdr-rar",
             "parts": [
               {
                 "name": "macOS Tahoe 26.4 (25E246) 恢复版 AVX2补丁.part1.rar",
@@ -626,8 +662,30 @@
                 "url": "https://shared.pika.net.cn/d/Sources/OSImages/MacOS/Rec-rdr/macOS-26.4.00-unactived-AVX2Patch/macOS%20Tahoe%2026.4%20(25E246)%20%E6%81%A2%E5%A4%8D%E7%89%88%20AVX2%E8%A1%A5%E4%B8%81.part3.rar",
                 "size": 1602921850
               }
-            ],
-            "kind": "rdr-rar"
+            ]
+          }
+        },
+        {
+          "id": "26.4",
+          "version": "26.4",
+          "build": "25E246",
+          "date": "",
+          "latest": false,
+          "note": "",
+          "recovery": {
+            "kind": "rdr-rar",
+            "parts": [
+              {
+                "name": "macOS Tahoe 26.4 (25E246) 恢复版.part1.rar",
+                "url": "https://shared.pika.net.cn/d/Sources/OSImages/MacOS/Rec-rdr/macOS-26.4.00-unactived/macOS%20Tahoe%2026.4%20(25E246)%20%E6%81%A2%E5%A4%8D%E7%89%88.part1.rar",
+                "size": 8588886016
+              },
+              {
+                "name": "macOS Tahoe 26.4 (25E246) 恢复版.part2.rar",
+                "url": "https://shared.pika.net.cn/d/Sources/OSImages/MacOS/Rec-rdr/macOS-26.4.00-unactived/macOS%20Tahoe%2026.4%20(25E246)%20%E6%81%A2%E5%A4%8D%E7%89%88.part2.rar",
+                "size": 6047738748
+              }
+            ]
           }
         }
       ]
