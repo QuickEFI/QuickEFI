@@ -144,7 +144,7 @@ const NavGroup virtualNavGroup = NavGroup(
   entries: [
     NavEntry(
       path: '/tools/reims',
-      title: 'Reims-Go',
+      title: 'ReimsApp',
       icon: FluentIcons.virtual_network,
       section: NavSection.virtualization,
       shortTitle: 'Reims',
