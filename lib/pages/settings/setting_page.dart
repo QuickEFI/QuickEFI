@@ -222,7 +222,7 @@ class _SettingPageState extends State<SettingPage> {
         value: appTheme.imageIndexUrl,
         snippet: 'schema=1，releases[] 结构。镜像下载页按主版本展开，'
             '每个子版本提供在线 REC / 离线安装包 / 恢复版三类来源；'
-            '留空时使用 QuickEFI-RES 的 releases.json，离线回退到内置索引。',
+            '留空时使用 efires.opkg.cn 的 releases.json，离线回退到内置索引。',
         onSave: (url) => appTheme.imageIndexUrl = url,
         onTest: (url) async {
           final index = await MacOsIndexService.fetchRemote(

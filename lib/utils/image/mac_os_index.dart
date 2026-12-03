@@ -226,11 +226,11 @@ class MacOsIndexService {
 
   static const String builtinAsset = 'assets/macos/releases.json';
 
-  static const String defaultUrl =
-      'https://raw.githubusercontent.com/QuickEFI/QuickEFI-RES/main/docs/public/data/releases.json';
+  static const String defaultUrl = 'https://efires.opkg.cn/data/releases.json';
 
   static const List<String> mirrors = <String>[
     defaultUrl,
+    'https://raw.githubusercontent.com/QuickEFI/QuickEFI-RES/main/docs/public/data/releases.json',
     'https://quickefi.github.io/QuickEFI-RES/data/releases.json',
   ];
 
