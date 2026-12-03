@@ -1029,7 +1029,7 @@ class _ImagesPageState extends State<ImagesPage>
 
     final controls = <Widget>[
       SizedBox(
-        width: 168,
+        width: 160,
         child: _buildDropdown<_MacSourceType>(
           key: ValueKey('type-${release.id}-${type?.name}'),
           value: type,
@@ -1050,7 +1050,7 @@ class _ImagesPageState extends State<ImagesPage>
         ),
       ),
       SizedBox(
-        width: 118,
+        width: 108,
         child: _buildDropdown<String>(
           key: ValueKey('format-${release.id}-$format'),
           value: type == null ? null : format,
@@ -1074,7 +1074,7 @@ class _ImagesPageState extends State<ImagesPage>
         ),
       ),
       SizedBox(
-        width: 196,
+        width: 178,
         child: _buildDropdown<String>(
           key: ValueKey('version-${release.id}-${selected?.id}'),
           value: selected?.id,
@@ -1118,7 +1118,7 @@ class _ImagesPageState extends State<ImagesPage>
         ),
       ),
       SizedBox(
-        width: 92,
+        width: 80,
         child: Text(
           sizeText,
           maxLines: 1,
