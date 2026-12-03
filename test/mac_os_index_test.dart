@@ -52,4 +52,81 @@ void main() {
       containsAll(<String>['14', '15', '26']),
     );
   });
+
+  test('拆分索引合并在线/离线/恢复版并保留回退地址', () {
+    final index = MacOsIndex.fromSplit(
+      pkg: {
+        'catalog': [
+          {
+            'release': 'demo',
+            'name': 'Demo',
+            'major': '26',
+            'versions': [
+              {
+                'id': '26.1',
+                'version': '26.1',
+                'build': 'A1',
+                'latest': true,
+                'kind': 'pkg',
+                'url': 'https://res/dl/pkg/demo/26.1',
+                'origin': 'https://upstream/26.1.pkg',
+                'size': 100,
+              },
+            ],
+          },
+        ],
+      },
+      rec: {
+        'entries': [
+          {
+            'release': 'demo',
+            'name': 'Demo',
+            'major': '26',
+            'boardId': 'Mac-DEMO',
+            'mlb': 'MLB-DEMO',
+            'osType': 'latest',
+          },
+        ],
+      },
+      rdr: {
+        'catalog': [
+          {
+            'release': 'demo',
+            'name': 'Demo',
+            'major': '26',
+            'versions': [
+              {
+                'id': '26.1',
+                'version': '26.1',
+                'parts': [
+                  {
+                    'name': 'p1.rar',
+                    'url': 'https://res/dl/rdr/demo/26.1/1',
+                    'origin': 'https://upstream/p1.rar',
+                    'size': 30,
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    );
+
+    expect(index.releases, hasLength(1));
+    final release = index.releases.single;
+    expect(release.online?.boardId, 'Mac-DEMO');
+    expect(release.online?.isLatest, isTrue);
+    expect(release.versions, hasLength(1));
+    final version = release.versions.single;
+    expect(version.latest, isTrue);
+    expect(version.offline?.urls, [
+      'https://res/dl/pkg/demo/26.1',
+      'https://upstream/26.1.pkg',
+    ]);
+    expect(version.recovery?.parts.single.urls, [
+      'https://res/dl/rdr/demo/26.1/1',
+      'https://upstream/p1.rar',
+    ]);
+  });
 }
