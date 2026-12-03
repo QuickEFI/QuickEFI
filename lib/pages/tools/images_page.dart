@@ -42,8 +42,9 @@ class _ImagesPageState extends State<ImagesPage>
   bool _loadingIndex = false;
   String? _indexError;
   String _macQuery = '';
-  final Set<String> _expandedReleases = <String>{};
   final Map<String, String> _selectedVersions = <String, String>{};
+  final Map<String, _MacSourceType> _sourceTypes = <String, _MacSourceType>{};
+  bool _showLegacy = false;
   String? _busyAction;
   double? _busyProgress;
   String _busyStage = '';
@@ -148,9 +149,6 @@ class _ImagesPageState extends State<ImagesPage>
       if (!mounted) return;
       setState(() {
         _osIndex = index;
-        if (_expandedReleases.isEmpty && index.releases.isNotEmpty) {
-          _expandedReleases.add(index.releases.last.id);
-        }
         for (final release in index.releases) {
           _selectedVersions.putIfAbsent(
             release.id,
@@ -728,7 +726,7 @@ class _ImagesPageState extends State<ImagesPage>
     final palette = AppPalette.of(context);
     final index = _osIndex;
     final query = _macQuery.trim().toLowerCase();
-    final releases =
+    final allReleases =
         (index?.releases ?? const <MacOsRelease>[]).where((release) {
       if (query.isEmpty) return true;
       if (release.name.toLowerCase().contains(query)) return true;
@@ -738,7 +736,15 @@ class _ImagesPageState extends State<ImagesPage>
             version.version.contains(query) ||
             version.build.toLowerCase().contains(query),
       );
-    }).toList();
+    }).toList()
+          ..sort(
+            (a, b) => _majorNumberOf(b).compareTo(_majorNumberOf(a)),
+          );
+    final releases =
+        allReleases.where((release) => _majorNumberOf(release) >= 11).toList();
+    final legacyReleases =
+        allReleases.where((release) => _majorNumberOf(release) < 11).toList();
+    final showLegacy = _showLegacy || query.isNotEmpty;
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(
@@ -893,15 +899,40 @@ class _ImagesPageState extends State<ImagesPage>
                       ),
                     ],
                   )
-                else
+                else ...[
                   for (final release in releases) ...[
-                    _buildReleaseCard(
-                      context,
-                      release,
-                      forceExpanded: query.isNotEmpty,
-                    ),
+                    _buildReleaseCard(context, release),
                     const SizedBox(height: AppSpacing.sm),
                   ],
+                  if (legacyReleases.isNotEmpty && !showLegacy) ...[
+                    const SizedBox(height: AppSpacing.xs),
+                    Center(
+                      child: OutlinedButton.icon(
+                        onPressed: () => setState(() => _showLegacy = true),
+                        icon: const Icon(Icons.expand_more_rounded, size: 18),
+                        label: Text(
+                          '显示 macOS 11 以前的旧版本（${legacyReleases.length}）',
+                        ),
+                      ),
+                    ),
+                  ],
+                  if (legacyReleases.isNotEmpty && showLegacy) ...[
+                    const SizedBox(height: AppSpacing.md),
+                    AppSectionLabel('macOS 11 以前的旧版本'),
+                    for (final release in legacyReleases) ...[
+                      _buildReleaseCard(context, release),
+                      const SizedBox(height: AppSpacing.sm),
+                    ],
+                    if (query.isEmpty)
+                      Center(
+                        child: TextButton.icon(
+                          onPressed: () => setState(() => _showLegacy = false),
+                          icon: const Icon(Icons.expand_less_rounded, size: 18),
+                          label: const Text('收起旧版本'),
+                        ),
+                      ),
+                  ],
+                ],
                 const SizedBox(height: AppSpacing.sm),
                 Text(
                   '在线恢复 = macrecovery 直接从 Apple 下载 Recovery；'
@@ -920,17 +951,202 @@ class _ImagesPageState extends State<ImagesPage>
     );
   }
 
-  Widget _buildReleaseCard(
-    BuildContext context,
-    MacOsRelease release, {
-    required bool forceExpanded,
-  }) {
+  static int _majorNumberOf(MacOsRelease release) {
+    return int.tryParse(release.major.split('.').first) ?? 0;
+  }
+
+  static int _compareVersions(MacOsVersion a, MacOsVersion b) {
+    final left = a.version.split('.').map(int.tryParse).toList();
+    final right = b.version.split('.').map(int.tryParse).toList();
+    for (var i = 0; i < left.length && i < right.length; i++) {
+      final diff = (right[i] ?? 0).compareTo(left[i] ?? 0);
+      if (diff != 0) return diff;
+    }
+    return b.version.compareTo(a.version);
+  }
+
+  List<_MacSourceType> _availableTypes(
+    MacOsRelease release,
+    MacOsVersion? version,
+  ) {
+    return [
+      if (release.online != null) _MacSourceType.online,
+      if (version?.offline != null) _MacSourceType.offline,
+      if (version?.recovery?.parts.isNotEmpty == true) _MacSourceType.recovery,
+    ];
+  }
+
+  Future<void> _downloadSelected(
+    MacOsRelease release,
+    MacOsVersion version,
+    _MacSourceType type,
+  ) async {
+    switch (type) {
+      case _MacSourceType.online:
+        return _downloadOnline(release, version);
+      case _MacSourceType.offline:
+        return _downloadOffline(release, version);
+      case _MacSourceType.recovery:
+        return _downloadRdr(release, version);
+    }
+  }
+
+  Widget _buildReleaseCard(BuildContext context, MacOsRelease release) {
     final theme = Theme.of(context);
     final palette = AppPalette.of(context);
-    final expanded = forceExpanded || _expandedReleases.contains(release.id);
-    final selected = _selectedVersionOf(release);
+    final versions = List<MacOsVersion>.from(release.versions)
+      ..sort(_compareVersions);
+    final selected = _selectedVersionOf(release) ??
+        (versions.isEmpty ? null : versions.first);
     final accent = _parseAccent(release.accent) ?? palette.accent;
+    final types = _availableTypes(release, selected);
+    final storedType = _sourceTypes[release.id];
+    final type = types.contains(storedType) ? storedType! : types.firstOrNull;
+    final offline = selected?.offline;
+    final recovery = selected?.recovery;
+    final format = switch (type) {
+      _MacSourceType.offline => offline?.kind.label ?? 'PKG',
+      _MacSourceType.recovery => 'RDR',
+      _MacSourceType.online => 'REC',
+      null => '—',
+    };
+    final sizeBytes = switch (type) {
+      _MacSourceType.offline => offline?.size ?? 0,
+      _MacSourceType.recovery => recovery?.totalSize ?? 0,
+      _ => 0,
+    };
+    final sizeText = switch (type) {
+      _MacSourceType.online => 'Apple 在线',
+      null => '—',
+      _ => _formatBytes(sizeBytes),
+    };
+    final busyKey = selected == null || type == null
+        ? ''
+        : _actionKey(release.id, selected.id, type.name);
+    final busy = busyKey.isNotEmpty && _busyAction == busyKey;
+    final anyBusy = _busyAction != null;
     final latest = release.defaultVersion;
+
+    final controls = <Widget>[
+      SizedBox(
+        width: 168,
+        child: _buildDropdown<_MacSourceType>(
+          key: ValueKey('type-${release.id}-${type?.name}'),
+          value: type,
+          hint: '下载类型',
+          items: [
+            for (final item in types)
+              DropdownMenuItem(
+                value: item,
+                child: _dropdownLabel(item.icon, item.label),
+              ),
+          ],
+          onChanged: anyBusy
+              ? null
+              : (value) {
+                  if (value == null) return;
+                  setState(() => _sourceTypes[release.id] = value);
+                },
+        ),
+      ),
+      SizedBox(
+        width: 118,
+        child: _buildDropdown<String>(
+          key: ValueKey('format-${release.id}-$format'),
+          value: type == null ? null : format,
+          hint: '格式',
+          items: type == null
+              ? const []
+              : [
+                  DropdownMenuItem(
+                    value: format,
+                    child: _dropdownLabel(
+                      type == _MacSourceType.offline
+                          ? Icons.inventory_2_outlined
+                          : type == _MacSourceType.recovery
+                              ? Icons.archive_outlined
+                              : Icons.cloud_download_rounded,
+                      format,
+                    ),
+                  ),
+                ],
+          onChanged: null,
+        ),
+      ),
+      SizedBox(
+        width: 196,
+        child: _buildDropdown<String>(
+          key: ValueKey('version-${release.id}-${selected?.id}'),
+          value: selected?.id,
+          hint: '版本',
+          items: [
+            for (final version in versions)
+              DropdownMenuItem(
+                value: version.id,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.tag_rounded, size: 14),
+                    const SizedBox(width: 4),
+                    Flexible(
+                      child: Text(
+                        version.build.isEmpty
+                            ? version.version
+                            : '${version.version} (${version.build})',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    if (version.latest) ...[
+                      const SizedBox(width: 4),
+                      const Icon(
+                        Icons.star_rounded,
+                        size: 14,
+                        color: Colors.amber,
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+          ],
+          onChanged: anyBusy
+              ? null
+              : (value) {
+                  if (value == null) return;
+                  setState(() => _selectedVersions[release.id] = value);
+                },
+        ),
+      ),
+      SizedBox(
+        width: 92,
+        child: Text(
+          sizeText,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          textAlign: TextAlign.right,
+          style: theme.textTheme.labelSmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+      ),
+      FilledButton.icon(
+        onPressed: busy || anyBusy || selected == null || type == null
+            ? null
+            : () => _downloadSelected(release, selected, type),
+        icon: busy
+            ? const SizedBox(
+                width: 14,
+                height: 14,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            : const Icon(Icons.download_rounded, size: 16),
+        label: Text(busy ? '下载中' : '下载'),
+        style: FilledButton.styleFrom(
+          visualDensity: VisualDensity.compact,
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        ),
+      ),
+    ];
 
     return Container(
       decoration: BoxDecoration(
@@ -939,253 +1155,149 @@ class _ImagesPageState extends State<ImagesPage>
         border: Border.all(color: palette.hairline),
       ),
       clipBehavior: Clip.antiAlias,
-      child: Column(
-        children: [
-          InkWell(
-            onTap: forceExpanded
-                ? null
-                : () => setState(() {
-                      if (!_expandedReleases.remove(release.id)) {
-                        _expandedReleases.add(release.id);
-                      }
-                    }),
-            child: Padding(
-              padding: const EdgeInsets.all(AppSpacing.md),
-              child: Row(
-                children: [
-                  _MacVersionBadge(label: release.major, accent: accent),
-                  const SizedBox(width: AppSpacing.md),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Flexible(
-                              child: Text(
-                                release.name,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.titleSmall?.copyWith(
-                                  fontWeight: FontWeight.w600,
-                                ),
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.md),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final compact = constraints.maxWidth < 980;
+            final info = Row(
+              children: [
+                _MacVersionBadge(label: release.major, accent: accent),
+                const SizedBox(width: AppSpacing.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              release.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.titleSmall?.copyWith(
+                                fontWeight: FontWeight.w600,
                               ),
                             ),
-                            if (latest != null) ...[
-                              const SizedBox(width: AppSpacing.xs),
-                              AppPill(latest.version, tone: AppTone.success),
-                            ],
-                          ],
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          '${release.major} · ${release.versions.length} 个子版本 · '
-                          '已选 ${selected?.version ?? '—'}'
-                          '${selected != null && selected.build.isNotEmpty ? '（${selected.build}）' : ''}'
-                          '${release.legacyRecovery ? ' · 需旧版 Recovery' : ''}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
                           ),
+                          if (latest != null) ...[
+                            const SizedBox(width: AppSpacing.xs),
+                            AppPill(latest.version, tone: AppTone.success),
+                          ],
+                          if (release.legacyRecovery) ...[
+                            const SizedBox(width: AppSpacing.xs),
+                            const AppPill(
+                              '旧版 Recovery',
+                              tone: AppTone.warning,
+                              icon: Icons.info_outline_rounded,
+                            ),
+                          ],
+                        ],
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        '${release.major} · ${release.versions.length} 个子版本 · '
+                        '已选 ${selected?.version ?? '—'}'
+                        '${selected != null && selected.build.isNotEmpty ? '（${selected.build}）' : ''}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
                         ),
-                      ],
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            );
+
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (compact) ...[
+                  info,
+                  const SizedBox(height: AppSpacing.sm),
+                  Wrap(
+                    spacing: AppSpacing.sm,
+                    runSpacing: AppSpacing.sm,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: controls,
+                  ),
+                ] else
+                  Row(
+                    children: [
+                      Expanded(flex: 4, child: info),
+                      const SizedBox(width: AppSpacing.md),
+                      Expanded(
+                        flex: 6,
+                        child: Wrap(
+                          spacing: AppSpacing.sm,
+                          runSpacing: AppSpacing.xs,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          alignment: WrapAlignment.end,
+                          children: controls,
+                        ),
+                      ),
+                    ],
+                  ),
+                if (busy) ...[
+                  const SizedBox(height: AppSpacing.sm),
+                  LinearProgressIndicator(value: _busyProgress, minHeight: 3),
+                  const SizedBox(height: 4),
+                  Text(
+                    _busyStage.isEmpty ? '处理中…' : _busyStage,
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
                     ),
                   ),
-                  if (release.legacyRecovery &&
-                      MediaQuery.sizeOf(context).width >= 900) ...[
-                    const AppPill(
-                      '需旧版 Recovery',
-                      tone: AppTone.warning,
-                      icon: Icons.info_outline_rounded,
-                    ),
-                    const SizedBox(width: AppSpacing.sm),
-                  ],
-                  Icon(
-                    expanded
-                        ? Icons.expand_less_rounded
-                        : Icons.expand_more_rounded,
-                    size: 20,
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
                 ],
-              ),
-            ),
-          ),
-          if (expanded) ...[
-            Divider(height: 1, color: palette.hairline),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.md,
-                AppSpacing.xs,
-                AppSpacing.md,
-                AppSpacing.sm,
-              ),
-              child: Column(
-                children: [
-                  for (final version in release.versions)
-                    _buildVersionRow(
-                      context,
-                      release,
-                      version,
-                      selected?.id == version.id,
-                    ),
-                ],
-              ),
-            ),
-          ],
-        ],
+              ],
+            );
+          },
+        ),
       ),
     );
   }
 
-  Widget _buildVersionRow(
-    BuildContext context,
-    MacOsRelease release,
-    MacOsVersion version,
-    bool selected,
-  ) {
-    final theme = Theme.of(context);
-    final palette = AppPalette.of(context);
-    final online = release.online;
-    final offline = version.offline;
-    final recovery = version.recovery;
-    final onlineKey = _actionKey(release.id, version.id, 'online');
-    final offlineKey = _actionKey(release.id, version.id, 'offline');
-    final rdrKey = _actionKey(release.id, version.id, 'recovery');
-    final busy = _busyAction == onlineKey ||
-        _busyAction == offlineKey ||
-        _busyAction == rdrKey;
-    final muted = theme.colorScheme.onSurfaceVariant;
+  Widget _buildDropdown<T>({
+    required Key key,
+    required T? value,
+    required String hint,
+    required List<DropdownMenuItem<T>> items,
+    required ValueChanged<T?>? onChanged,
+  }) {
+    return DropdownButtonFormField<T>(
+      key: key,
+      initialValue: value,
+      hint: Text(hint),
+      isDense: true,
+      isExpanded: true,
+      icon: const Icon(Icons.keyboard_arrow_down_rounded, size: 18),
+      decoration: const InputDecoration(
+        isDense: true,
+        contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+        border: OutlineInputBorder(),
+      ),
+      items: items,
+      onChanged: onChanged,
+    );
+  }
 
-    return InkWell(
-      onTap: () => setState(() => _selectedVersions[release.id] = version.id),
-      borderRadius: BorderRadius.circular(AppRadius.sm),
-      child: Container(
-        margin: const EdgeInsets.symmetric(vertical: 3),
-        padding: const EdgeInsets.all(AppSpacing.sm),
-        decoration: BoxDecoration(
-          color: selected ? palette.soft(palette.accent) : Colors.transparent,
-          borderRadius: BorderRadius.circular(AppRadius.sm),
-          border: Border.all(
-            color: selected
-                ? palette.accent.withValues(alpha: 0.35)
-                : Colors.transparent,
+  Widget _dropdownLabel(IconData icon, String label) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 15),
+        const SizedBox(width: 6),
+        Flexible(
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
           ),
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Wrap(
-              spacing: AppSpacing.xs,
-              runSpacing: 2,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                Icon(
-                  selected
-                      ? Icons.radio_button_checked_rounded
-                      : Icons.radio_button_unchecked_rounded,
-                  size: 16,
-                  color: selected ? palette.accent : muted,
-                ),
-                Text(
-                  version.version,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                if (version.build.isNotEmpty)
-                  Text(
-                    version.build,
-                    style: monoStyle(context).copyWith(color: muted),
-                  ),
-                if (version.latest) const AppPill('最新', tone: AppTone.accent),
-                if (version.date.isNotEmpty)
-                  Text(
-                    version.date,
-                    style: theme.textTheme.labelSmall?.copyWith(color: muted),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 6),
-            Wrap(
-              spacing: AppSpacing.xs,
-              runSpacing: AppSpacing.xs,
-              children: [
-                _SourceAction(
-                  icon: Icons.cloud_download_rounded,
-                  label: '在线恢复（REC）',
-                  tooltip: online == null
-                      ? '该主版本没有可用的 macrecovery 参数'
-                      : '通过 macrecovery 从 Apple 下载 ${release.name} 恢复镜像',
-                  onPressed: online == null || _busyAction != null
-                      ? null
-                      : () => _downloadOnline(release, version),
-                ),
-                _SourceAction(
-                  icon: Icons.inventory_2_outlined,
-                  label: offline == null
-                      ? '离线安装包（无）'
-                      : '离线安装包（${offline.kind.label}）',
-                  tooltip: offline == null
-                      ? 'Apple 未提供可直接下载的安装包'
-                      : '下载 ${offline.kind.description} '
-                          '${_formatBytes(offline.size)}，原样保存不转换',
-                  onPressed: offline == null || _busyAction != null
-                      ? null
-                      : () => _downloadOffline(release, version),
-                ),
-                _SourceAction(
-                  icon: Icons.archive_outlined,
-                  label: recovery == null || recovery.parts.isEmpty
-                      ? '恢复版（无）'
-                      : '恢复版（${recovery.parts.length} 卷）',
-                  tooltip: recovery == null || recovery.parts.isEmpty
-                      ? '该版本没有恢复版分卷'
-                      : '下载 ${_formatBytes(recovery.totalSize)} 分卷并解压出 .rdr，'
-                          '再用 R-Drive 还原到 U 盘',
-                  onPressed: recovery == null ||
-                          recovery.parts.isEmpty ||
-                          _busyAction != null
-                      ? null
-                      : () => _downloadRdr(release, version),
-                ),
-              ],
-            ),
-            if (busy) ...[
-              const SizedBox(height: 6),
-              LinearProgressIndicator(value: _busyProgress, minHeight: 3),
-              const SizedBox(height: 4),
-              Text(
-                _busyStage.isEmpty ? '处理中…' : _busyStage,
-                style: theme.textTheme.labelSmall?.copyWith(color: muted),
-              ),
-            ],
-            if (offline != null) ...[
-              const SizedBox(height: 4),
-              Text(
-                '离线：${offline.kind.description} · ${_formatBytes(offline.size)}',
-                style: theme.textTheme.labelSmall?.copyWith(color: muted),
-              ),
-            ],
-            if (recovery != null && recovery.parts.isNotEmpty) ...[
-              const SizedBox(height: 2),
-              Text(
-                '恢复版：${recovery.parts.length} 个分卷 · '
-                '${_formatBytes(recovery.totalSize)}',
-                style: theme.textTheme.labelSmall?.copyWith(color: muted),
-              ),
-            ],
-            if (version.note.isNotEmpty) ...[
-              const SizedBox(height: 2),
-              Text(
-                version.note,
-                style: theme.textTheme.labelSmall?.copyWith(color: muted),
-              ),
-            ],
-          ],
-        ),
-      ),
+      ],
     );
   }
 
@@ -1766,6 +1878,17 @@ class UsbWriterCapability {
   static String get label => supported ? '可写入' : '仅支持查看';
 }
 
+enum _MacSourceType {
+  online('在线恢复（REC）', Icons.cloud_download_rounded),
+  offline('离线安装包', Icons.inventory_2_outlined),
+  recovery('恢复版', Icons.archive_outlined);
+
+  const _MacSourceType(this.label, this.icon);
+
+  final String label;
+  final IconData icon;
+}
+
 class _MacVersionBadge extends StatelessWidget {
   const _MacVersionBadge({required this.label, required this.accent});
 
@@ -1791,47 +1914,27 @@ class _MacVersionBadge extends StatelessWidget {
         ),
         borderRadius: BorderRadius.circular(12),
       ),
-      child: Text(
-        label,
-        textAlign: TextAlign.center,
-        maxLines: 1,
-        overflow: TextOverflow.fade,
-        style: theme.textTheme.titleMedium?.copyWith(
-          color: Colors.white,
-          fontWeight: FontWeight.w700,
-          letterSpacing: -0.2,
-        ),
-      ),
-    );
-  }
-}
-
-class _SourceAction extends StatelessWidget {
-  const _SourceAction({
-    required this.icon,
-    required this.label,
-    required this.tooltip,
-    required this.onPressed,
-  });
-
-  final IconData icon;
-  final String label;
-  final String tooltip;
-  final VoidCallback? onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    return Tooltip(
-      message: tooltip,
-      child: OutlinedButton.icon(
-        onPressed: onPressed,
-        icon: Icon(icon, size: 15),
-        label: Text(label),
-        style: OutlinedButton.styleFrom(
-          visualDensity: VisualDensity.compact,
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-          textStyle: Theme.of(context).textTheme.labelMedium,
-        ),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          const Icon(
+            Icons.laptop_mac_rounded,
+            size: 17,
+            color: Colors.white,
+          ),
+          const SizedBox(height: 1),
+          Text(
+            label,
+            textAlign: TextAlign.center,
+            maxLines: 1,
+            overflow: TextOverflow.fade,
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: Colors.white,
+              fontWeight: FontWeight.w700,
+              letterSpacing: -0.2,
+            ),
+          ),
+        ],
       ),
     );
   }
