@@ -246,13 +246,6 @@ class AppTheme extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// 界面层是否按透明（亚克力）外观绘制。
-  ///
-  /// 注意这里只描述**界面层**：Windows 上窗口材质本身是常开的，
-  /// 见 [resolveWindowMaterialEffect]。
-  WindowEffect get windowEffect =>
-      acrylicEnabled ? WindowEffect.acrylic : WindowEffect.disabled;
-
   /// 透明（亚克力）效果开关，重启后保持。
   bool get acrylicEnabled {
     try {
@@ -266,6 +259,27 @@ class AppTheme extends ChangeNotifier {
     SpUtil.putBool(Constant.acrylicEnabled, value);
     notifyListeners();
   }
+
+  bool _windowActive = true;
+
+  /// 窗口当前是否处于激活状态。
+  ///
+  /// Windows 的亚克力在窗口失焦后会退化成一层纯色；界面层若继续用
+  /// 半透明白色，叠在这层纯色上就会整体发灰（“首次开启很灰，聚焦后
+  /// 又正常”）。所以失焦时界面层切回不透明外观。
+  bool get windowActive => _windowActive;
+
+  set windowActive(bool value) {
+    if (_windowActive == value) return;
+    _windowActive = value;
+    notifyListeners();
+  }
+
+  /// 界面层是否按透明（亚克力）外观绘制：开关开启 **且** 窗口激活。
+  ///
+  /// 窗口失焦时 DWM 不再提供模糊，只给一层纯色底；此时继续用半透明
+  /// 界面叠加就会得到整窗发灰的观感，所以失焦时切回不透明外观。
+  bool get glassActive => acrylicEnabled && _windowActive;
 
   /// 亚克力界面不透明度范围与默认值（百分比）。
   static const int minGlassOpacityPercent = 15;
@@ -346,10 +360,10 @@ class AppTheme extends ChangeNotifier {
 
   /// 实际下发给窗口的材质。
   ///
-  /// DWM 只在窗口第一次合成时采样窗口背后的壁纸；运行中把材质从
-  /// disabled 切回 acrylic 只会得到一层纯灰色，也就是「首次开启透明
-  /// 整体发灰、重启一次后恢复正常」。因此使用 DWM 系统背景时窗口材质
-  /// 保持常开，透明开关只控制界面层的半透明度。
+  /// Windows 11 22H2 起亚克力由 DWM 的系统背景实现；运行中反复切换材质
+  /// 容易和窗口的合成状态打架（实测出现过整窗纯灰），所以使用 DWM 系统
+  /// 背景时材质常开。窗口是否显示透明只由 [glassActive] 控制界面层，
+  /// 失焦时 DWM 会退化成纯色底，界面层随之改为不透明，不再发灰。
   ///
   /// [alwaysOn] 仅用于测试，默认按当前系统判断。
   static WindowEffect resolveWindowMaterialEffect({

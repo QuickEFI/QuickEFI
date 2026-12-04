@@ -30,6 +30,26 @@ void main() {
     );
   });
 
+  test('窗口失焦时退出玻璃外观，避免亚克力纯色底发灰', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    SharedPreferences.setMockInitialValues({});
+    await SpUtil.getInstance();
+
+    final appTheme = AppTheme();
+    appTheme.acrylicEnabled = true;
+    appTheme.windowActive = true;
+    expect(appTheme.glassActive, isTrue);
+
+    // 失焦后 DWM 只给纯色底，此时必须回到不透明外观。
+    appTheme.windowActive = false;
+    expect(appTheme.glassActive, isFalse);
+
+    // 开关关闭时无论焦点状态都不做玻璃外观。
+    appTheme.acrylicEnabled = false;
+    appTheme.windowActive = true;
+    expect(appTheme.glassActive, isFalse);
+  });
+
   test('亚克力主题下表面色半透明，文字与边框保持不透明', () {
     for (final brightness in Brightness.values) {
       final theme = buildAppMaterialTheme(

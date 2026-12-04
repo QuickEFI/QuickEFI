@@ -4,7 +4,6 @@ import 'dart:io';
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter/material.dart' as material;
 import 'package:flutter/services.dart';
-import 'package:flutter_acrylic/flutter_acrylic.dart' as flutter_acrylic;
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:go_router/go_router.dart';
 import 'package:oktoast/oktoast.dart';
@@ -156,8 +155,9 @@ class _AppHost extends StatelessWidget {
       accent: appTheme.theme,
       brightness: isDarkMode ? Brightness.dark : Brightness.light,
       fontFamily: appTheme.appFontFamily,
-      // 亚克力开启时让所有 surface 半透明，否则卡片会盖住窗口的模糊背景。
-      glass: appTheme.windowEffect != flutter_acrylic.WindowEffect.disabled,
+      // 亚克力生效时让所有 surface 半透明，否则卡片会盖住窗口的模糊背景。
+      // 窗口失焦后 DWM 只给纯色底，这时保持不透明外观，避免整窗发灰。
+      glass: appTheme.glassActive,
       glassOpacity: appTheme.glassOpacity,
     );
   }
@@ -167,8 +167,7 @@ class _AppHost extends StatelessWidget {
     AppTheme appTheme,
     Brightness brightness,
   ) {
-    final acrylic =
-        appTheme.windowEffect != flutter_acrylic.WindowEffect.disabled;
+    final acrylic = appTheme.glassActive;
     return FluentThemeData(
       brightness: brightness,
       accentColor: appTheme.accentColor,
@@ -216,52 +215,16 @@ class _AppChromeState extends State<_AppChrome>
     // 丢掉亚克力材质。监听这些窗口事件并重新下发，才能避免
     // “透明效果一会儿有一会儿没有”。
     windowManager.addListener(this);
-    _startAcrylicProbeIfNeeded();
-  }
-
-  // TODO(probe): 临时调试探针，定位首次开启透明发灰的问题，修复后删除。
-  void _startAcrylicProbeIfNeeded() {
-    if (!Device.isWindows) return;
-    final temp = Platform.environment['TEMP'] ?? '.';
-    final planFile = File('$temp\\acrylic_probe.plan');
-    if (!planFile.existsSync()) return;
-    final plan = planFile.readAsStringSync().trim();
-    try {
-      planFile.deleteSync();
-    } catch (_) {}
-    final log = File('$temp\\acrylic_probe.log');
-    void write(String message) => log.writeAsStringSync(
-          '${DateTime.now().toIso8601String()} $message\n',
-          mode: FileMode.append,
-          flush: true,
-        );
-
-    write('init acrylic=${widget.appTheme.acrylicEnabled}');
-    for (final step in plan.split(',')) {
-      final parts = step.split(':');
-      final delay = int.tryParse(parts.first) ?? 0;
-      final action = parts.length > 1 ? parts[1] : '';
-      Timer(Duration(milliseconds: delay), () async {
-        if (!mounted) return;
-        switch (action) {
-          case 'top':
-            await windowManager.setAlwaysOnTop(true);
-            await windowManager.setPosition(const Offset(0, 0));
-            await windowManager.setSize(const Size(1200, 900));
-            write('top');
-          case 'focus':
-            await windowManager.focus();
-            write('focus');
-          case 'blur':
-            await windowManager.blur();
-            write('blur');
-          case 'on':
-          case 'off':
-            widget.appTheme.acrylicEnabled = action == 'on';
-            await widget.appTheme.applyWindowEffect(context);
-            write('acrylic=$action');
-        }
-      });
+    // 启动时窗口未必一定是激活状态（例如用户先点开了别的窗口），
+    // 先对齐一次真实焦点，避免失焦时仍按玻璃外观绘制而发灰。
+    if (Device.isDesktop) {
+      windowManager.isFocused().then(
+        (focused) {
+          if (mounted) widget.appTheme.windowActive = focused;
+        },
+        // 单元测试没有窗口插件时忽略。
+        onError: (_) {},
+      );
     }
   }
 
@@ -284,10 +247,16 @@ class _AppChromeState extends State<_AppChrome>
   }
 
   @override
-  void onWindowFocus() => _scheduleWindowEffect();
+  void onWindowFocus() {
+    widget.appTheme.windowActive = true;
+    _scheduleWindowEffect();
+  }
 
   @override
-  void onWindowBlur() => _scheduleWindowEffect();
+  void onWindowBlur() {
+    widget.appTheme.windowActive = false;
+    _scheduleWindowEffect();
+  }
 
   @override
   void onWindowRestore() => _scheduleWindowEffect();
@@ -316,8 +285,7 @@ class _AppChromeState extends State<_AppChrome>
       textDirection: widget.appTheme.textDirection,
       child: NavigationPaneTheme(
         data: NavigationPaneThemeData(
-          backgroundColor: widget.appTheme.windowEffect !=
-                  flutter_acrylic.WindowEffect.disabled
+          backgroundColor: widget.appTheme.glassActive
               ? material.Colors.transparent
               : null,
         ),
@@ -327,7 +295,7 @@ class _AppChromeState extends State<_AppChrome>
           ),
           child: _GlassBackground(
             path: widget.appTheme.backgroundImagePath,
-            enabled: widget.appTheme.acrylicEnabled,
+            enabled: widget.appTheme.glassActive,
             child: widget.child,
           ),
         ),
@@ -355,8 +323,8 @@ class _AppChromeState extends State<_AppChrome>
   /// 页面与卡片的文字对比度会明显变差。
   ///
   /// Windows 上 [AppTheme.resolveWindowMaterialEffect] 会让窗口材质保持
-  /// 常开（DWM 只在窗口首次合成时采样壁纸），这里重新下发只用于同步
-  /// 明暗底色与恢复被 DWM 丢掉的材质。
+  /// 常开，这里重新下发只用于同步明暗底色与恢复被 DWM 丢掉的材质。
+  /// 界面层是否半透明由 [AppTheme.glassActive] 决定（失焦时改为不透明）。
   void _syncWindowEffect(BuildContext context, {bool force = false}) {
     final isDark = material.Theme.of(context).brightness == Brightness.dark;
     final acrylic = widget.appTheme.acrylicEnabled;

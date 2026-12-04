@@ -122,10 +122,9 @@ Future<void> _initializeWindowEffect() async {
 
 /// 启动时恢复窗口材质。
 ///
-/// Windows 11 22H2 起的 DWM 亚克力只在窗口第一次合成时采样壁纸，运行中
-/// 切换材质会退化成纯灰色，所以这里必须在 [runApp] 之前把材质建立好；
-/// 即使透明开关是关闭的，也由 [AppTheme.applyWindowMaterial] 保持材质常开，
-/// 界面层是否半透明由主题单独决定。
+/// [AppTheme.applyWindowMaterial] 在 Windows 11 22H2 起会保持材质常开，
+/// 并要求在 [runApp] 之前建立，避免运行中再切换材质；界面层是否半透明
+/// 由 [AppTheme.glassActive] 单独决定。
 Future<void> _applySavedWindowEffect() async {
   final enabled =
       SpUtil.getBool(Constant.acrylicEnabled, defValue: false) ?? false;
