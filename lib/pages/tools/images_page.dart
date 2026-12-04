@@ -45,6 +45,7 @@ class _ImagesPageState extends State<ImagesPage>
   String? _indexError;
   String _macQuery = '';
   final Map<String, String> _selectedVersions = <String, String>{};
+  final Map<String, String> _selectedFormats = <String, String>{};
   final Map<String, _MacSourceType> _sourceTypes = <String, _MacSourceType>{};
   bool _showLegacy = false;
   String? _busyAction;
@@ -170,13 +171,8 @@ class _ImagesPageState extends State<ImagesPage>
     }
   }
 
-  MacOsVersion? _selectedVersionOf(MacOsRelease release) {
-    final id = _selectedVersions[release.id];
-    if (id == null) return release.defaultVersion;
-    for (final version in release.versions) {
-      if (version.id == id) return version;
-    }
-    return release.defaultVersion;
+  static List<MacOsVersion> _sortedVersions(MacOsRelease release) {
+    return [...release.versions]..sort(_compareVersions);
   }
 
   static String _actionKey(String releaseId, String versionId, String kind) =>
@@ -955,7 +951,8 @@ class _ImagesPageState extends State<ImagesPage>
                   '在线恢复 = macrecovery 直接从 Apple 下载 Recovery；'
                   '离线安装包 = Apple PKG/DMG 原样下载（Windows 上做成'
                   'FAT32 + ExFAT 双分区安装盘，不做 PKG 转 DMG）；'
-                  '恢复版 = pika 的 .rdr 分卷，解压后用 R-Drive 还原。',
+                  '恢复版 = pika 的 .rdr 分卷，解压后用 R-Drive 还原。'
+                  '切换来源后，版本列表只显示该来源可用的版本。',
                   style: theme.textTheme.labelSmall?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
@@ -982,15 +979,26 @@ class _ImagesPageState extends State<ImagesPage>
     return b.version.compareTo(a.version);
   }
 
-  List<_MacSourceType> _availableTypes(
-    MacOsRelease release,
-    MacOsVersion? version,
-  ) {
+  /// 按整个主版本判断可用来源；某类型只要有子版本可用就会单独出现。
+  List<_MacSourceType> _availableTypes(MacOsRelease release) {
+    final versions = _sortedVersions(release);
     return [
+      if (versions.any((version) => version.offline != null))
+        _MacSourceType.offline,
       if (release.online != null) _MacSourceType.online,
-      if (version?.offline != null) _MacSourceType.offline,
-      if (version?.recovery?.parts.isNotEmpty == true) _MacSourceType.recovery,
+      if (versions.any((version) => version.recovery?.parts.isNotEmpty == true))
+        _MacSourceType.recovery,
     ];
+  }
+
+  /// 某个版本在指定来源下对应的格式；空串表示该版本没有这种来源。
+  static String _sourceFormat(MacOsVersion version, _MacSourceType type) {
+    return switch (type) {
+      _MacSourceType.offline => version.offline?.kind.label ?? '',
+      _MacSourceType.online => 'REC',
+      _MacSourceType.recovery =>
+        version.recovery?.parts.isNotEmpty == true ? 'RDR' : '',
+    };
   }
 
   Future<void> _downloadSelected(
@@ -1012,22 +1020,36 @@ class _ImagesPageState extends State<ImagesPage>
   Widget _buildReleaseCard(BuildContext context, MacOsRelease release) {
     final theme = Theme.of(context);
     final palette = AppPalette.of(context);
-    final versions = List<MacOsVersion>.from(release.versions)
-      ..sort(_compareVersions);
-    final selected = _selectedVersionOf(release) ??
-        (versions.isEmpty ? null : versions.first);
     final accent = _parseAccent(release.accent) ?? palette.accent;
-    final types = _availableTypes(release, selected);
+    final pool = _sortedVersions(release);
+    final types = _availableTypes(release);
     final storedType = _sourceTypes[release.id];
     final type = types.contains(storedType) ? storedType! : types.firstOrNull;
+
+    // 格式跟随来源：离线包按该版本的 PKG/DMG 区分，在线恢复固定 REC，恢复版固定 RDR。
+    final formats = <String>{
+      if (type != null)
+        for (final version in pool)
+          if (_sourceFormat(version, type).isNotEmpty)
+            _sourceFormat(version, type),
+    }.toList();
+    final storedFormat = _selectedFormats[release.id];
+    final format =
+        formats.contains(storedFormat) ? storedFormat : formats.firstOrNull;
+
+    // 版本列表只保留当前来源/格式真正可用的版本，避免 RDR 混进离线包。
+    final versions = type == null || format == null
+        ? const <MacOsVersion>[]
+        : pool
+            .where((version) => _sourceFormat(version, type) == format)
+            .toList();
+    final storedVersion = _selectedVersions[release.id];
+    final selected =
+        versions.where((version) => version.id == storedVersion).firstOrNull ??
+            versions.firstOrNull;
+
     final offline = selected?.offline;
     final recovery = selected?.recovery;
-    final format = switch (type) {
-      _MacSourceType.offline => offline?.kind.label ?? 'PKG',
-      _MacSourceType.recovery => 'RDR',
-      _MacSourceType.online => 'REC',
-      null => '—',
-    };
     final sizeBytes = switch (type) {
       _MacSourceType.offline => offline?.size ?? 0,
       _MacSourceType.recovery => recovery?.totalSize ?? 0,
@@ -1066,32 +1088,36 @@ class _ImagesPageState extends State<ImagesPage>
               ? null
               : (value) {
                   if (value == null) return;
-                  setState(() => _sourceTypes[release.id] = value);
+                  setState(() {
+                    _sourceTypes[release.id] = value;
+                    _selectedFormats.remove(release.id);
+                    _selectedVersions.remove(release.id);
+                  });
                 },
         ),
       ),
       SizedBox(
         width: 108,
         child: _buildDropdown<String>(
-          key: ValueKey('format-${release.id}-$format'),
-          value: type == null ? null : format,
+          key: ValueKey('format-${release.id}-${format ?? 'none'}'),
+          value: format,
           hint: '格式',
-          items: type == null
-              ? const []
-              : [
-                  DropdownMenuItem(
-                    value: format,
-                    child: _dropdownLabel(
-                      type == _MacSourceType.offline
-                          ? Icons.inventory_2_outlined
-                          : type == _MacSourceType.recovery
-                              ? Icons.archive_outlined
-                              : Icons.cloud_download_rounded,
-                      format,
-                    ),
-                  ),
-                ],
-          onChanged: null,
+          items: [
+            for (final item in formats)
+              DropdownMenuItem(
+                value: item,
+                child: _dropdownLabel(_mediaIcon(item), item),
+              ),
+          ],
+          onChanged: anyBusy || type == null
+              ? null
+              : (value) {
+                  if (value == null) return;
+                  setState(() {
+                    _selectedFormats[release.id] = value;
+                    _selectedVersions.remove(release.id);
+                  });
+                },
         ),
       ),
       SizedBox(
@@ -1771,7 +1797,7 @@ class _ImagesPageState extends State<ImagesPage>
       'REC' => Icons.settings_backup_restore_rounded,
       'RDR' => Icons.archive_outlined,
       'PKG' => Icons.inventory_2_outlined,
-      'ISO' || 'CDR' => Icons.album_outlined,
+      'DMG' || 'ISO' || 'CDR' => Icons.album_outlined,
       'IMG' => Icons.disc_full_rounded,
       _ => Icons.insert_drive_file_outlined,
     };
@@ -2335,8 +2361,8 @@ class UsbWriterCapability {
 }
 
 enum _MacSourceType {
-  online('在线恢复（REC）', Icons.cloud_download_rounded),
   offline('离线安装包', Icons.inventory_2_outlined),
+  online('在线恢复', Icons.cloud_download_rounded),
   recovery('恢复版', Icons.archive_outlined);
 
   const _MacSourceType(this.label, this.icon);
