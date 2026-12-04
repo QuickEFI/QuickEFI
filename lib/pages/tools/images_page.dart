@@ -567,16 +567,22 @@ class _ImagesPageState extends State<ImagesPage>
   }
 
   Future<void> _loadRecoveryPartitions() async {
-    final partitions = await PartitionService.list();
-    if (!mounted) return;
-    setState(() {
-      _recoveryPartitions = partitions
-          .where((item) =>
-              item.isEsp || item.fileSystem.toUpperCase().contains('FAT'))
-          .toList();
-      _recoveryPartition ??=
-          _recoveryPartitions.isEmpty ? null : _recoveryPartitions.first;
-    });
+    try {
+      final partitions = await PartitionService.list();
+      if (!mounted) return;
+      setState(() {
+        _recoveryPartitions = partitions
+            .where(
+              (item) =>
+                  item.isEsp || item.fileSystem.toUpperCase().contains('FAT'),
+            )
+            .toList();
+        _recoveryPartition ??=
+            _recoveryPartitions.isEmpty ? null : _recoveryPartitions.first;
+      });
+    } catch (error) {
+      if (mounted) showToast('读取分区失败：$error');
+    }
   }
 
   Future<void> _writeRecovery() async {
