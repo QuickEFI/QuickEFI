@@ -41,6 +41,7 @@ class MacMediaService {
     required MacOnlineSource source,
     required String label,
     void Function(String stage)? onStage,
+    void Function(int received, int total)? onProgress,
   }) async {
     if (source.boardId.trim().isEmpty || source.mlb.trim().isEmpty) {
       throw StateError('该版本缺少 boardId / mlb，无法使用在线恢复');
@@ -53,7 +54,11 @@ class MacMediaService {
       diagnostics: false,
     );
     try {
-      return await MacRecoveryService.download(entry, onStage: onStage);
+      return await MacRecoveryService.download(
+        entry,
+        onStage: onStage,
+        onProgress: onProgress,
+      );
     } catch (error) {
       throw StateError('macrecovery 下载失败：$error');
     }
@@ -116,7 +121,7 @@ class MacMediaService {
     required String label,
     bool force = false,
     void Function(String stage)? onStage,
-    void Function(double? fraction)? onProgress,
+    void Function(double? fraction, int received, int total)? onProgress,
   }) async {
     if (source.parts.isEmpty) {
       throw StateError('恢复版没有分卷地址');
@@ -163,20 +168,18 @@ class MacMediaService {
           onProgress: (fraction, received, size) {
             final current = size > 0 ? received : downloaded;
             downloaded = current;
-            if (total > 0) {
-              onProgress?.call(
-                ((done + current) / total).clamp(0.0, 1.0).toDouble(),
-              );
-            } else {
-              onProgress?.call(fraction);
-            }
+            onProgress?.call(fraction, done + current, total);
           },
         );
         downloaded = await target.length();
       }
       done += part.size > 0 ? part.size : downloaded;
       if (total > 0) {
-        onProgress?.call((done / total).clamp(0.0, 1.0).toDouble());
+        onProgress?.call(
+          (done / total).clamp(0.0, 1.0).toDouble(),
+          done,
+          total,
+        );
       }
     }
 
@@ -422,9 +425,9 @@ class MacMediaService {
   /// 离线包目录名（下载时按 label 分目录）。
   static String offlineFolderName(String label) => _safe(label);
 
-  /// 在线恢复目录名。
-  static String recoveryFolderName(String label, String boardId) {
-    return _safe('${label}_$boardId');
+  /// 在线恢复目录名；旧版本目录名带 boardId，作为回退匹配。
+  static String recoveryFolderName(String label, [String boardId = '']) {
+    return _safe(boardId.isEmpty ? label : '${label}_$boardId');
   }
 
   /// 恢复版分卷目录名。

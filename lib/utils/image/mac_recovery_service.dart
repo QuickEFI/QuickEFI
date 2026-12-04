@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
@@ -154,11 +155,10 @@ class MacRecoveryService {
   static Future<Directory> download(
     MacRecoveryEntry entry, {
     void Function(String stage)? onStage,
+    void Function(int received, int total)? onProgress,
   }) async {
     final root = Directory(await AppPaths.sub('recovery'));
-    final target = Directory(
-      p.join(root.path, _safe('${entry.label}_${entry.boardId}')),
-    );
+    final target = Directory(p.join(root.path, _safe(entry.label)));
     if (await target.exists()) {
       await target.delete(recursive: true);
     }
@@ -187,24 +187,81 @@ class MacRecoveryService {
     Object? lastError;
     for (final executable in executables) {
       try {
-        final result = await Process.run(
+        final process = await Process.start(
           executable,
           args,
           workingDirectory: target.path,
         );
-        if (result.exitCode == 0) {
+        final log = StringBuffer();
+        var tail = '';
+        void handleOutput(String chunk) {
+          log.write(chunk);
+          _reportStage(chunk, onStage);
+          tail = (tail + chunk);
+          if (tail.length > 512) tail = tail.substring(tail.length - 512);
+          _reportProgress(tail, onProgress);
+        }
+
+        final stdoutDone = process.stdout
+            .transform(const Utf8Decoder(allowMalformed: true))
+            .forEach(handleOutput);
+        final stderrDone = process.stderr
+            .transform(const Utf8Decoder(allowMalformed: true))
+            .forEach(handleOutput);
+        final exitCode = await process.exitCode;
+        await Future.wait([stdoutDone, stderrDone]);
+
+        if (exitCode == 0) {
           final output = Directory(
             p.join(target.path, 'com.apple.recovery.boot'),
           );
-          if (await output.exists()) return output;
+          if (await output.exists()) {
+            onStage?.call('恢复镜像下载完成');
+            return output;
+          }
           throw StateError('macrecovery 未生成 com.apple.recovery.boot');
         }
-        lastError = result.stderr.toString().trim();
+        lastError = log.toString().trim();
       } catch (error) {
         lastError = error;
       }
     }
     throw StateError('无法运行 macrecovery：$lastError');
+  }
+
+  static final RegExp _progressPattern = RegExp(
+    r'(\d+(?:\.\d+)?)/(\d+(?:\.\d+)?) MB',
+  );
+
+  static void _reportStage(
+    String chunk,
+    void Function(String stage)? onStage,
+  ) {
+    if (onStage == null) return;
+    if (chunk.contains('Verifying image with chunklist')) {
+      onStage('正在校验恢复镜像…');
+    } else if (chunk.contains('Download complete')) {
+      onStage('下载完成，正在校验…');
+    } else if (chunk.contains('Downloading ')) {
+      onStage('正在从 Apple 下载恢复镜像…');
+    }
+  }
+
+  /// 解析 macrecovery 的 `12.3/456.7 MB` 输出，换算成字节进度。
+  static void _reportProgress(
+    String text,
+    void Function(int received, int total)? onProgress,
+  ) {
+    if (onProgress == null) return;
+    final match = _progressPattern.allMatches(text).lastOrNull;
+    if (match == null) return;
+    final receivedMb = double.tryParse(match.group(1) ?? '');
+    final totalMb = double.tryParse(match.group(2) ?? '');
+    if (receivedMb == null || totalMb == null || totalMb <= 0) return;
+    onProgress(
+      (receivedMb * 1024 * 1024).round(),
+      (totalMb * 1024 * 1024).round(),
+    );
   }
 
   static Future<bool> writeToPartition(

@@ -96,6 +96,16 @@ class MediaLibraryService {
     if (await recoveryRoot.exists()) {
       await for (final entity in recoveryRoot.list()) {
         if (entity is Directory) {
+          coveredDirectories.add(entity.path);
+          final isBootDir =
+              p.basename(entity.path) == 'com.apple.recovery.boot';
+          final boot = Directory(
+            p.join(entity.path, 'com.apple.recovery.boot'),
+          );
+          if (!isBootDir && !await boot.exists()) {
+            // 只下载了一半或已被其它平台移走的空目录，不当作可用镜像。
+            continue;
+          }
           entries.add(
             LibraryMediaEntry(
               name: p.basename(entity.path),
@@ -107,7 +117,6 @@ class MediaLibraryService {
               isDirectory: true,
             ),
           );
-          coveredDirectories.add(entity.path);
         }
       }
     }
