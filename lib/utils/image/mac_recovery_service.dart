@@ -6,6 +6,7 @@ import 'package:path/path.dart' as p;
 import 'package:quickefi/utils/app_paths.dart';
 import 'package:quickefi/utils/file_util.dart';
 import 'package:quickefi/utils/storage/partition_service.dart';
+import 'package:quickefi/utils/update/update_http.dart';
 
 class MacRecoveryEntry {
   const MacRecoveryEntry({
@@ -156,7 +157,9 @@ class MacRecoveryService {
     MacRecoveryEntry entry, {
     void Function(String stage)? onStage,
     void Function(int received, int total)? onProgress,
+    DownloadCancelToken? cancelToken,
   }) async {
+    cancelToken?.throwIfCancelled();
     final root = Directory(await AppPaths.sub('recovery'));
     final target = Directory(p.join(root.path, _safe(entry.label)));
     if (await target.exists()) {
@@ -187,11 +190,19 @@ class MacRecoveryService {
     Object? lastError;
     for (final executable in executables) {
       try {
+        cancelToken?.throwIfCancelled();
         final process = await Process.start(
           executable,
           args,
           workingDirectory: target.path,
         );
+        void killProcess() {
+          try {
+            process.kill();
+          } catch (_) {}
+        }
+
+        cancelToken?.addCancelListener(killProcess);
         final log = StringBuffer();
         var tail = '';
         void handleOutput(String chunk) {
@@ -210,6 +221,11 @@ class MacRecoveryService {
             .forEach(handleOutput);
         final exitCode = await process.exitCode;
         await Future.wait([stdoutDone, stderrDone]);
+        cancelToken?.removeCancelListener(killProcess);
+        if (cancelToken?.isCancelled ?? false) {
+          await _deleteQuietly(target);
+          throw const DownloadCancelledException();
+        }
 
         if (exitCode == 0) {
           final output = Directory(
@@ -222,11 +238,20 @@ class MacRecoveryService {
           throw StateError('macrecovery 未生成 com.apple.recovery.boot');
         }
         lastError = log.toString().trim();
+      } on DownloadCancelledException {
+        await _deleteQuietly(target);
+        rethrow;
       } catch (error) {
         lastError = error;
       }
     }
     throw StateError('无法运行 macrecovery：$lastError');
+  }
+
+  static Future<void> _deleteQuietly(Directory directory) async {
+    try {
+      if (await directory.exists()) await directory.delete(recursive: true);
+    } catch (_) {}
   }
 
   static final RegExp _progressPattern = RegExp(

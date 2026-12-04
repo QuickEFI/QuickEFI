@@ -42,6 +42,7 @@ class MacMediaService {
     required String label,
     void Function(String stage)? onStage,
     void Function(int received, int total)? onProgress,
+    DownloadCancelToken? cancelToken,
   }) async {
     if (source.boardId.trim().isEmpty || source.mlb.trim().isEmpty) {
       throw StateError('该版本缺少 boardId / mlb，无法使用在线恢复');
@@ -58,7 +59,10 @@ class MacMediaService {
         entry,
         onStage: onStage,
         onProgress: onProgress,
+        cancelToken: cancelToken,
       );
+    } on DownloadCancelledException {
+      rethrow;
     } catch (error) {
       throw StateError('macrecovery 下载失败：$error');
     }
@@ -69,6 +73,7 @@ class MacMediaService {
     required String label,
     bool force = false,
     void Function(double? fraction, int received, int total)? onProgress,
+    DownloadCancelToken? cancelToken,
   }) async {
     if (source.url.trim().isEmpty) {
       throw StateError('离线安装包没有下载地址');
@@ -100,6 +105,7 @@ class MacMediaService {
       target,
       expectedBytes: source.size,
       onProgress: onProgress,
+      cancelToken: cancelToken,
     );
     return target;
   }
@@ -122,6 +128,7 @@ class MacMediaService {
     bool force = false,
     void Function(String stage)? onStage,
     void Function(double? fraction, int received, int total)? onProgress,
+    DownloadCancelToken? cancelToken,
   }) async {
     if (source.parts.isEmpty) {
       throw StateError('恢复版没有分卷地址');
@@ -135,6 +142,7 @@ class MacMediaService {
     var done = 0;
     final files = <File>[];
     for (var index = 0; index < source.parts.length; index++) {
+      cancelToken?.throwIfCancelled();
       final part = source.parts[index];
       if (part.url.trim().isEmpty) {
         throw StateError('第 ${index + 1} 个分卷缺少下载地址');
@@ -165,6 +173,7 @@ class MacMediaService {
           part.urls,
           target,
           expectedBytes: part.size,
+          cancelToken: cancelToken,
           onProgress: (fraction, received, size) {
             final current = size > 0 ? received : downloaded;
             downloaded = current;

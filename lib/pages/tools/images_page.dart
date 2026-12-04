@@ -26,6 +26,7 @@ import 'package:quickefi/utils/image/r_drive_service.dart';
 import 'package:quickefi/utils/image/usb_disk_service.dart';
 import 'package:quickefi/utils/platform/elevation_service.dart';
 import 'package:quickefi/utils/theme.dart';
+import 'package:quickefi/utils/update/update_http.dart';
 
 /// 镜像管理：下载安装镜像，或把镜像写入 U 盘。
 class ImagesPage extends StatefulWidget {
@@ -56,6 +57,7 @@ class _ImagesPageState extends State<ImagesPage>
   double? _busySpeed;
   DateTime? _speedSampleAt;
   int _speedSampleBytes = 0;
+  DownloadCancelToken? _downloadCancel;
   File? _offlinePkg;
   String _offlinePkgLabel = '';
   MacOnlineSource? _offlinePkgOnline;
@@ -165,9 +167,14 @@ class _ImagesPageState extends State<ImagesPage>
   static String _actionKey(String releaseId, String versionId, String kind) =>
       '$releaseId::$versionId::$kind';
 
-  Future<void> _runAction(String key, Future<void> Function() body) async {
+  Future<void> _runAction(
+    String key,
+    Future<void> Function(DownloadCancelToken cancelToken) body,
+  ) async {
     if (_busyAction != null) return;
+    final cancelToken = DownloadCancelToken();
     setState(() {
+      _downloadCancel = cancelToken;
       _busyAction = key;
       _busyProgress = null;
       _busyStage = '';
@@ -178,12 +185,15 @@ class _ImagesPageState extends State<ImagesPage>
       _speedSampleBytes = 0;
     });
     try {
-      await body();
+      await body(cancelToken);
+    } on DownloadCancelledException {
+      if (mounted) showToast('已取消下载');
     } catch (error) {
       if (mounted) showToast('操作失败：$error');
     } finally {
       if (mounted) {
         setState(() {
+          _downloadCancel = null;
           _busyAction = null;
           _busyProgress = null;
           _busyStage = '';
@@ -196,6 +206,13 @@ class _ImagesPageState extends State<ImagesPage>
       }
       await _loadLibrary();
     }
+  }
+
+  void _cancelDownload() {
+    final token = _downloadCancel;
+    if (token == null || token.isCancelled) return;
+    token.cancel();
+    if (mounted) setState(() => _busyStage = '正在取消…');
   }
 
   /// 下载进度：百分比、已下载/总量与实时速度。
@@ -225,7 +242,9 @@ class _ImagesPageState extends State<ImagesPage>
       _busySpeed = speed;
       _busyProgress =
           total > 0 ? (received / total).clamp(0.0, 1.0).toDouble() : null;
-      if (stage != null) _busyStage = stage;
+      if (stage != null && !(_downloadCancel?.isCancelled ?? false)) {
+        _busyStage = stage;
+      }
     });
   }
 
@@ -251,7 +270,7 @@ class _ImagesPageState extends State<ImagesPage>
     final online = release.online;
     if (online == null) return;
     final key = _actionKey(release.id, version.id, 'online');
-    await _runAction(key, () async {
+    await _runAction(key, (cancelToken) async {
       final label = '${release.name} ${version.version}';
       final directory = await MacMediaService.downloadRecoveryBoot(
         source: online,
@@ -264,6 +283,7 @@ class _ImagesPageState extends State<ImagesPage>
             _reportDownloadProgress(received, total);
           }
         },
+        cancelToken: cancelToken,
       );
       if (!mounted) return;
       setState(() {
@@ -286,7 +306,7 @@ class _ImagesPageState extends State<ImagesPage>
     final offline = version.offline;
     if (offline == null) return;
     final key = _actionKey(release.id, version.id, 'offline');
-    await _runAction(key, () async {
+    await _runAction(key, (cancelToken) async {
       final label = '${release.name} ${version.version}';
       if (mounted && _busyAction == key) {
         setState(() => _busyStage = '正在准备离线安装包…');
@@ -303,6 +323,7 @@ class _ImagesPageState extends State<ImagesPage>
             stage: '正在下载离线安装包',
           );
         },
+        cancelToken: cancelToken,
       );
       if (!mounted) return;
       if (offline.kind == MacInstallKind.pkg) {
@@ -330,7 +351,7 @@ class _ImagesPageState extends State<ImagesPage>
     final recovery = version.recovery;
     if (recovery == null || recovery.parts.isEmpty) return;
     final key = _actionKey(release.id, version.id, 'recovery');
-    await _runAction(key, () async {
+    await _runAction(key, (cancelToken) async {
       final label = '${release.name} ${version.version}';
       final file = await MacMediaService.downloadRecovery(
         recovery,
@@ -344,6 +365,7 @@ class _ImagesPageState extends State<ImagesPage>
             _reportDownloadProgress(received, total);
           }
         },
+        cancelToken: cancelToken,
       );
       if (!mounted) return;
       showToast('恢复版已解压，请选择 U 盘后用 R-Drive 还原');
@@ -1313,11 +1335,35 @@ class _ImagesPageState extends State<ImagesPage>
                     ],
                   ),
                   const SizedBox(height: 4),
-                  Text(
-                    _busyDetail,
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          _busyDetail,
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.xs),
+                      TextButton.icon(
+                        onPressed: (_downloadCancel?.isCancelled ?? true)
+                            ? null
+                            : _cancelDownload,
+                        icon: const Icon(Icons.close_rounded, size: 15),
+                        label: Text(
+                          (_downloadCancel?.isCancelled ?? false)
+                              ? '取消中…'
+                              : '取消下载',
+                        ),
+                        style: TextButton.styleFrom(
+                          visualDensity: VisualDensity.compact,
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                          minimumSize: Size.zero,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ],

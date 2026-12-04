@@ -21,6 +21,53 @@ typedef UpdateDownloadProgress = void Function(
   int total,
 );
 
+/// 下载取消令牌。
+///
+/// 下载循环会在每个数据块前后检查；调用 [cancel] 后，
+/// [UpdateHttp.download] 会中止请求、删除 `.part` 并抛出
+/// [DownloadCancelledException]。
+class DownloadCancelToken {
+  bool _cancelled = false;
+  final List<void Function()> _listeners = [];
+
+  bool get isCancelled => _cancelled;
+
+  void cancel() {
+    if (_cancelled) return;
+    _cancelled = true;
+    for (final listener in List<void Function()>.from(_listeners)) {
+      try {
+        listener();
+      } catch (_) {}
+    }
+    _listeners.clear();
+  }
+
+  void throwIfCancelled() {
+    if (_cancelled) throw const DownloadCancelledException();
+  }
+
+  /// 供子进程等无法主动轮询的场景注册取消回调。
+  void addCancelListener(void Function() listener) {
+    if (_cancelled) {
+      listener();
+      return;
+    }
+    _listeners.add(listener);
+  }
+
+  void removeCancelListener(void Function() listener) {
+    _listeners.remove(listener);
+  }
+}
+
+class DownloadCancelledException implements Exception {
+  const DownloadCancelledException();
+
+  @override
+  String toString() => '已取消下载';
+}
+
 class UpdateHttp {
   const UpdateHttp._();
 
@@ -108,11 +155,13 @@ class UpdateHttp {
     List<String> urls,
     File destination, {
     UpdateDownloadProgress? onProgress,
+    DownloadCancelToken? cancelToken,
     Duration timeout = const Duration(seconds: 30),
     int expectedBytes = 0,
   }) async {
     final errors = <String>[];
     for (final url in urls) {
+      cancelToken?.throwIfCancelled();
       final client = HttpClient()
         ..connectionTimeout = const Duration(seconds: 12)
         ..autoUncompress = false;
@@ -124,6 +173,7 @@ class UpdateHttp {
           ..set(HttpHeaders.userAgentHeader, _userAgent)
           ..set(HttpHeaders.acceptHeader, '*/*');
 
+        cancelToken?.throwIfCancelled();
         final response = await request.close().timeout(timeout);
         if (response.statusCode != HttpStatus.ok) {
           errors.add('$url -> HTTP ${response.statusCode}');
@@ -137,6 +187,7 @@ class UpdateHttp {
         sink = part.openWrite();
 
         await for (final chunk in response.timeout(timeout)) {
+          cancelToken?.throwIfCancelled();
           sink.add(chunk);
           received += chunk.length;
           onProgress?.call(
@@ -145,6 +196,7 @@ class UpdateHttp {
             total,
           );
         }
+        cancelToken?.throwIfCancelled();
         await sink.flush();
         await sink.close();
         sink = null;
@@ -158,6 +210,8 @@ class UpdateHttp {
         await part.rename(destination.path);
         onProgress?.call(1, received, total > 0 ? total : received);
         return;
+      } on DownloadCancelledException {
+        rethrow;
       } catch (error) {
         errors.add('$url -> $error');
         // 证书校验失败时 Dart 自带的 BoringSSL 读不到系统根证书，
@@ -168,6 +222,7 @@ class UpdateHttp {
               destination,
               onProgress: onProgress,
               expectedBytes: expectedBytes,
+              cancelToken: cancelToken,
             )) {
           return;
         }
@@ -210,12 +265,15 @@ class UpdateHttp {
     File destination, {
     UpdateDownloadProgress? onProgress,
     int expectedBytes = 0,
+    DownloadCancelToken? cancelToken,
   }) async {
     final part = File('${destination.path}.part');
     final exe = Platform.isWindows ? 'curl.exe' : 'curl';
     Process? process;
     Timer? ticker;
+    void Function()? cancelListener;
     try {
+      cancelToken?.throwIfCancelled();
       await destination.parent.create(recursive: true);
       if (await part.exists()) await part.delete();
       process = await Process.start(exe, [
@@ -238,7 +296,20 @@ class UpdateHttp {
       unawaited(process.stdout.drain<void>());
       unawaited(process.stderr.drain<void>());
 
+      cancelListener = () {
+        try {
+          process?.kill();
+        } catch (_) {}
+      };
+      cancelToken?.addCancelListener(cancelListener);
+
       ticker = Timer.periodic(const Duration(milliseconds: 500), (_) {
+        if (cancelToken?.isCancelled ?? false) {
+          try {
+            process?.kill();
+          } catch (_) {}
+          return;
+        }
         var received = 0;
         try {
           if (part.existsSync()) received = part.lengthSync();
@@ -253,6 +324,9 @@ class UpdateHttp {
       final code = await process.exitCode;
       ticker.cancel();
       ticker = null;
+      cancelToken?.removeCancelListener(cancelListener);
+      cancelListener = null;
+      cancelToken?.throwIfCancelled();
       if (code != 0 || !await part.exists()) return false;
 
       final length = await part.length();
@@ -266,11 +340,19 @@ class UpdateHttp {
         expectedBytes > 0 ? expectedBytes : length,
       );
       return true;
+    } on DownloadCancelledException {
+      rethrow;
     } catch (_) {
+      if (cancelToken?.isCancelled ?? false) {
+        throw const DownloadCancelledException();
+      }
       return false;
     } finally {
       ticker?.cancel();
       process?.kill();
+      if (cancelListener != null) {
+        cancelToken?.removeCancelListener(cancelListener);
+      }
       if (await part.exists()) {
         try {
           await part.delete();

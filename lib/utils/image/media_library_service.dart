@@ -129,6 +129,11 @@ class MediaLibraryService {
     if (await rdrRoot.exists()) {
       await for (final entity in rdrRoot.list()) {
         if (entity is Directory) {
+          coveredDirectories.add(entity.path);
+          if (!await _containsRdr(entity)) {
+            // 只有 rar 分卷、尚未解压出 .rdr 的不算可用恢复版。
+            continue;
+          }
           entries.add(
             LibraryMediaEntry(
               name: p.basename(entity.path),
@@ -140,7 +145,6 @@ class MediaLibraryService {
               isDirectory: true,
             ),
           );
-          coveredDirectories.add(entity.path);
         }
       }
     }
@@ -172,6 +176,17 @@ class MediaLibraryService {
 
     entries.sort((a, b) => b.modified.compareTo(a.modified));
     return entries;
+  }
+
+  static Future<bool> _containsRdr(Directory directory) async {
+    try {
+      await for (final entity in directory.list(recursive: true)) {
+        if (entity is File && entity.path.toLowerCase().endsWith('.rdr')) {
+          return true;
+        }
+      }
+    } catch (_) {}
+    return false;
   }
 
   static Future<int> _directorySize(Directory directory) async {
