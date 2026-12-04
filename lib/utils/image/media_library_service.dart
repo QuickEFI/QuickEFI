@@ -102,7 +102,10 @@ class MediaLibraryService {
           final boot = Directory(
             p.join(entity.path, 'com.apple.recovery.boot'),
           );
-          if (!isBootDir && !await boot.exists()) {
+          final hasBaseSystem = await File(
+            p.join(entity.path, 'BaseSystem.dmg'),
+          ).exists();
+          if (!isBootDir && !hasBaseSystem && !await boot.exists()) {
             // 只下载了一半或已被其它平台移走的空目录，不当作可用镜像。
             continue;
           }

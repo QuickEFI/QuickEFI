@@ -1686,9 +1686,13 @@ class _ImagesPageState extends State<ImagesPage>
     if (entry.isDirectory && entry.format == 'REC') {
       final inner = Directory(p.join(entry.path, 'com.apple.recovery.boot'));
       final hasInner = await inner.exists();
+      final hasBaseSystem = await File(
+        p.join(entry.path, 'BaseSystem.dmg'),
+      ).exists();
       final isBootDir = p.basename(entry.path) == 'com.apple.recovery.boot';
-      final recovery =
-          hasInner ? inner : (isBootDir ? Directory(entry.path) : null);
+      final recovery = hasInner
+          ? inner
+          : (isBootDir || hasBaseSystem ? Directory(entry.path) : null);
       if (recovery == null) {
         if (mounted) showToast('恢复目录不完整，缺少 com.apple.recovery.boot');
         return;
