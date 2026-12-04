@@ -216,6 +216,53 @@ class _AppChromeState extends State<_AppChrome>
     // 丢掉亚克力材质。监听这些窗口事件并重新下发，才能避免
     // “透明效果一会儿有一会儿没有”。
     windowManager.addListener(this);
+    _startAcrylicProbeIfNeeded();
+  }
+
+  // TODO(probe): 临时调试探针，定位首次开启透明发灰的问题，修复后删除。
+  void _startAcrylicProbeIfNeeded() {
+    if (!Device.isWindows) return;
+    final temp = Platform.environment['TEMP'] ?? '.';
+    final planFile = File('$temp\\acrylic_probe.plan');
+    if (!planFile.existsSync()) return;
+    final plan = planFile.readAsStringSync().trim();
+    try {
+      planFile.deleteSync();
+    } catch (_) {}
+    final log = File('$temp\\acrylic_probe.log');
+    void write(String message) => log.writeAsStringSync(
+          '${DateTime.now().toIso8601String()} $message\n',
+          mode: FileMode.append,
+          flush: true,
+        );
+
+    write('init acrylic=${widget.appTheme.acrylicEnabled}');
+    for (final step in plan.split(',')) {
+      final parts = step.split(':');
+      final delay = int.tryParse(parts.first) ?? 0;
+      final action = parts.length > 1 ? parts[1] : '';
+      Timer(Duration(milliseconds: delay), () async {
+        if (!mounted) return;
+        switch (action) {
+          case 'top':
+            await windowManager.setAlwaysOnTop(true);
+            await windowManager.setPosition(const Offset(0, 0));
+            await windowManager.setSize(const Size(1200, 900));
+            write('top');
+          case 'focus':
+            await windowManager.focus();
+            write('focus');
+          case 'blur':
+            await windowManager.blur();
+            write('blur');
+          case 'on':
+          case 'off':
+            widget.appTheme.acrylicEnabled = action == 'on';
+            await widget.appTheme.applyWindowEffect(context);
+            write('acrylic=$action');
+        }
+      });
+    }
   }
 
   @override
