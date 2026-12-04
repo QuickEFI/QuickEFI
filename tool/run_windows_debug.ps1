@@ -330,9 +330,33 @@ Write-Step "停止正在运行的 $exeName"
 $running = @(Get-Process -Name 'quickefi' -ErrorAction SilentlyContinue)
 if ($running.Count -gt 0) {
     foreach ($process in $running) {
-        try { $process.Kill() } catch { }
+        try {
+            $process.Kill()
+            $process.WaitForExit(3000) | Out-Null
+        } catch { }
     }
-    Start-Sleep -Milliseconds 500
+    $remaining = @(Get-Process -Name 'quickefi' -ErrorAction SilentlyContinue)
+    if ($remaining.Count -gt 0) {
+        # 应用清单要求管理员权限，普通权限无法结束提权实例，改为提权结束。
+        Write-Info '检测到管理员权限实例，正在请求提权结束'
+        try {
+            Start-Process -FilePath 'powershell.exe' -Verb RunAs -Wait -ArgumentList @(
+                '-NoProfile',
+                '-ExecutionPolicy', 'Bypass',
+                '-Command',
+                "Get-Process -Name 'quickefi' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue"
+            )
+        } catch {
+            Write-Fail "无法结束旧实例，请先手动关闭应用：$($_.Exception.Message)"
+            exit 1
+        }
+        Start-Sleep -Milliseconds 500
+        $remaining = @(Get-Process -Name 'quickefi' -ErrorAction SilentlyContinue)
+    }
+    if ($remaining.Count -gt 0) {
+        Write-Fail "仍有 $($remaining.Count) 个实例在运行，无法替换 $exeName"
+        exit 1
+    }
     Write-Info "已停止 $($running.Count) 个旧进程"
 } else {
     Write-Info '没有运行中的实例'
@@ -427,7 +451,13 @@ if (-not (Test-Path $exePath)) {
 
 Write-Step "启动 $exeName"
 
-Start-Process -FilePath $exePath -WorkingDirectory (Split-Path -Parent $exePath) | Out-Null
+try {
+    # 清单要求管理员权限，这里由 Shell 弹出 UAC（或按系统策略静默提权）。
+    Start-Process -FilePath $exePath -WorkingDirectory (Split-Path -Parent $exePath) | Out-Null
+} catch {
+    Write-Fail "启动失败（可能取消了管理员授权）：$($_.Exception.Message)"
+    exit 1
+}
 Start-Sleep -Milliseconds 800
 
 $started = Get-Process -Name 'quickefi' -ErrorAction SilentlyContinue
@@ -441,7 +471,14 @@ Write-Info $exePath
 
 if ($Wait) {
     Write-Info '关闭应用窗口后本次运行结束'
-    Wait-Process -Id $started[0].Id -ErrorAction SilentlyContinue
+    try {
+        Wait-Process -Id $started[0].Id -ErrorAction Stop
+    } catch {
+        # 普通权限可能无法等待提权进程，改为轮询。
+        while (Get-Process -Id $started[0].Id -ErrorAction SilentlyContinue) {
+            Start-Sleep -Seconds 1
+        }
+    }
     Write-Info '应用已退出'
     exit 0
 }

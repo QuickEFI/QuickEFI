@@ -6,8 +6,11 @@ import 'package:quickefi/application/app.dart';
 import 'package:quickefi/utils/app_info.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:quickefi/utils/app_paths.dart';
+import 'package:quickefi/utils/log/log.dart';
+import 'package:quickefi/utils/platform/elevation_service.dart';
 import 'package:quickefi/utils/platform/quickefi_path_provider.dart';
 import 'package:quickefi/utils/hardware/hardware_info.dart';
+import 'package:quickefi/utils/mcp/mcp_server_service.dart';
 import 'package:quickefi/utils/update/oc_version_notifier.dart';
 import 'package:quickefi/utils/update/runtime_asset_store.dart';
 import 'package:quickefi/utils/window_layout.dart';
@@ -27,6 +30,7 @@ void main() async {
 
 Future<void> _bootstrap() async {
   await AppPaths.migrateOnce();
+  await _logElevationState();
   if (Device.isDesktop) {
     PathProviderPlatform.instance = QuickEfiPathProvider();
   }
@@ -34,8 +38,16 @@ Future<void> _bootstrap() async {
   await _initializeRuntimeAssets();
   await _cacheAppVersions();
   await _restoreGuideTheme();
+  await _restoreMcpServer();
   await _configurePlatformWindow();
   _configureAndroidSystemUi();
+}
+
+/// 记录启动时的权限状态，便于排查特权操作失败。
+Future<void> _logElevationState() async {
+  if (!Device.isWindows) return;
+  final elevated = await ElevationService.isElevated();
+  Log('管理员权限: ${elevated ? '已启用' : '未启用'}');
 }
 
 Future<void> _initializeRuntimeAssets() async {
@@ -53,6 +65,15 @@ Future<void> _restoreGuideTheme() async {
     await appGuideSession.restoreTheme();
   } catch (_) {
     // 主题恢复失败不影响启动。
+  }
+}
+
+/// 按上次保存的开关恢复本地 MCP 服务；端口占用等失败不阻塞启动。
+Future<void> _restoreMcpServer() async {
+  try {
+    await McpServerService.instance.restore();
+  } catch (_) {
+    // 失败状态会在设置页展示，并提供手动重试。
   }
 }
 
@@ -99,7 +120,12 @@ Future<void> _initializeWindowEffect() async {
   }
 }
 
-/// 启动时按上次保存的「透明效果」开关恢复窗口材质。
+/// 启动时恢复窗口材质。
+///
+/// Windows 11 22H2 起的 DWM 亚克力只在窗口第一次合成时采样壁纸，运行中
+/// 切换材质会退化成纯灰色，所以这里必须在 [runApp] 之前把材质建立好；
+/// 即使透明开关是关闭的，也由 [AppTheme.applyWindowMaterial] 保持材质常开，
+/// 界面层是否半透明由主题单独决定。
 Future<void> _applySavedWindowEffect() async {
   final enabled =
       SpUtil.getBool(Constant.acrylicEnabled, defValue: false) ?? false;

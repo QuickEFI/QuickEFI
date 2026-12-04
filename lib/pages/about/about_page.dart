@@ -1,17 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
 import 'package:oktoast/oktoast.dart';
 import 'package:quickefi/pages/shared/widgets/app_card.dart';
 import 'package:quickefi/pages/shared/widgets/app_frame.dart';
 import 'package:quickefi/pages/shared/widgets/app_ui.dart';
-import 'package:quickefi/pages/docs/docs_page.dart';
 import 'package:quickefi/pages/update_check.dart';
 import 'package:quickefi/utils/app_design.dart';
 import 'package:quickefi/utils/app_info.dart';
+import 'package:quickefi/utils/i18n.dart';
 import 'package:quickefi/utils/image_util.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-const String _copyrightNotice = '''
+String get _copyrightNotice => L10n.s('''
 版权所有（C）2024 JeoJay（上游 RapidEFI）
 
 QuickEFI 是 RapidEFI 的 fork，按 GNU Affero 通用公共许可证第 3 版（AGPL-3.0）发布。
@@ -23,7 +24,7 @@ QuickEFI 是 RapidEFI 的 fork，按 GNU Affero 通用公共许可证第 3 版�
 
 上游项目：https://github.com/JeoJay127/RapidEFI-Tool
 免责声明：本程序按“原样”提供，不提供任何明示或暗示的担保。
-''';
+''');
 
 class AboutPage extends StatefulWidget {
   const AboutPage({super.key});
@@ -55,7 +56,7 @@ class _AboutPageState extends State<AboutPage> {
     final palette = AppPalette.of(context);
 
     return AppPageShell(
-      title: '关于项目',
+      title: L10n.s('关于项目'),
       icon: Icons.info_outline_rounded,
       body: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(
@@ -97,7 +98,10 @@ class _AboutPageState extends State<AboutPage> {
                               future: AppInfo.version,
                               builder: (context, snapshot) {
                                 return Text(
-                                  '版本 ${snapshot.data ?? '--'}',
+                                  L10n.sp(
+                                    '版本 {version}',
+                                    {'version': snapshot.data ?? '--'},
+                                  ),
                                   style: theme.textTheme.labelSmall?.copyWith(
                                     color: theme.colorScheme.onSurfaceVariant,
                                   ),
@@ -105,13 +109,22 @@ class _AboutPageState extends State<AboutPage> {
                               },
                             ),
                             const SizedBox(height: AppSpacing.sm),
-                            const Wrap(
+                            Wrap(
                               spacing: 5,
                               runSpacing: 5,
                               children: [
-                                AppPill('开源', tone: AppTone.accent),
-                                AppPill('免费', tone: AppTone.success),
-                                AppPill('离线运行', tone: AppTone.neutral),
+                                AppPill(
+                                  L10n.s('开源'),
+                                  tone: AppTone.accent,
+                                ),
+                                AppPill(
+                                  L10n.s('免费'),
+                                  tone: AppTone.success,
+                                ),
+                                AppPill(
+                                  L10n.s('离线运行'),
+                                  tone: AppTone.neutral,
+                                ),
                               ],
                             ),
                           ],
@@ -133,7 +146,7 @@ class _AboutPageState extends State<AboutPage> {
                                 size: 16,
                               ),
                         label: Text(
-                          _checkingUpdate ? '检测中…' : '检测更新',
+                          _checkingUpdate ? L10n.s('检测中…') : L10n.s('检测更新'),
                         ),
                       ),
                     ],
@@ -146,11 +159,13 @@ class _AboutPageState extends State<AboutPage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      _panelTitle(theme, '项目与帮助'),
+                      _panelTitle(theme, L10n.s('项目与帮助')),
                       const SizedBox(height: AppSpacing.sm + 2),
                       Text(
-                        '遇到问题可以先看「常见问题」；仍未解决时进 QQ 群交流，'
-                        '提问请附上硬件信息（可直接在硬件信息页点「复制」）。',
+                        L10n.s(
+                          '遇到问题可以先看「常见问题」；仍未解决时进 QQ 群交流，'
+                          '提问请附上硬件信息（可直接在硬件信息页点「复制」）。',
+                        ),
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
                           height: 1.6,
@@ -162,16 +177,12 @@ class _AboutPageState extends State<AboutPage> {
                         runSpacing: AppSpacing.sm,
                         children: [
                           FilledButton.icon(
-                            onPressed: () => Navigator.of(context).push(
-                              MaterialPageRoute<void>(
-                                builder: (_) => const DocsPage(),
-                              ),
-                            ),
+                            onPressed: () => context.go('/docs'),
                             icon: const Icon(
                               Icons.menu_book_rounded,
                               size: 17,
                             ),
-                            label: const Text('使用文档'),
+                            label: Text(L10n.s('使用文档')),
                           ),
                           OutlinedButton.icon(
                             onPressed: () => _open(
@@ -181,7 +192,7 @@ class _AboutPageState extends State<AboutPage> {
                               Icons.inventory_2_outlined,
                               size: 17,
                             ),
-                            label: const Text('资源站'),
+                            label: Text(L10n.s('资源站')),
                           ),
                           OutlinedButton.icon(
                             onPressed: () => _open(
@@ -198,7 +209,7 @@ class _AboutPageState extends State<AboutPage> {
                               Icons.history_edu_rounded,
                               size: 17,
                             ),
-                            label: const Text('上游 RapidEFI'),
+                            label: Text(L10n.s('上游 RapidEFI')),
                           ),
                           OutlinedButton.icon(
                             onPressed: () => _open(
@@ -208,7 +219,7 @@ class _AboutPageState extends State<AboutPage> {
                               Icons.play_circle_outline_rounded,
                               size: 17,
                             ),
-                            label: const Text('B 站'),
+                            label: Text(L10n.s('B 站')),
                           ),
                           OutlinedButton.icon(
                             onPressed: () => _open(
@@ -218,7 +229,7 @@ class _AboutPageState extends State<AboutPage> {
                               Icons.verified_outlined,
                               size: 17,
                             ),
-                            label: const Text('成功案例'),
+                            label: Text(L10n.s('成功案例')),
                           ),
                         ],
                       ),
@@ -230,13 +241,13 @@ class _AboutPageState extends State<AboutPage> {
                           _contactChip(
                             context,
                             Icons.groups_rounded,
-                            'QQ 群 773762093（一群）',
+                            L10n.sp('QQ 群 {id}（一群）', {'id': '773762093'}),
                             copyText: '773762093',
                           ),
                           _contactChip(
                             context,
                             Icons.groups_rounded,
-                            'QQ 群 747320154（二群）',
+                            L10n.sp('QQ 群 {id}（二群）', {'id': '747320154'}),
                             copyText: '747320154',
                           ),
                         ],
@@ -251,10 +262,13 @@ class _AboutPageState extends State<AboutPage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      _panelTitle(theme, '参考项目与致谢'),
+                      _panelTitle(theme, L10n.s('参考项目与致谢')),
                       const SizedBox(height: AppSpacing.sm),
                       Text(
-                        'QuickEFI 的实现离不开以下项目与文档，感谢所有维护者与社区贡献者：',
+                        L10n.s(
+                          'QuickEFI 的实现离不开以下项目与文档，'
+                          '感谢所有维护者与社区贡献者：',
+                        ),
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
                           height: 1.6,
@@ -291,7 +305,7 @@ class _AboutPageState extends State<AboutPage> {
                           ])
                             OutlinedButton(
                               onPressed: () => _open(item.$2),
-                              child: Text(item.$1),
+                              child: Text(L10n.s(item.$1)),
                             ),
                         ],
                       ),
@@ -317,7 +331,7 @@ class _AboutPageState extends State<AboutPage> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                _panelTitle(theme, '许可证'),
+                                _panelTitle(theme, L10n.s('许可证')),
                                 const SizedBox(height: 2),
                                 Text(
                                   'GNU Affero 通用公共许可证第 3 版（AGPL-3.0）',
@@ -339,7 +353,7 @@ class _AboutPageState extends State<AboutPage> {
                               size: 16,
                             ),
                             label: Text(
-                              _licenseExpanded ? '收起' : '展开',
+                              _licenseExpanded ? L10n.s('收起') : L10n.s('展开'),
                             ),
                           ),
                           OutlinedButton.icon(
@@ -348,16 +362,18 @@ class _AboutPageState extends State<AboutPage> {
                               Icons.article_outlined,
                               size: 16,
                             ),
-                            label: const Text('查看完整许可证'),
+                            label: Text(L10n.s('查看完整许可证')),
                           ),
                         ],
                       ),
                       const SizedBox(height: AppSpacing.sm),
                       Text(
-                        'QuickEFI 是 RapidEFI 的 fork，按 AGPL-3.0 发布。'
-                        '你可以自由使用、修改和再分发，但修改后的源代码必须以 '
-                        'AGPL-3.0 公开，并保留原始版权与许可声明。'
-                        '本程序按“原样”提供，不提供任何明示或暗示的担保。',
+                        L10n.s(
+                          'QuickEFI 是 RapidEFI 的 fork，按 AGPL-3.0 发布。'
+                          '你可以自由使用、修改和再分发，但修改后的源代码必须以 '
+                          'AGPL-3.0 公开，并保留原始版权与许可声明。'
+                          '本程序按“原样”提供，不提供任何明示或暗示的担保。',
+                        ),
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
                           height: 1.6,
@@ -387,7 +403,7 @@ class _AboutPageState extends State<AboutPage> {
                       ),
                     ),
                     const SizedBox(width: 4),
-                    const InfoDot(
+                    InfoDot(
                       message: _copyrightNotice,
                       size: 12,
                     ),
@@ -431,7 +447,11 @@ class _AboutPageState extends State<AboutPage> {
           ? null
           : () async {
               await Clipboard.setData(ClipboardData(text: copyText));
-              if (context.mounted) showToast('已复制 QQ 群号 $copyText');
+              if (context.mounted) {
+                showToast(
+                  L10n.sp('已复制 QQ 群号 {id}', {'id': copyText}),
+                );
+              }
             },
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
@@ -471,7 +491,7 @@ class _AboutPageState extends State<AboutPage> {
     try {
       text = await rootBundle.loadString('assets/licenses/AGPL-3.0.txt');
     } catch (_) {
-      text = '许可证文件缺失，请查看仓库根目录的 LICENSE 文件。';
+      text = L10n.s('许可证文件缺失，请查看仓库根目录的 LICENSE 文件。');
     }
     if (!context.mounted) return;
     await showDialog<void>(
@@ -479,7 +499,7 @@ class _AboutPageState extends State<AboutPage> {
       builder: (dialogContext) {
         final theme = Theme.of(dialogContext);
         return AlertDialog(
-          title: const Text('GNU AGPL-3.0 许可证'),
+          title: Text(L10n.s('GNU AGPL-3.0 许可证')),
           content: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 720, maxHeight: 520),
             child: Scrollbar(
@@ -498,7 +518,7 @@ class _AboutPageState extends State<AboutPage> {
           actions: [
             TextButton(
               onPressed: () => Navigator.of(dialogContext).pop(),
-              child: const Text('关闭'),
+              child: Text(L10n.s('关闭')),
             ),
           ],
         );

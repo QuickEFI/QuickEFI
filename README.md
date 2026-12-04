@@ -235,7 +235,7 @@ tool/
 <details>
 <summary>点击展开</summary>
 
-- **权限**：枚举/挂载 ESP、写入磁盘、读取本机 ACPI 表都需要管理员权限；未提权时相关按钮会提示。
+- **权限**：Windows 版启动时即申请管理员权限（应用清单为 `requireAdministrator`），枚举/挂载 ESP、写入磁盘、读取本机 ACPI 表等操作都在同一进程内完成；拒绝 UAC 将无法启动。
 - **写入风险**：写入 U 盘或 ESP 前请确认目标设备；镜像写入会清空整盘，ESP 写入只覆盖 `EFI/BOOT` 与 `EFI/OC`。
 - **DMG**：Windows 需要 `dmg2img.exe`（放在程序目录或 PATH），macOS 使用系统自带 `hdiutil`。
 - **RDR**：需要本机安装 R-Drive Image，命令行入口为 `r-driveimagecl.exe`；源分区参数默认 `1:1`，可按实际镜像调整。

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:oktoast/oktoast.dart';
 import 'package:quickefi/pages/manual/widgets/usb/usb_mapping_dialog.dart';
 import 'package:quickefi/pages/shared/widgets/app_card.dart';
 import 'package:quickefi/pages/shared/widgets/app_ui.dart';
@@ -8,7 +9,8 @@ import 'package:quickefi/utils/config/models/kernel/kernel_kext.dart';
 import 'package:quickefi/utils/config/models/uefi/uefi_quirks.dart';
 import 'package:quickefi/utils/config/presets/sections/config_kernel.dart';
 import 'package:quickefi/utils/device_util.dart';
-import 'package:quickefi/widgets/choose_file.dart';
+import 'package:quickefi/utils/file_util.dart';
+import 'package:quickefi/utils/usb/usb_mapping_store.dart';
 
 class USBWidget extends StatefulWidget {
   final ValueChanged onChanged;
@@ -38,23 +40,34 @@ class _USBWidgetState extends State<USBWidget> {
   late UefiQuirks uefiQuirks = widget.uefiQuirks ?? UefiQuirks();
   late String? utbMapPath = widget.utbMapPath;
 
-  Widget _buildUtbMapPicker() {
-    return ChooseFileWidget(
-      buttonText: '选择已有 UTBMap',
-      onValid: (filePath) async => filePath.endsWith('UTBMap.kext'),
-      onChanged: (filePath) {
-        setState(() {
-          utbMapPath = filePath;
-          usbDriverType = ConfigKernel.USBToolBox;
-        });
-        widget.onUTBMapPathChanged?.call(filePath);
-        widget.onChanged.call(ConfigKernel.USBToolBox);
-      },
-      directoryPath: '',
-      hintText: utbMapPath ?? '选择 USBToolBox 生成的 UTBMap.kext',
-      allowedExtensions: Device.isMacOS ? null : const ['kext'],
-      openFile: Device.isMacOS ? true : !Device.isWindows,
-    );
+  Future<void> _pickUtbMap() async {
+    final initialDirectory = _defaultUtbOutput();
+    final selected = Device.isMacOS
+        ? await FileUtils.openFile(initialDirectory)
+        : Device.isWindows
+            ? await FileUtils.openFileExplorer(initialDirectory)
+            : await FileUtils.openFile(
+                initialDirectory,
+                allowedExtensions: const ['kext'],
+              );
+    if (!mounted || selected.isEmpty) return;
+    if (!selected.endsWith('UTBMap.kext')) {
+      showToast('请选择 UTBMap.kext');
+      return;
+    }
+    _applyUtbMap(selected);
+  }
+
+  void _applyUtbMap(String path) {
+    // 统一存到应用数据区，重启后仍能恢复。
+    final storedPath = UsbMappingStore.persistKext(path);
+    setState(() {
+      utbMapPath = storedPath;
+      usbDriverType = ConfigKernel.USBToolBox;
+    });
+    widget.onUTBMapPathChanged?.call(storedPath);
+    widget.onChanged.call(ConfigKernel.USBToolBox);
+    UsbMappingStore.saveApplied(storedPath);
   }
 
   Future<void> _openUsbMapping() async {
@@ -63,13 +76,7 @@ class _USBWidgetState extends State<USBWidget> {
       initialDirectory: _defaultUtbOutput(),
     );
     if (!mounted || path == null || path.isEmpty) return;
-
-    setState(() {
-      utbMapPath = path;
-      usbDriverType = ConfigKernel.USBToolBox;
-    });
-    widget.onUTBMapPathChanged?.call(path);
-    widget.onChanged.call(ConfigKernel.USBToolBox);
+    _applyUtbMap(path);
   }
 
   String _defaultUtbOutput() {
@@ -168,61 +175,64 @@ class _USBWidgetState extends State<USBWidget> {
             ],
           ),
           const SizedBox(height: AppSpacing.sm + 2),
-          if (hasPath)
-            Container(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.sm + 2,
-                vertical: 7,
-              ),
-              decoration: BoxDecoration(
-                color: palette.surfaceMuted.withValues(alpha: 0.5),
-                borderRadius: BorderRadius.circular(AppRadius.sm),
-                border: Border.all(color: palette.hairline),
-              ),
-              child: Row(
-                children: [
-                  Icon(
-                    Icons.check_circle_outline_rounded,
-                    size: 14,
-                    color: palette.success,
-                  ),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Tooltip(
-                      message: utbMapPath!,
-                      child: Text(
-                        utbMapPath!,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: monoStyle(context).copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            )
-          else
-            Text(
-              '尚未生成或选择 UTBMap.kext',
-              style: theme.textTheme.labelSmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-          const SizedBox(height: AppSpacing.sm + 2),
-          Wrap(
-            spacing: AppSpacing.sm,
-            runSpacing: AppSpacing.sm,
-            crossAxisAlignment: WrapCrossAlignment.center,
+          Row(
             children: [
               FilledButton.icon(
                 onPressed: _openUsbMapping,
                 icon: const Icon(Icons.usb_rounded, size: 17),
                 label: const Text('打开 USB 定制'),
               ),
-              _buildUtbMapPicker(),
+              const SizedBox(width: AppSpacing.sm),
+              OutlinedButton.icon(
+                onPressed: _pickUtbMap,
+                icon: const Icon(Icons.folder_open_rounded, size: 17),
+                label: const Text('选择已有 UTBMap'),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(child: _buildUtbMapStatus(context, hasPath)),
             ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 与按钮同一行的 UTBMap 状态：已选择时显示路径，否则显示提示。
+  Widget _buildUtbMapStatus(BuildContext context, bool hasPath) {
+    final theme = Theme.of(context);
+    final palette = AppPalette.of(context);
+    final path = utbMapPath?.trim() ?? '';
+
+    return Container(
+      height: 40,
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm + 2),
+      alignment: Alignment.centerLeft,
+      decoration: BoxDecoration(
+        color: palette.surfaceMuted.withValues(alpha: 0.45),
+        borderRadius: BorderRadius.circular(AppRadius.sm),
+        border: Border.all(color: palette.hairline),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            hasPath ? Icons.check_circle_outline_rounded : Icons.usb_rounded,
+            size: 15,
+            color:
+                hasPath ? palette.success : theme.colorScheme.onSurfaceVariant,
+          ),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Tooltip(
+              message: hasPath ? path : '选择 USBToolBox 生成的 UTBMap.kext',
+              child: Text(
+                hasPath ? path : '尚未生成或选择 UTBMap.kext',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style:
+                    (hasPath ? monoStyle(context) : theme.textTheme.labelSmall)
+                        ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+              ),
+            ),
           ),
         ],
       ),

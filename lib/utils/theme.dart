@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart' as material;
 import 'package:flutter/services.dart';
 import 'package:flutter_acrylic/flutter_acrylic.dart';
@@ -12,20 +14,39 @@ import 'constant.dart';
 
 enum NavigationIndicators { sticky, end }
 
-/// 当前系统是否提供 OCLP 页面入口：非 macOS 默认隐藏，可在偏好设置关闭隐藏。
+/// 是否显示当前平台不支持的功能（OCLP 页面、无核显时的显示接口）。
+///
+/// 新开关默认关闭；老版本分别控制这两处，读取时做一次兼容迁移。
+bool unsupportedFeaturesVisible() {
+  try {
+    final saved = SpUtil.getBool(
+      Constant.showUnsupportedFeatures,
+      defValue: null,
+    );
+    if (saved != null) return saved;
+    final legacyAllow = SpUtil.getBool(
+          Constant.allowUnsupportedDisplayInterfaces,
+          defValue: false,
+        ) ??
+        false;
+    final legacyHidden = SpUtil.getBool(
+          Constant.hideOclpNonMac,
+          defValue: true,
+        ) ??
+        true;
+    return legacyAllow || !legacyHidden;
+  } catch (_) {
+    return false;
+  }
+}
+
+/// 当前系统是否提供 OCLP 页面入口：非 macOS 默认隐藏，可在偏好设置里显示。
 ///
 /// 侧栏注册表与页面共用此判断，避免两处逻辑漂移。
 bool oclpPageAvailable() {
   if (Device.isWeb) return false;
   if (Device.isMacOS) return true;
-  try {
-    final hidden =
-        SpUtil.getBool(Constant.hideOclpNonMac, defValue: true) ?? true;
-    return !hidden;
-  } catch (_) {
-    // SpUtil 尚未初始化（如单元测试）时按默认隐藏处理。
-    return false;
-  }
+  return unsupportedFeaturesVisible();
 }
 
 /// StelaMod 页是否可见：U 盘创建与维护只在 Windows / macOS 提供。
@@ -34,18 +55,19 @@ bool stelaPageAvailable() => Device.isWindows || Device.isMacOS;
 /// Reims-Go 页是否可见：客户端只支持 Windows x64。
 bool reimsGoPageAvailable() => Device.isWindows;
 
+/// HyperMac 页是否可见：Hyper-V 只在 Windows 提供。
+bool hyperMacPageAvailable() => Device.isWindows;
+
+/// VMwareOS 页是否可见：VMware Workstation/Player 只在 Windows 提供。
+bool vmwareOsPageAvailable() => Device.isWindows;
+
 /// 显示接口页是否可见。
 ///
-/// 默认只在核显可用时出现；偏好的「允许不支持核显的显示接口定制」打开后
-/// 始终可见，用于在 AMD / 无核显环境测试接口与 EDID。
+/// 默认只在核显可用时出现；「显示当前不支持的功能」打开后始终可见，
+/// 用于在 AMD / 无核显环境测试接口与 EDID。
 bool displayInterfacesPageAvailable() {
   try {
-    final forced = SpUtil.getBool(
-          Constant.allowUnsupportedDisplayInterfaces,
-          defValue: false,
-        ) ??
-        false;
-    if (forced) return true;
+    if (unsupportedFeaturesVisible()) return true;
     // 普通单元测试没有 Flutter binding，ConfigService 的 rootBundle 初始化会失败；
     // 此时保持入口可见，不把测试环境当作“无核显”。
     try {
@@ -163,27 +185,15 @@ class AppTheme extends ChangeNotifier {
     notifyListeners();
   }
 
-  bool get hideOclpNonMac =>
-      SpUtil.getBool(Constant.hideOclpNonMac, defValue: true) ?? true;
+  /// 是否显示当前平台不支持的功能（OCLP 页面、无核显时的显示接口）。
+  bool get showUnsupportedFeatures => unsupportedFeaturesVisible();
 
-  set hideOclpNonMac(bool value) {
-    SpUtil.putBool(Constant.hideOclpNonMac, value);
+  set showUnsupportedFeatures(bool value) {
+    SpUtil.putBool(Constant.showUnsupportedFeatures, value);
     notifyListeners();
   }
 
   bool get showOclpPage => oclpPageAvailable();
-
-  bool get allowUnsupportedDisplayInterfaces =>
-      SpUtil.getBool(
-        Constant.allowUnsupportedDisplayInterfaces,
-        defValue: false,
-      ) ??
-      false;
-
-  set allowUnsupportedDisplayInterfaces(bool value) {
-    SpUtil.putBool(Constant.allowUnsupportedDisplayInterfaces, value);
-    notifyListeners();
-  }
 
   String get themeIndexUrl =>
       SpUtil.getString(Constant.themeIndexUrl, defValue: '') ?? '';
@@ -224,6 +234,10 @@ class AppTheme extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// 界面层是否按透明（亚克力）外观绘制。
+  ///
+  /// 注意这里只描述**界面层**：Windows 上窗口材质本身是常开的，
+  /// 见 [resolveWindowMaterialEffect]。
   WindowEffect get windowEffect =>
       acrylicEnabled ? WindowEffect.acrylic : WindowEffect.disabled;
 
@@ -303,6 +317,37 @@ class AppTheme extends ChangeNotifier {
     return applyWindowMaterial(enabled: acrylicEnabled, dark: isDark);
   }
 
+  /// Windows 11 22H2（build 22523）起，flutter_acrylic 改用 DWM 的
+  /// `DWMWA_SYSTEMBACKDROP_TYPE` 实现亚克力，旧版则走
+  /// `SetWindowCompositionAttribute`。
+  ///
+  /// 只有前者需要在窗口首次合成时就建立材质；旧版接口运行时切换正常。
+  static final bool _usesDwmSystemBackdrop = () {
+    if (!Device.isWindows) return false;
+    final match =
+        RegExp(r'Build (\d+)').firstMatch(Platform.operatingSystemVersion);
+    final build = int.tryParse(match?.group(1) ?? '');
+    return build != null && build >= 22523;
+  }();
+
+  static bool get usesDwmSystemBackdrop => _usesDwmSystemBackdrop;
+
+  /// 实际下发给窗口的材质。
+  ///
+  /// DWM 只在窗口第一次合成时采样窗口背后的壁纸；运行中把材质从
+  /// disabled 切回 acrylic 只会得到一层纯灰色，也就是「首次开启透明
+  /// 整体发灰、重启一次后恢复正常」。因此使用 DWM 系统背景时窗口材质
+  /// 保持常开，透明开关只控制界面层的半透明度。
+  ///
+  /// [alwaysOn] 仅用于测试，默认按当前系统判断。
+  static WindowEffect resolveWindowMaterialEffect({
+    required bool enabled,
+    bool? alwaysOn,
+  }) {
+    final keepOn = alwaysOn ?? usesDwmSystemBackdrop;
+    return enabled || keepOn ? WindowEffect.acrylic : WindowEffect.disabled;
+  }
+
   /// 不依赖 [BuildContext] 的应用入口（启动阶段、窗口事件回调使用）。
   ///
   /// 每次调用都会重新下发一次窗口材质。DWM 在窗口移动、最小化还原、
@@ -311,10 +356,12 @@ class AppTheme extends ChangeNotifier {
     required bool enabled,
     required bool dark,
   }) async {
+    final effect = resolveWindowMaterialEffect(enabled: enabled);
+    final acrylic = effect != WindowEffect.disabled;
     try {
       await Window.setEffect(
-        effect: enabled ? WindowEffect.acrylic : WindowEffect.disabled,
-        color: enabled ? acrylicTint(dark: dark) : Colors.transparent,
+        effect: effect,
+        color: acrylic ? acrylicTint(dark: dark) : Colors.transparent,
         dark: dark,
       );
     } catch (_) {

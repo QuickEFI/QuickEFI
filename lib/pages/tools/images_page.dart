@@ -1,6 +1,5 @@
 import 'dart:io';
 
-import 'package:desktop_drop/desktop_drop.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:oktoast/oktoast.dart';
@@ -13,6 +12,7 @@ import 'package:quickefi/pages/shared/widgets/app_ui.dart';
 import 'package:quickefi/utils/app_design.dart';
 import 'package:quickefi/utils/device_util.dart';
 import 'package:quickefi/utils/file_util.dart';
+import 'package:quickefi/widgets/app_drop_target.dart';
 import 'package:quickefi/utils/image/image_convert_service.dart';
 import 'package:quickefi/utils/image/image_download_service.dart';
 import 'package:quickefi/utils/image/media_library_service.dart';

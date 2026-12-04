@@ -16,6 +16,7 @@ class GuideStepBar extends StatelessWidget {
     this.backLabel = '上一步',
     this.onNext,
     this.nextLabel = '下一步',
+    this.nextEnabled = true,
     this.onPrimary,
     this.primaryLabel = '确认生成',
     this.primaryBusy = false,
@@ -34,6 +35,9 @@ class GuideStepBar extends StatelessWidget {
 
   final VoidCallback? onNext;
   final String nextLabel;
+
+  /// 「下一步」是否可点击；false 时按钮保留但置灰。
+  final bool nextEnabled;
 
   /// 最后一步的主操作；设置后不再显示 [onNext]。
   final VoidCallback? onPrimary;
@@ -121,7 +125,7 @@ class GuideStepBar extends StatelessWidget {
                       )
                     else if (onNext != null)
                       FilledButton.icon(
-                        onPressed: onNext,
+                        onPressed: nextEnabled ? onNext : null,
                         icon: const Icon(Icons.arrow_forward_rounded, size: 17),
                         label: Text(nextLabel),
                         style: const ButtonStyle(

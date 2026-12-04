@@ -254,7 +254,8 @@ class _ManualPageState extends State<ManualPage> {
                 pickingDirectory: _pickingDirectory,
                 onGenerate: _generateEfi,
                 onPickDirectory: _pickOutputDirectory,
-                onRevealDirectory: Device.isDesktop ? _revealOutputDirectory : null,
+                onRevealDirectory:
+                    Device.isDesktop ? _revealOutputDirectory : null,
                 onNextStep: widget.onNextStep,
               ),
       ),
@@ -566,60 +567,71 @@ class _ManualTabScrollState extends State<_ManualTabScroll> {
   @override
   Widget build(BuildContext context) {
     final palette = AppPalette.of(context);
-    final content = Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(
-          maxWidth: AppLayout.contentMaxWidth,
-        ),
-        child: widget.carded
-            ? AppCard(
-                padding: EdgeInsets.zero,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(
-                        AppSpacing.lg,
-                        AppSpacing.md + 2,
-                        AppSpacing.lg,
-                        AppSpacing.md,
-                      ),
-                      child: AppSectionHeader(
-                        index: widget.index,
-                        title: widget.title,
-                      ),
-                    ),
-                    Divider(
-                      height: 1,
-                      thickness: 1,
-                      color: palette.hairline.withValues(
-                        alpha: palette.isDark ? 0.5 : 0.62,
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.all(AppSpacing.lg),
-                      child: widget.child,
-                    ),
-                  ],
-                ),
-              )
-            : widget.child,
-      ),
-    );
 
-    return Scrollbar(
-      controller: _controller,
-      child: SingleChildScrollView(
-        controller: _controller,
-        padding: const EdgeInsets.fromLTRB(
-          AppSpacing.pageGutter,
-          AppSpacing.xl,
-          AppSpacing.pageGutter,
-          AppSpacing.xxl,
-        ),
-        child: content,
-      ),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // 高窗口下让卡片至少铺满可视区域，避免内容下方留出整块空白。
+        final viewportHeight =
+            (constraints.maxHeight - AppSpacing.xl - AppSpacing.xxl)
+                .clamp(0.0, double.infinity)
+                .toDouble();
+        final content = Center(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: AppLayout.contentMaxWidth,
+              minHeight: viewportHeight,
+            ),
+            child: widget.carded
+                ? AppCard(
+                    padding: EdgeInsets.zero,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(
+                            AppSpacing.lg,
+                            AppSpacing.md + 2,
+                            AppSpacing.lg,
+                            AppSpacing.md,
+                          ),
+                          child: AppSectionHeader(
+                            index: widget.index,
+                            title: widget.title,
+                          ),
+                        ),
+                        Divider(
+                          height: 1,
+                          thickness: 1,
+                          color: palette.hairline.withValues(
+                            alpha: palette.isDark ? 0.5 : 0.62,
+                          ),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.all(AppSpacing.lg),
+                          child: widget.child,
+                        ),
+                      ],
+                    ),
+                  )
+                : widget.child,
+          ),
+        );
+
+        return Scrollbar(
+          controller: _controller,
+          child: SingleChildScrollView(
+            controller: _controller,
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.pageGutter,
+              AppSpacing.xl,
+              AppSpacing.pageGutter,
+              AppSpacing.xxl,
+            ),
+            child: content,
+          ),
+        );
+      },
     );
   }
 }
@@ -749,8 +761,9 @@ class _ManualActionBar extends StatelessWidget {
                     const SizedBox(width: AppSpacing.lg),
                     if (onNextStep != null) ...[
                       OutlinedButton.icon(
-                        onPressed:
-                            exporting || controller.isLoading ? null : onNextStep,
+                        onPressed: exporting || controller.isLoading
+                            ? null
+                            : onNextStep,
                         icon: const Icon(Icons.arrow_forward_rounded, size: 17),
                         label: const Text('下一步：定制 SSDT'),
                       ),

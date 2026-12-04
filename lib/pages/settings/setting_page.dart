@@ -6,6 +6,7 @@ import 'package:oktoast/oktoast.dart';
 import 'package:provider/provider.dart';
 import 'package:quickefi/extension/bool_extension.dart';
 import 'package:quickefi/extension/color_extension.dart';
+import 'package:quickefi/pages/settings/mcp_server_dialog.dart';
 import 'package:quickefi/pages/settings/out_efi_options.dart';
 import 'package:quickefi/pages/settings/theme_widget.dart';
 import 'package:quickefi/pages/shared/widgets/app_card.dart';
@@ -16,6 +17,7 @@ import 'package:quickefi/utils/app_design.dart';
 import 'package:quickefi/utils/constant.dart';
 import 'package:quickefi/utils/i18n.dart';
 import 'package:quickefi/utils/image/mac_os_index.dart';
+import 'package:quickefi/utils/mcp/mcp_server_service.dart';
 import 'package:quickefi/utils/remote/remote_index_service.dart';
 import 'package:quickefi/utils/theme.dart';
 import 'package:sp_util/sp_util.dart';
@@ -54,18 +56,29 @@ class _SettingPageState extends State<SettingPage> {
     super.dispose();
   }
 
+  Future<void> _toggleMcpServer(bool value) async {
+    final service = McpServerService.instance;
+    await service.setEnabled(value);
+    if (!mounted) return;
+    if (value && service.status == McpServerStatus.error) {
+      showToast(
+        L10n.sp('启动失败：{error}', {'error': service.lastError ?? ''}),
+      );
+    }
+  }
+
   Future<void> _pickBackgroundImage() async {
     try {
       final result = await FilePicker.platform.pickFiles(
         type: FileType.image,
         allowMultiple: false,
-        dialogTitle: '选择背景图片',
+        dialogTitle: L10n.s('选择背景图片'),
       );
       final path = result?.files.single.path;
       if (path == null || path.isEmpty) return;
       setState(() => appTheme.backgroundImagePath = path);
     } catch (error) {
-      showToast('选择图片失败：$error');
+      showToast(L10n.sp('选择图片失败：{error}', {'error': '$error'}));
     }
   }
 
@@ -75,10 +88,10 @@ class _SettingPageState extends State<SettingPage> {
   Widget _appearanceSection() {
     return AppSection(
       index: '01',
-      title: '外观',
+      title: L10n.s('外观'),
       rows: [
         AppDropdownRow<String>(
-          title: '语言',
+          title: L10n.s('语言'),
           value: appTheme.language.nativeName,
           items: [
             for (final language in AppLanguage.values) language.nativeName
@@ -94,17 +107,17 @@ class _SettingPageState extends State<SettingPage> {
           },
         ),
         AppSegmentedRow<String>(
-          title: '深色模式',
+          title: L10n.s('深色模式'),
           options: [
             for (final entry in themeModeCHMap.entries)
-              AppSegmentOption<String>(entry.key, entry.value),
+              AppSegmentOption<String>(entry.key, L10n.s(entry.value)),
           ],
           selected: appTheme.themeMode.name,
           onChanged: (key) => appTheme.mode = themeModeMap[key]!,
         ),
         AppControlRow(
-          title: '主题颜色',
-          description: '选择窗口与控件的强调色',
+          title: L10n.s('主题颜色'),
+          description: L10n.s('选择窗口与控件的强调色'),
           control: ThemeWidget(
             hasExpaner: false,
             onTap: (primaryColor) {
@@ -117,9 +130,9 @@ class _SettingPageState extends State<SettingPage> {
           ),
         ),
         AppSwitchRow(
-          title: '透明效果（亚克力）',
-          description: '窗口、卡片与面板使用系统毛玻璃材质；Windows 10/11 生效',
-          info: '开启后页面背景变为半透明；其它平台或关闭系统透明效果时不显示。',
+          title: L10n.s('透明效果（亚克力）'),
+          description: L10n.s('窗口、卡片与面板使用系统毛玻璃材质；Windows 10/11 生效'),
+          info: L10n.s('开启后页面背景变为半透明；其它平台或关闭系统透明效果时不显示。'),
           value: appTheme.acrylicEnabled,
           onChanged: (value) async {
             setState(() => appTheme.acrylicEnabled = value);
@@ -128,10 +141,9 @@ class _SettingPageState extends State<SettingPage> {
         ),
         if (appTheme.acrylicEnabled)
           AppSliderRow(
-            title: '界面不透明度',
-            description: '越低越透明，最低 15%；深色模式会自动保留文字可读性',
-            info: '只影响卡片、面板和输入框等界面表面；'
-                '窗口背景始终由系统亚克力提供。',
+            title: L10n.s('界面不透明度'),
+            description: L10n.s('越低越透明，最低 15%；深色模式会自动保留文字可读性'),
+            info: L10n.s('只影响卡片、面板和输入框等界面表面；窗口背景始终由系统亚克力提供。'),
             value: appTheme.glassOpacity,
             min: AppTheme.minGlassOpacityPercent / 100.0,
             max: AppTheme.maxGlassOpacityPercent / 100.0,
@@ -141,10 +153,9 @@ class _SettingPageState extends State<SettingPage> {
           ),
         if (appTheme.acrylicEnabled)
           AppControlRow(
-            title: '背景图片',
-            description: '透明模式下铺满整个窗口；不设置则使用系统亚克力',
-            info: '支持 PNG、JPG、WebP。图片按原路径引用，'
-                '移动或删除后会回退到系统亚克力。',
+            title: L10n.s('背景图片'),
+            description: L10n.s('透明模式下铺满整个窗口；不设置则使用系统亚克力'),
+            info: L10n.s('支持 PNG、JPG、WebP。图片按原路径引用，移动或删除后会回退到系统亚克力。'),
             control: _BackgroundImageControl(
               path: appTheme.backgroundImagePath,
               onPick: _pickBackgroundImage,
@@ -154,7 +165,7 @@ class _SettingPageState extends State<SettingPage> {
             ),
           ),
         AppDropdownRow<String>(
-          title: '应用字体',
+          title: L10n.s('应用字体'),
           value: appFontFamilyMap[appTheme.appFontFamily] ??
               appTheme.appFontFamily ??
               '',
@@ -181,13 +192,13 @@ class _SettingPageState extends State<SettingPage> {
   Widget _outputSection({bool expand = false}) {
     return AppSection(
       index: '02',
-      title: '输出',
+      title: L10n.s('输出'),
       expand: expand,
-      description: 'Zip 压缩会明显增加导出时间',
+      description: L10n.s('Zip 压缩会明显增加导出时间'),
       rows: [
         for (final option in EFIOptionsList)
           AppCheckRow(
-            title: option.name,
+            title: L10n.s(option.name),
             value: option.enabled,
             onChanged: (value) {
               setState(() {
@@ -206,52 +217,59 @@ class _SettingPageState extends State<SettingPage> {
   List<Widget> get sourceCards {
     return [
       _UrlSourceCard(
-        title: '主题列表 URL',
+        title: L10n.s('主题列表 URL'),
         hint: 'https://example.com/themes.json',
         value: appTheme.themeIndexUrl,
-        snippet: '主题市场从这里读取列表；schema=1，themes[] 结构。',
+        snippet: L10n.s('主题市场从这里读取列表；schema=1，themes[] 结构。'),
         onSave: (url) => appTheme.themeIndexUrl = url,
         onTest: (url) async {
           final index = await RemoteIndexService.fetchThemeIndex(url);
-          return '读取成功：${index.themes.length} 个主题';
+          return L10n.sp('读取成功：{count} 个主题', {
+            'count': '${index.themes.length}',
+          });
         },
       ),
       _UrlSourceCard(
-        title: 'macOS 镜像索引 URL',
-        hint: '留空使用内置资源站索引',
+        title: L10n.s('macOS 镜像索引 URL'),
+        hint: L10n.s('留空使用内置资源站索引'),
         value: appTheme.imageIndexUrl,
-        snippet: 'schema=1，releases[] 结构。镜像下载页按主版本展开，'
-            '每个子版本提供在线 REC / 离线安装包 / 恢复版三类来源；'
-            '留空时使用 efires.opkg.cn 的 releases.json，离线回退到内置索引。',
+        snippet: L10n.s(
+          'schema=1，releases[] 结构。镜像下载页按主版本展开，'
+          '每个子版本提供在线 REC / 离线安装包 / 恢复版三类来源；'
+          '留空时使用 efires.opkg.cn 的 releases.json，离线回退到内置索引。',
+        ),
         onSave: (url) => appTheme.imageIndexUrl = url,
         onTest: (url) async {
           final index = await MacOsIndexService.fetchRemote(
             url.trim().isEmpty ? MacOsIndexService.defaultUrl : url,
           );
-          return '读取成功：${index.releases.length} 个主版本';
+          return L10n.sp('读取成功：{count} 个主版本', {
+            'count': '${index.releases.length}',
+          });
         },
       ),
       _UrlSourceCard(
-        title: 'OCLP 自定义索引 URL',
+        title: L10n.s('OCLP 自定义索引 URL'),
         hint: 'https://example.com/oclp.json',
         value: appTheme.oclpIndexUrl,
-        snippet: '可选。与 GitHub 发布列表合并显示，适合自建镜像或离线包。',
+        snippet: L10n.s('可选。与 GitHub 发布列表合并显示，适合自建镜像或离线包。'),
         onSave: (url) => appTheme.oclpIndexUrl = url,
         onTest: (url) async {
           final body = await RemoteIndexService.fetchText(url);
           if (!body.trim().startsWith('{') && !body.trim().startsWith('[')) {
-            return '内容不是 JSON';
+            return L10n.s('内容不是 JSON');
           }
-          return '读取成功';
+          return L10n.s('读取成功');
         },
       ),
       _UrlSourceCard(
-        title: 'GitHub 加速前缀',
+        title: L10n.s('GitHub 加速前缀'),
         hint: 'https://ghproxy.net/',
         value: appTheme.githubProxyPrefix,
-        snippet: '可选。填写后 OCLP / KDK 下载会优先拼接此前缀。',
+        snippet: L10n.s('可选。填写后 OCLP / KDK 下载会优先拼接此前缀。'),
         onSave: (url) => appTheme.githubProxyPrefix = url,
-        onTest: (url) async => url.trim().isEmpty ? '留空表示直连' : '已记录前缀',
+        onTest: (url) async =>
+            url.trim().isEmpty ? L10n.s('留空表示直连') : L10n.s('已记录前缀'),
       ),
     ];
   }
@@ -260,7 +278,7 @@ class _SettingPageState extends State<SettingPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const AppSectionLabel('下载'),
+        AppSectionLabel(L10n.s('下载')),
         LayoutBuilder(
           builder: (context, constraints) {
             const gap = AppSpacing.md;
@@ -288,13 +306,13 @@ class _SettingPageState extends State<SettingPage> {
   Widget _systemSection({bool expand = false}) {
     return AppSection(
       index: '03',
-      title: '系统',
+      title: L10n.s('系统'),
       expand: expand,
       rows: [
         AppControlRow(
           title: 'GitHub API Token',
-          description: '填写个人 Token 可提高 OCLP、KDK 发布列表获取成功率',
-          info: 'GitHub API 未登录时可能触发限流。',
+          description: L10n.s('填写个人 Token 可提高 OCLP、KDK 发布列表获取成功率'),
+          info: L10n.s('GitHub API 未登录时可能触发限流。'),
           control: SizedBox(
             width: 240,
             child: Row(
@@ -304,9 +322,9 @@ class _SettingPageState extends State<SettingPage> {
                   child: TextField(
                     controller: _githubTokenController,
                     obscureText: true,
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
                       isDense: true,
-                      hintText: '可选',
+                      hintText: L10n.s('可选'),
                     ),
                   ),
                 ),
@@ -314,27 +332,31 @@ class _SettingPageState extends State<SettingPage> {
                 FilledButton(
                   onPressed: () {
                     appTheme.githubApiToken = _githubTokenController.text;
-                    showToast('GitHub Token 已保存');
+                    showToast(L10n.s('GitHub Token 已保存'));
                   },
-                  child: const Text('保存'),
+                  child: Text(L10n.s('保存')),
                 ),
               ],
             ),
           ),
         ),
-        AppSwitchRow(
-          title: '非 macOS 隐藏 OCLP 页面',
-          description: '关闭后可在 Windows 调试 OCLP 页面（启动按钮仍仅 macOS 可用）',
-          value: appTheme.hideOclpNonMac,
-          onChanged: (value) => setState(() => appTheme.hideOclpNonMac = value),
+        AppControlRow(
+          title: L10n.s('MCP 服务'),
+          description: L10n.s('本机只读接口，供 AI 客户端读取硬件与文档'),
+          info: L10n.s('仅监听 127.0.0.1，局域网无法访问；所有工具均为只读。'),
+          onTap: () => showMcpServerDialog(context),
+          control: _McpServerControl(
+            onToggle: _toggleMcpServer,
+            onManage: () => showMcpServerDialog(context),
+          ),
         ),
         AppSwitchRow(
-          title: '允许不支持核显的显示接口定制',
-          description: '关闭且当前平台无核显时隐藏「显示接口」；开启后可在 AMD / 无核显环境测试 EDID 与接口定制',
-          value: appTheme.allowUnsupportedDisplayInterfaces,
-          onChanged: (value) => setState(
-            () => appTheme.allowUnsupportedDisplayInterfaces = value,
-          ),
+          title: L10n.s('显示当前不支持的功能'),
+          description: L10n.s('在非 macOS 显示 OCLP 页面，并在无核显时显示「显示接口」定制'),
+          info: L10n.s('仅供调试与测试；实际安装仍以目标平台的真实硬件能力为准。'),
+          value: appTheme.showUnsupportedFeatures,
+          onChanged: (value) =>
+              setState(() => appTheme.showUnsupportedFeatures = value),
         ),
       ],
     );
@@ -343,7 +365,7 @@ class _SettingPageState extends State<SettingPage> {
   @override
   Widget build(BuildContext context) {
     return AppPageShell(
-      title: '偏好设置',
+      title: L10n.s('偏好设置'),
       icon: Icons.settings_rounded,
       body: AppPageContent(
         child: Column(
@@ -364,7 +386,7 @@ class _SettingPageState extends State<SettingPage> {
                   );
                 }
                 return SizedBox(
-                  height: 272,
+                  height: 320,
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -447,15 +469,15 @@ class _UrlSourceCardState extends State<_UrlSourceCard> {
       children: [
         OutlinedButton(
           onPressed: _testing ? null : _test,
-          child: Text(_testing ? '测试中…' : '测试'),
+          child: Text(_testing ? L10n.s('测试中…') : L10n.s('测试')),
         ),
         const SizedBox(width: AppSpacing.sm),
         FilledButton(
           onPressed: () {
             widget.onSave(_controller.text.trim());
-            showToast('已保存');
+            showToast(L10n.s('已保存'));
           },
-          child: const Text('保存'),
+          child: Text(L10n.s('保存')),
         ),
       ],
     );
@@ -542,10 +564,63 @@ class _BackgroundImageControl extends StatelessWidget {
         OutlinedButton.icon(
           onPressed: onPick,
           icon: const Icon(Icons.image_outlined, size: 16),
-          label: Text(hasImage ? '更换图片' : '选择图片'),
+          label: Text(hasImage ? L10n.s('更换图片') : L10n.s('选择图片')),
         ),
-        if (hasImage) TextButton(onPressed: onClear, child: const Text('清除')),
+        if (hasImage) TextButton(onPressed: onClear, child: Text(L10n.s('清除'))),
       ],
+    );
+  }
+}
+
+/// 「系统」分组里的 MCP 服务状态：运行胶囊 + 开关 + 管理入口。
+class _McpServerControl extends StatelessWidget {
+  const _McpServerControl({
+    required this.onToggle,
+    required this.onManage,
+  });
+
+  final ValueChanged<bool> onToggle;
+  final VoidCallback onManage;
+
+  @override
+  Widget build(BuildContext context) {
+    final service = McpServerService.instance;
+    return AnimatedBuilder(
+      animation: service,
+      builder: (context, _) {
+        final running = service.isRunning;
+        final error = service.status == McpServerStatus.error;
+        return Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            AppPill(
+              running
+                  ? L10n.s('运行中')
+                  : error
+                      ? L10n.s('启动失败')
+                      : L10n.s('已停止'),
+              tone: running
+                  ? AppTone.success
+                  : error
+                      ? AppTone.danger
+                      : AppTone.neutral,
+              icon: running
+                  ? Icons.check_circle_outline
+                  : error
+                      ? Icons.error_outline
+                      : Icons.pause_circle_outline,
+            ),
+            const SizedBox(width: AppSpacing.xs),
+            Switch(value: service.enabled, onChanged: onToggle),
+            IconButton(
+              tooltip: L10n.s('管理'),
+              visualDensity: VisualDensity.compact,
+              onPressed: onManage,
+              icon: const Icon(Icons.tune_rounded, size: 18),
+            ),
+          ],
+        );
+      },
     );
   }
 }

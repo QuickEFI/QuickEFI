@@ -5,6 +5,9 @@
       <dpiAwareness xmlns="http://schemas.microsoft.com/SMI/2016/WindowsSettings">PerMonitorV2</dpiAwareness>
     </windowsSettings>
   </application>
+  <!-- The requestedExecutionLevel is supplied by the linker
+       (/MANIFESTUAC:level='requireAdministrator' in runner/CMakeLists.txt).
+       Keeping it out of this file avoids duplicate trustInfo conflicts. -->
   <compatibility xmlns="urn:schemas-microsoft-com:compatibility.v1">
     <application>
       <!-- Windows 10 and Windows 11 -->

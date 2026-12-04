@@ -15,6 +15,7 @@ class GuideStepFooter extends StatelessWidget {
     required this.backLabel,
     this.onNext,
     this.nextLabel = '下一步',
+    this.nextEnabled = true,
     this.onPrimary,
     this.primaryLabel = '确认生成',
     this.primaryBusy = false,
@@ -27,6 +28,7 @@ class GuideStepFooter extends StatelessWidget {
   final String backLabel;
   final VoidCallback? onNext;
   final String nextLabel;
+  final bool nextEnabled;
   final VoidCallback? onPrimary;
   final String primaryLabel;
   final bool primaryBusy;
@@ -69,6 +71,7 @@ class GuideStepFooter extends StatelessWidget {
       backLabel: backLabel,
       onNext: onNext,
       nextLabel: nextLabel,
+      nextEnabled: nextEnabled,
       onPrimary: onPrimary,
       primaryLabel: primaryLabel,
       primaryBusy: primaryBusy,

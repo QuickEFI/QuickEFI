@@ -1,7 +1,8 @@
 import 'package:fluent_ui/fluent_ui.dart';
+import 'package:quickefi/utils/i18n.dart';
 import 'package:quickefi/utils/theme.dart';
 
-/// 侧栏分区：主区、生成引导、虚拟化、实用工具、底部。
+/// 侧栏分区：主区、生成引导、虚拟平台、实用工具、底部。
 enum NavSection { main, guide, virtualization, tools, footer }
 
 /// 侧栏可点击叶子项（一个路径对应一个 go_router branch）。
@@ -27,6 +28,15 @@ class NavEntry {
   final bool Function()? visible;
 
   bool get isVisible => visible?.call() ?? true;
+
+  /// 侧栏与标题栏使用的本地化标题。
+  String get localizedTitle => L10n.s(title);
+
+  /// 折叠态使用的本地化短标题。
+  String? get localizedShortTitle {
+    final short = shortTitle;
+    return short == null ? null : L10n.s(short);
+  }
 }
 
 /// 一级分组（用 `PaneItemExpander` 呈现，本身不可导航）。
@@ -49,6 +59,15 @@ class NavGroup {
       entries.where((entry) => entry.isVisible).toList();
 
   bool get hasVisibleEntries => visibleEntries.isNotEmpty;
+
+  /// 侧栏使用的本地化分组标题。
+  String get localizedTitle => L10n.s(title);
+
+  /// 折叠态使用的本地化短标题。
+  String? get localizedShortTitle {
+    final short = shortTitle;
+    return short == null ? null : L10n.s(short);
+  }
 }
 
 /// 侧栏标题最大显示宽度：中文 2、其它 1（要求 ≤ 8）。
@@ -137,7 +156,7 @@ const NavGroup guideNavGroup = NavGroup(
 );
 
 const NavGroup virtualNavGroup = NavGroup(
-  title: '虚拟化',
+  title: '虚拟平台',
   icon: FluentIcons.devices3,
   shortTitle: '虚拟',
   section: NavSection.virtualization,
@@ -226,6 +245,13 @@ const NavGroup toolsNavGroup = NavGroup(
 const String docsSiteUrl = 'https://efibox.opkg.cn/guide/';
 
 const List<NavEntry> footerNavEntries = [
+  NavEntry(
+    path: '/docs',
+    title: '使用文档',
+    icon: FluentIcons.doc_library,
+    section: NavSection.footer,
+    shortTitle: '文档',
+  ),
   NavEntry(
     path: '/settings',
     title: '偏好设置',
@@ -317,5 +343,7 @@ String navTitleBarLabel(String path) {
     orElse: () => hardwareNav,
   );
   final group = navGroupOf(path);
-  return group == null ? entry.title : '${group.title} · ${entry.title}';
+  return group == null
+      ? entry.localizedTitle
+      : '${group.localizedTitle} · ${entry.localizedTitle}';
 }

@@ -15,12 +15,14 @@ import 'package:quickefi/utils/hardware/analysis/hardware_analysis.dart';
 /// - 同一行的卡片等高（由内容撑开，不再写死高度），避免内容被裁切或大片留白。
 /// - 键值行固定标签列、值左对齐，不让值漂在卡片中间。
 /// - 饼图只表示实时使用率，仅处理器、内存、存储、显卡在有采样数据时显示。
-class HardwareDashboard extends StatelessWidget {
+class HardwareDashboard extends StatefulWidget {
   const HardwareDashboard({
     super.key,
     required this.data,
     this.usage,
 
+    /// 页面可视高度；已知时把指标卡片行撑高，避免高窗口下方整块留白。
+    this.minHeight,
   });
 
   final Map<String, dynamic> data;
@@ -28,11 +30,26 @@ class HardwareDashboard extends StatelessWidget {
   /// 本机实时使用率；导入外部报告或采集失败时为 null，此时不画饼图。
   final HardwareUsage? usage;
 
-  /// 是否显示身份卡里的「其他设备」。窗口矮于一屏时由页面关闭，保证整页放得下。
+  final double? minHeight;
 
+  @override
+  State<HardwareDashboard> createState() => _HardwareDashboardState();
+}
+
+class _HardwareDashboardState extends State<HardwareDashboard> {
+  final GlobalKey _heroKey = GlobalKey();
+  double? _heroHeight;
+
+  /// 身份卡下方的指标卡数量（CPU/内存/显卡/存储/网络/音频/蓝牙/显示器）。
+  static const int _metricCardCount = 8;
 
   @override
   Widget build(BuildContext context) {
+    final minHeight = widget.minHeight;
+    if (minHeight != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _measureHero());
+    }
+
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth;
@@ -47,54 +64,86 @@ class HardwareDashboard extends StatelessWidget {
         final gap = AppSpacing.sm;
         final cardWidth = (width - gap * (columns - 1)) / columns;
         final compactCard = cardWidth < 420;
-        final summary = _compatibilitySummary(data);
+        final summary = _compatibilitySummary(widget.data);
+        final metricRows = (_metricCardCount / columns).ceil();
+        final rowMinHeight = _resolveRowMinHeight(minHeight, metricRows, gap);
 
         final items = <_BentoItem>[
           _BentoItem(
             span: columns,
-            child: _HeroCard(
-              data: data,
-              summary: summary,
-              compact: width < 560,
-
-              factColumns: width >= 1280
-                  ? 4
-                  : width >= 900
-                      ? 3
-                      : width >= 600
-                          ? 2
-                          : 1,
+            child: KeyedSubtree(
+              key: _heroKey,
+              child: _HeroCard(
+                data: widget.data,
+                summary: summary,
+                compact: width < 560,
+                factColumns: width >= 1280
+                    ? 4
+                    : width >= 900
+                        ? 3
+                        : width >= 600
+                            ? 2
+                            : 1,
+              ),
             ),
           ),
           _BentoItem(
             child: _CpuCard(
-              data: data,
-              usage: usage?.cpu,
+              data: widget.data,
+              usage: widget.usage?.cpu,
               compact: compactCard,
             ),
           ),
           _BentoItem(
             child: _MemoryCard(
-              data: data,
-              usage: usage,
+              data: widget.data,
+              usage: widget.usage,
               dense: cardWidth >= 400,
             ),
           ),
-          _BentoItem(child: _GpuCard(data: data, usage: usage?.gpu)),
-          _BentoItem(child: _StorageCard(data: data, usage: usage)),
-          _BentoItem(child: _NetworkCard(data: data)),
-          _BentoItem(child: _AudioCard(data: data)),
-          _BentoItem(child: _BluetoothCard(data: data)),
-          _BentoItem(child: _MonitorCard(data: data)),
+          _BentoItem(
+            child: _GpuCard(data: widget.data, usage: widget.usage?.gpu),
+          ),
+          _BentoItem(
+            child: _StorageCard(data: widget.data, usage: widget.usage),
+          ),
+          _BentoItem(child: _NetworkCard(data: widget.data)),
+          _BentoItem(child: _AudioCard(data: widget.data)),
+          _BentoItem(child: _BluetoothCard(data: widget.data)),
+          _BentoItem(child: _MonitorCard(data: widget.data)),
         ];
 
         return _BentoGrid(
           columns: columns,
           gap: gap,
           items: items,
+          metricRowMinHeight: rowMinHeight,
         );
       },
     );
+  }
+
+  double? _resolveRowMinHeight(
+    double? minHeight,
+    int metricRows,
+    double gap,
+  ) {
+    if (minHeight == null || _heroHeight == null || metricRows <= 0) {
+      return null;
+    }
+    // 卡片行共享身份卡之外的剩余高度；内容更高的行仍按内容撑开。
+    final available = minHeight - _heroHeight! - gap * metricRows;
+    if (available <= 0) return null;
+    return (available / metricRows).clamp(0.0, 420.0).toDouble();
+  }
+
+  void _measureHero() {
+    if (!mounted) return;
+    final heroSize = _heroKey.currentContext?.size;
+    if (heroSize == null) return;
+    if (_heroHeight == null || (heroSize.height - _heroHeight!).abs() > 0.5) {
+      setState(() => _heroHeight = heroSize.height);
+    }
   }
 }
 
@@ -111,11 +160,15 @@ class _BentoGrid extends StatelessWidget {
     required this.columns,
     required this.gap,
     required this.items,
+    this.metricRowMinHeight,
   });
 
   final int columns;
   final double gap;
   final List<_BentoItem> items;
+
+  /// 指标卡行的最小高度（第一行身份卡不受影响）。
+  final double? metricRowMinHeight;
 
   @override
   Widget build(BuildContext context) {
@@ -140,13 +193,16 @@ class _BentoGrid extends StatelessWidget {
       children: [
         for (var rowIndex = 0; rowIndex < rows.length; rowIndex++) ...[
           if (rowIndex > 0) SizedBox(height: gap),
-          _buildRow(rows[rowIndex]),
+          _buildRow(
+            rows[rowIndex],
+            minHeight: rowIndex == 0 ? null : metricRowMinHeight,
+          ),
         ],
       ],
     );
   }
 
-  Widget _buildRow(List<_BentoItem> row) {
+  Widget _buildRow(List<_BentoItem> row, {double? minHeight}) {
     final used = row.fold<int>(0, (sum, item) => sum + item.span);
     return IntrinsicHeight(
       child: Row(
@@ -154,7 +210,15 @@ class _BentoGrid extends StatelessWidget {
         children: [
           for (var i = 0; i < row.length; i++) ...[
             if (i > 0) SizedBox(width: gap),
-            Expanded(flex: row[i].span, child: row[i].child),
+            Expanded(
+              flex: row[i].span,
+              child: minHeight == null
+                  ? row[i].child
+                  : ConstrainedBox(
+                      constraints: BoxConstraints(minHeight: minHeight),
+                      child: row[i].child,
+                    ),
+            ),
           ],
           if (used < columns) ...[
             SizedBox(width: gap),
@@ -647,14 +711,12 @@ class _HeroCard extends StatelessWidget {
     required this.summary,
     required this.compact,
     required this.factColumns,
-
   });
 
   final Map<String, dynamic> data;
   final _CompatibilitySummary summary;
   final bool compact;
   final int factColumns;
-
 
   @override
   Widget build(BuildContext context) {
@@ -774,7 +836,6 @@ class _HeroCard extends StatelessWidget {
     ];
 
     final biosSettings = _biosSettings(bios);
-
 
     return Container(
       padding: const EdgeInsets.all(AppSpacing.lg),
@@ -1003,7 +1064,6 @@ TextSpan _dotSeparated(BuildContext context, List<String> parts) {
   );
 }
 
-
 // ─────────────────────────────────────────────────────────────────────────────
 // 指标卡
 // ─────────────────────────────────────────────────────────────────────────────
@@ -1088,9 +1148,8 @@ class _MemoryCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = AppPalette.of(context);
     final modules = safeList(data['Memory']);
-    final capacities = modules
-        .map((item) => _intValue(safeMap(item)['Capacity']))
-        .toList();
+    final capacities =
+        modules.map((item) => _intValue(safeMap(item)['Capacity'])).toList();
     final total = capacities.fold<int>(0, (sum, item) => sum + item);
     final maxCapacity =
         capacities.isEmpty ? 0 : capacities.reduce((a, b) => a > b ? a : b);
@@ -1186,7 +1245,8 @@ class _GpuCard extends StatelessWidget {
     return _DashboardCard(
       icon: Icons.display_settings_rounded,
       title: L10n.t('card.gpu'),
-      accent: worst == null ? palette.surfaceMuted : _levelColor(worst, palette),
+      accent:
+          worst == null ? palette.surfaceMuted : _levelColor(worst, palette),
       child: _MetricBody(
         donut: _usageDonut(usage, palette.success, palette),
         metric: '${gpus.length}',
@@ -1871,12 +1931,10 @@ IconData _summaryIcon(_CompatibilitySummary summary) {
 
 /// 卡片概览里的一句话：例如「2 项兼容 · 1 项有限」。
 String _statusSummary(List<CompatibilityNote> notes) {
-  final supported = notes
-      .where((note) => note.level == CompatibilityLevel.supported)
-      .length;
-  final limited = notes
-      .where((note) => note.level == CompatibilityLevel.limited)
-      .length;
+  final supported =
+      notes.where((note) => note.level == CompatibilityLevel.supported).length;
+  final limited =
+      notes.where((note) => note.level == CompatibilityLevel.limited).length;
   final unsupported = notes.length - supported - limited;
   return [
     if (supported > 0) '$supported 项兼容',

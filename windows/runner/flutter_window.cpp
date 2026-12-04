@@ -2,6 +2,8 @@
 
 #include <optional>
 
+#include "drop_bridge.h"
+#include "elevation_channel.h"
 #include "flutter/generated_plugin_registrant.h"
 
 FlutterWindow::FlutterWindow(const flutter::DartProject& project)
@@ -25,6 +27,9 @@ bool FlutterWindow::OnCreate() {
     return false;
   }
   RegisterPlugins(flutter_controller_->engine());
+  RegisterElevationChannel(flutter_controller_->engine());
+  RegisterDropBridge(flutter_controller_->engine(), GetHandle(),
+                     flutter_controller_->view()->GetNativeWindow());
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
@@ -59,6 +64,10 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
     if (result) {
       return *result;
     }
+  }
+
+  if (HandleDropMessage(hwnd, message, wparam)) {
+    return 0;
   }
 
   switch (message) {

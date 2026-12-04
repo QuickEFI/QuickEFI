@@ -23,6 +23,7 @@ import 'package:quickefi/utils/config/services/config_service.dart';
 import 'package:quickefi/utils/file_util.dart';
 import 'package:quickefi/utils/theme.dart';
 import 'package:quickefi/utils/usb/usb_mapping_service.dart';
+import 'package:quickefi/utils/usb/usb_mapping_store.dart';
 
 /// 定制 XHCI：先选择端口并生成 UTBMap，再在结果页确认自动选中的 KEXT。
 class UsbPage extends StatefulWidget {
@@ -37,16 +38,52 @@ class UsbPage extends StatefulWidget {
 
 class _UsbPageState extends State<UsbPage> with SingleTickerProviderStateMixin {
   late final TabController _tabs = TabController(length: 2, vsync: this);
-  late String? _utbMapPath = ConfigService().utbMapPath;
-  late bool _utbMapSelected = (_utbMapPath ?? '').trim().isNotEmpty;
+
+  ConfigService get _service => ConfigService();
+
+  String? get _utbMapPath => _service.utbMapPath;
 
   bool get _hasUtbMap => (_utbMapPath ?? '').trim().isNotEmpty;
 
+  /// UTBMap 已加入内核（结果页勾选）才允许进入下一步。
+  bool get _utbMapSelected =>
+      _hasUtbMap &&
+      _service.selectedKexts().any(
+            (kext) => kext.bundlePath == ConfigKernel.UTBMap.bundlePath,
+          );
+
   bool get _usbDriverReady =>
       _hasUtbMap ||
-      ConfigService().selectedKexts().any(
+      _service.selectedKexts().any(
             (kext) => kext.bundlePath == ConfigKernel.USBToolBox.bundlePath,
           );
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance
+        .addPostFrameCallback((_) => _restoreAppliedUtbMap());
+  }
+
+  /// 重启后恢复上次应用的 UTBMap（路径与内核勾选状态）。
+  void _restoreAppliedUtbMap() {
+    if (!mounted) return;
+    final service = _service;
+    final path = service.utbMapPath?.trim() ?? '';
+    if (path.isEmpty || !Directory(path).existsSync()) return;
+    if (!UsbMappingStore.loadSelected()) return;
+    if (_utbMapSelected && _usbDriverReady) return;
+
+    final editor = ConfigModelEditor(service);
+    editor.replaceKexts(
+      USBWidget.choices,
+      [ConfigKernel.USBToolBox],
+    );
+    editor.addKexts([ConfigKernel.UTBMap]);
+    ConfigApplyInbox.push(service.configModel);
+    context.read<GuideSession>().onModelChanged();
+    setState(() {});
+  }
 
   @override
   void dispose() {
@@ -72,12 +109,14 @@ class _UsbPageState extends State<UsbPage> with SingleTickerProviderStateMixin {
       bottomBar: GuideStepFooter(
         onBack: () => context.go('/guide/ssdt'),
         backLabel: '上一步',
-        onNext: _utbMapSelected ? _goNext : null,
+        onNext: _goNext,
+        nextEnabled: _utbMapSelected,
         nextLabel: displayInterfacesAvailable ? '下一步：显示接口' : '下一步：主题管理',
+        hint: _utbMapSelected ? null : '需先勾选 UTBMap.kext 才能继续',
         extraSummary: [
           AppPill(
-            _hasUtbMap ? '已应用 UTBMap' : 'USB 未定制',
-            tone: _hasUtbMap ? AppTone.success : AppTone.neutral,
+            _utbMapSelected ? '已应用 UTBMap' : 'USB 未定制',
+            tone: _utbMapSelected ? AppTone.success : AppTone.neutral,
             icon: Icons.usb_rounded,
           ),
         ],
@@ -176,13 +215,17 @@ class _UsbPageState extends State<UsbPage> with SingleTickerProviderStateMixin {
                       : AppEmptyState(
                           icon: Icons.usb_off_rounded,
                           title: '尚未选择 USBToolBox',
-                          message: '定制 XHCI 需要先在设置向导中启用 USBToolBox 驱动；'
-                              '也可以直接选择一个已有的 UTBMap.kext。',
+                          message: '定制 XHCI 需要使用 USBToolBox 驱动。'
+                              '点击下方按钮即可直接切换，无需跳转到设置向导；'
+                              '也可以选择一个已有的 UTBMap.kext。',
                           actions: [
                             FilledButton.icon(
-                              onPressed: () => context.go('/guide/wizard'),
-                              icon: const Icon(Icons.tune_rounded, size: 18),
-                              label: const Text('前往设置向导选择 USB 驱动'),
+                              onPressed: _switchToToolBox,
+                              icon: const Icon(
+                                Icons.swap_horiz_rounded,
+                                size: 18,
+                              ),
+                              label: const Text('切换 USB Tool Box'),
                             ),
                           ],
                         ),
@@ -342,20 +385,19 @@ class _UsbPageState extends State<UsbPage> with SingleTickerProviderStateMixin {
   }
 
   void _apply(String path) {
-    final service = ConfigService();
-    service.utbMapPath = path;
+    final service = _service;
+    // 导入的外部 UTBMap 也复制到应用数据区，重启后仍能恢复。
+    final storedPath = UsbMappingStore.persistKext(path);
+    service.utbMapPath = storedPath;
     final editor = ConfigModelEditor(service);
     editor.replaceKexts(
       USBWidget.choices,
       [ConfigKernel.USBToolBox],
     );
     editor.addKexts([ConfigKernel.UTBMap]);
-    ConfigApplyInbox.push(service.configModel);
+    UsbMappingStore.saveApplied(storedPath);
+    _publishChanges(service);
 
-    setState(() {
-      _utbMapPath = path;
-      _utbMapSelected = true;
-    });
     if (_tabs.index != 1) {
       _tabs.animateTo(1);
     }
@@ -363,15 +405,12 @@ class _UsbPageState extends State<UsbPage> with SingleTickerProviderStateMixin {
   }
 
   void _clear() {
-    final service = ConfigService();
+    final service = _service;
     service.utbMapPath = null;
+    UsbMappingStore.clear();
     final editor = ConfigModelEditor(service);
     editor.removeKexts([ConfigKernel.UTBMap]);
-    ConfigApplyInbox.push(service.configModel);
-    setState(() {
-      _utbMapSelected = false;
-      _utbMapPath = null;
-    });
+    _publishChanges(service);
     if (_tabs.index != 0) {
       _tabs.animateTo(0);
     }
@@ -380,7 +419,7 @@ class _UsbPageState extends State<UsbPage> with SingleTickerProviderStateMixin {
 
   void _setUtbMapSelected(bool selected) {
     if (!_hasUtbMap) return;
-    final service = ConfigService();
+    final service = _service;
     final editor = ConfigModelEditor(service);
     if (selected) {
       service.utbMapPath = _utbMapPath;
@@ -390,12 +429,31 @@ class _UsbPageState extends State<UsbPage> with SingleTickerProviderStateMixin {
       );
       editor.addKexts([ConfigKernel.UTBMap]);
     } else {
-      service.utbMapPath = null;
+      // 只取消勾选，保留已生成的文件，方便再次选中。
       editor.removeKexts([ConfigKernel.UTBMap]);
     }
-    ConfigApplyInbox.push(service.configModel);
-    setState(() => _utbMapSelected = selected);
+    UsbMappingStore.saveSelected(selected);
+    _publishChanges(service);
     showToast(selected ? '已选中 UTBMap.kext' : '已取消 UTBMap.kext');
+  }
+
+  /// 就地切换为 USBToolBox，不跳转到设置向导。
+  void _switchToToolBox() {
+    final service = _service;
+    final editor = ConfigModelEditor(service);
+    editor.replaceKexts(
+      USBWidget.choices,
+      [ConfigKernel.USBToolBox],
+    );
+    _publishChanges(service);
+    showToast('已切换为 USBToolBox，可开始定制 USB');
+  }
+
+  /// 同步给向导与其它生成步骤，避免切回页面后仍显示旧状态。
+  void _publishChanges(ConfigService service) {
+    ConfigApplyInbox.push(service.configModel);
+    context.read<GuideSession>().onModelChanged();
+    if (mounted) setState(() {});
   }
 
   Future<void> _saveUtbMapAs() async {
@@ -467,7 +525,9 @@ class _KextResultRow extends StatelessWidget {
               onChanged: (value) => onSelectedChanged!(value ?? false),
             )
           : Icon(
-              selected ? Icons.check_box_rounded : Icons.check_box_outline_blank,
+              selected
+                  ? Icons.check_box_rounded
+                  : Icons.check_box_outline_blank,
               size: 20,
               color: selected
                   ? AppPalette.of(context).success

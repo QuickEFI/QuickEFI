@@ -7,6 +7,7 @@ import 'package:quickefi/pages/shared/widgets/app_frame.dart';
 import 'package:quickefi/pages/shared/widgets/app_toolbar.dart';
 import 'package:quickefi/pages/shared/widgets/app_ui.dart';
 import 'package:quickefi/utils/app_design.dart';
+import 'package:quickefi/utils/i18n.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 class _FaqItem {
@@ -81,7 +82,7 @@ class _FaqPageState extends State<FaqPage> with SingleTickerProviderStateMixin {
           }
           sections.add(
             _FaqSection(
-              title: section['title']?.toString() ?? '未分类',
+              title: section['title']?.toString() ?? L10n.s('未分类'),
               items: items,
             ),
           );
@@ -97,7 +98,7 @@ class _FaqPageState extends State<FaqPage> with SingleTickerProviderStateMixin {
     } catch (error) {
       if (!mounted) return;
       setState(() => _loading = false);
-      showToast('读取常见问题失败：$error');
+      showToast(L10n.sp('读取常见问题失败：{error}', {'error': '$error'}));
     }
   }
 
@@ -130,7 +131,7 @@ class _FaqPageState extends State<FaqPage> with SingleTickerProviderStateMixin {
         sections.fold<int>(0, (sum, section) => sum + section.items.length);
 
     return AppPageShell(
-      title: '常见问题',
+      title: L10n.s('常见问题'),
       icon: Icons.help_outline_rounded,
       trailing: TextButton.icon(
         onPressed: () => launchUrl(
@@ -138,7 +139,7 @@ class _FaqPageState extends State<FaqPage> with SingleTickerProviderStateMixin {
           mode: LaunchMode.externalApplication,
         ),
         icon: const Icon(Icons.open_in_new_rounded, size: 15),
-        label: const Text('完整 FAQ'),
+        label: Text(L10n.s('完整 FAQ')),
       ),
       toolbar: Padding(
         padding: const EdgeInsets.fromLTRB(
@@ -150,15 +151,20 @@ class _FaqPageState extends State<FaqPage> with SingleTickerProviderStateMixin {
         child: AppToolbar(
           padding: EdgeInsets.zero,
           search: TextField(
-            decoration: const InputDecoration(
+            decoration: InputDecoration(
               isDense: true,
-              hintText: '搜索问题或关键词',
-              prefixIcon: Icon(Icons.search_rounded, size: 17),
-              border: OutlineInputBorder(),
+              hintText: L10n.s('搜索问题或关键词'),
+              prefixIcon: const Icon(Icons.search_rounded, size: 17),
+              border: const OutlineInputBorder(),
             ),
             onChanged: (value) => setState(() => _query = value),
           ),
-          filters: [AppPill('$total 条', tone: AppTone.neutral)],
+          filters: [
+            AppPill(
+              L10n.sp('{count} 条', {'count': '$total'}),
+              tone: AppTone.neutral,
+            ),
+          ],
           actions: [
             TextButton.icon(
               onPressed: () => setState(() {
@@ -171,7 +177,7 @@ class _FaqPageState extends State<FaqPage> with SingleTickerProviderStateMixin {
                     : Icons.unfold_more_rounded,
                 size: 16,
               ),
-              label: Text(_expandAll ? '全部收起' : '全部展开'),
+              label: Text(_expandAll ? L10n.s('全部收起') : L10n.s('全部展开')),
             ),
           ],
         ),
@@ -207,50 +213,54 @@ class _FaqPageState extends State<FaqPage> with SingleTickerProviderStateMixin {
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: AppLayout.pageMaxWidth),
-          child: AnimatedBuilder(
-            animation: _tabs!,
-            builder: (context, _) {
-              return Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                children: [
-                  for (var i = 0; i < _sections.length; i++)
-                    InkWell(
-                      borderRadius: BorderRadius.circular(AppRadius.pill),
-                      onTap: () => _tabs!.animateTo(i),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 11,
-                          vertical: 6,
-                        ),
-                        decoration: BoxDecoration(
-                          color: _tabs!.index == i
-                              ? palette.soft(palette.accent)
-                              : theme.colorScheme.surface,
-                          borderRadius:
-                              BorderRadius.circular(AppRadius.pill),
-                          border: Border.all(
-                            color: _tabs!.index == i
-                                ? palette.accent.withValues(alpha: 0.35)
-                                : palette.hairline,
+          // Wrap 在松约束下会收缩到内容宽度并被 Center 居中，
+          // 左侧就空出一块；铺满内容宽度才能和搜索框、列表左对齐。
+          child: SizedBox(
+            width: double.infinity,
+            child: AnimatedBuilder(
+              animation: _tabs!,
+              builder: (context, _) {
+                return Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    for (var i = 0; i < _sections.length; i++)
+                      InkWell(
+                        borderRadius: BorderRadius.circular(AppRadius.pill),
+                        onTap: () => _tabs!.animateTo(i),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 11,
+                            vertical: 6,
                           ),
-                        ),
-                        child: Text(
-                          '${_sections[i].title} ${_sections[i].items.length}',
-                          style: theme.textTheme.labelSmall?.copyWith(
+                          decoration: BoxDecoration(
                             color: _tabs!.index == i
-                                ? palette.accentStrong
-                                : theme.colorScheme.onSurfaceVariant,
-                            fontWeight: _tabs!.index == i
-                                ? FontWeight.w600
-                                : FontWeight.w400,
+                                ? palette.soft(palette.accent)
+                                : theme.colorScheme.surface,
+                            borderRadius: BorderRadius.circular(AppRadius.pill),
+                            border: Border.all(
+                              color: _tabs!.index == i
+                                  ? palette.accent.withValues(alpha: 0.35)
+                                  : palette.hairline,
+                            ),
+                          ),
+                          child: Text(
+                            '${_sections[i].title} ${_sections[i].items.length}',
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: _tabs!.index == i
+                                  ? palette.accentStrong
+                                  : theme.colorScheme.onSurfaceVariant,
+                              fontWeight: _tabs!.index == i
+                                  ? FontWeight.w600
+                                  : FontWeight.w400,
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                ],
-              );
-            },
+                  ],
+                );
+              },
+            ),
           ),
         ),
       ),
@@ -264,11 +274,11 @@ class _FaqPageState extends State<FaqPage> with SingleTickerProviderStateMixin {
     List<_FaqSection> sections,
   ) {
     if (sections.isEmpty) {
-      return const Center(
+      return Center(
         child: AppEmptyState(
           icon: Icons.search_off_rounded,
-          title: '没有匹配的问答',
-          message: '换个关键词试试，或点右上角查看完整 FAQ。',
+          title: L10n.s('没有匹配的问答'),
+          message: L10n.s('换个关键词试试，或点右上角查看完整 FAQ。'),
         ),
       );
     }
@@ -286,7 +296,12 @@ class _FaqPageState extends State<FaqPage> with SingleTickerProviderStateMixin {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               for (final section in sections) ...[
-                AppSectionLabel('${section.title}（${section.items.length}）'),
+                AppSectionLabel(
+                  L10n.sp('{title}（{count}）', {
+                    'title': section.title,
+                    'count': '${section.items.length}',
+                  }),
+                ),
                 _FaqList(
                   section: section,
                   expandAll: _expandAll,
@@ -346,8 +361,7 @@ class _FaqList extends StatelessWidget {
                 child: Column(
                   children: [
                     for (var i = 0; i < section.items.length; i++) ...[
-                      if (i > 0)
-                        Divider(height: 1, color: palette.hairline),
+                      if (i > 0) Divider(height: 1, color: palette.hairline),
                       ExpansionTile(
                         key: ValueKey(
                           'faq-$revision-${section.title}-$i',
@@ -393,7 +407,7 @@ class _FaqList extends StatelessWidget {
                                   Icons.open_in_new_rounded,
                                   size: 15,
                                 ),
-                                label: const Text('打开链接'),
+                                label: Text(L10n.s('打开链接')),
                               ),
                             ),
                           ],

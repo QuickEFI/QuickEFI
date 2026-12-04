@@ -327,9 +327,9 @@ void main() {
   testWidgets('强制模式允许无核显平台编辑接口', (tester) async {
     SharedPreferences.setMockInitialValues({});
     await SpUtil.getInstance();
-    await SpUtil.putBool(Constant.allowUnsupportedDisplayInterfaces, true);
+    await SpUtil.putBool(Constant.showUnsupportedFeatures, true);
     addTearDown(() {
-      SpUtil.putBool(Constant.allowUnsupportedDisplayInterfaces, false);
+      SpUtil.putBool(Constant.showUnsupportedFeatures, false);
     });
 
     final service = await _pumpPage(

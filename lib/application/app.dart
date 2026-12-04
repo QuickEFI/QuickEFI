@@ -27,15 +27,18 @@ import 'package:quickefi/pages/history/history_page.dart';
 import 'package:quickefi/pages/oclp/oclp_tab_page.dart';
 import 'package:quickefi/pages/settings/setting_page.dart';
 import 'package:quickefi/pages/tools/boot_page.dart';
+import 'package:quickefi/pages/tools/hyperv_page.dart';
 import 'package:quickefi/pages/tools/images_page.dart';
 import 'package:quickefi/pages/tools/partitions_page.dart';
 import 'package:quickefi/pages/tools/reims_go_page.dart';
 import 'package:quickefi/pages/tools/stela_page.dart';
 import 'package:quickefi/pages/tools/storage_boot_page.dart';
+import 'package:quickefi/pages/tools/vmware_page.dart';
 import 'package:quickefi/pages/updates/update_center_page.dart';
 import 'package:quickefi/utils/app_design.dart';
 import 'package:quickefi/utils/constant.dart';
 import 'package:quickefi/utils/device_util.dart';
+import 'package:quickefi/utils/i18n.dart';
 import 'package:quickefi/utils/image_util.dart';
 import 'package:quickefi/utils/update/oc_version_notifier.dart';
 import 'package:quickefi/widgets/double_click_exit_app.dart';
@@ -93,7 +96,7 @@ class _AppHost extends StatelessWidget {
         radius: 10,
         position: ToastPosition.center,
         child: DoubleClickBackExitApp(
-          tips: () => showToast('再次点击退出'),
+          tips: () => showToast(L10n.s('再次点击退出')),
           child: _buildFluentApp(context, appTheme),
         ),
       ),
@@ -303,6 +306,10 @@ class _AppChromeState extends State<_AppChrome>
   /// 亚克力的明暗底色是窗口级参数，不随 Flutter 主题自动变化；
   /// 若只在设置页切换开关时调用，深色模式会继续使用浅色毛玻璃，
   /// 页面与卡片的文字对比度会明显变差。
+  ///
+  /// Windows 上 [AppTheme.resolveWindowMaterialEffect] 会让窗口材质保持
+  /// 常开（DWM 只在窗口首次合成时采样壁纸），这里重新下发只用于同步
+  /// 明暗底色与恢复被 DWM 丢掉的材质。
   void _syncWindowEffect(BuildContext context, {bool force = false}) {
     final isDark = material.Theme.of(context).brightness == Brightness.dark;
     final acrylic = widget.appTheme.acrylicEnabled;
@@ -493,33 +500,15 @@ class _AppState extends State<App> {
 
   List<NavigationPaneItem> _buildFooterItems({required bool compact}) => [
         PaneItemSeparator(),
-        PaneItem(
-          key: const ValueKey('nav-docs'),
-          icon: compact
-              ? _buildCompactLabelIcon(
-                  icon: const Icon(FluentIcons.help),
-                  label: '文档',
-                )
-              : const Icon(FluentIcons.help),
-          title: const Text('使用文档'),
-          body: const SizedBox.shrink(),
-          onTap: _openDocs,
-        ),
         for (final entry in footerNavEntries)
           if (entry.isVisible) _paneItem(entry, compact: compact),
       ];
-
-  Future<void> _openDocs() {
-    return Navigator.of(context).push(
-      material.MaterialPageRoute<void>(builder: (_) => const DocsPage()),
-    );
-  }
 
   PaneItem _paneItem(NavEntry entry, {required bool compact}) {
     return PaneItem(
       key: ValueKey(entry.path),
       icon: _buildPaneIcon(entry, compact: compact),
-      title: Text(entry.title),
+      title: Text(entry.localizedTitle),
       body: const SizedBox.shrink(),
       onTap: () => _openPath(entry.path),
     );
@@ -535,10 +524,10 @@ class _AppState extends State<App> {
       icon: compact
           ? _buildCompactLabelIcon(
               icon: Icon(group.icon),
-              label: group.shortTitle ?? '',
+              label: group.localizedShortTitle ?? '',
             )
           : Icon(group.icon),
-      title: Text(group.title),
+      title: Text(group.localizedTitle),
       initiallyExpanded: !compact,
       items: [
         // flyout 自带图标与文字，子项始终用普通图标，避免出现两行标签块。
@@ -558,14 +547,13 @@ class _AppState extends State<App> {
   }
 
   String _compactLabel(NavEntry entry) {
-    final short = entry.shortTitle?.trim() ?? '';
+    final short = entry.localizedShortTitle?.trim() ?? '';
     if (short.isNotEmpty) return short;
-    final runes = entry.title.runes.toList();
+    final runes = entry.localizedTitle.runes.toList();
     if (runes.isEmpty) return '';
     if (runes.first <= 0x7f) {
-      return entry.title
-          .substring(0, entry.title.length >= 2 ? 2 : 1)
-          .toUpperCase();
+      final title = entry.localizedTitle;
+      return title.substring(0, title.length >= 2 ? 2 : 1).toUpperCase();
     }
     return String.fromCharCodes(runes.take(2));
   }
@@ -757,7 +745,10 @@ Widget _pageFor(String path) {
     '/tools/boot' => const BootPage(),
     '/tools/storage-boot' => const StorageBootPage(),
     '/tools/stela' => const StelaModPage(),
+    '/tools/hyperv' => const HyperMacPage(),
+    '/tools/vmware' => const VMwareOsPage(),
     '/tools/faq' => const FaqPage(),
+    '/docs' => const DocsPage(),
     '/settings' => const SettingPage(),
     '/about' => const AboutPage(),
     _ => const HardwarePage(),
@@ -796,6 +787,14 @@ final GoRouter router = GoRouter(
                     return '/guide/usb';
                   }
                   if (entry.path == '/tools/stela' && !stelaPageAvailable()) {
+                    return '/tools/images';
+                  }
+                  if (entry.path == '/tools/hyperv' &&
+                      !hyperMacPageAvailable()) {
+                    return '/tools/images';
+                  }
+                  if (entry.path == '/tools/vmware' &&
+                      !vmwareOsPageAvailable()) {
                     return '/tools/images';
                   }
                   return null;

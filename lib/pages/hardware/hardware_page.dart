@@ -2,7 +2,6 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
 
-import 'package:desktop_drop/desktop_drop.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -15,6 +14,7 @@ import 'package:quickefi/utils/file_util.dart';
 import 'package:quickefi/utils/i18n.dart';
 import 'package:quickefi/utils/hardware/analysis/hardware_utils.dart';
 import 'package:quickefi/utils/hardware/hardware_info.dart';
+import 'package:quickefi/widgets/app_drop_target.dart';
 import 'widgets/hardware_status_bar.dart';
 import 'widgets/hardware_dashboard.dart';
 import 'widgets/hardware_export.dart';
@@ -84,7 +84,6 @@ class _HardwarePageState extends State<HardwarePage> {
     super.dispose();
   }
 
-
   @override
   Widget build(BuildContext context) {
     return Column(children: [
@@ -142,168 +141,170 @@ class _HardwarePageState extends State<HardwarePage> {
               maxWidth: AppLayout.widePageMaxWidth,
             ),
             child: AppPageHeader(
-          title: L10n.t('hardware.title'),
-          leading: const AppIconBadge(icon: Icons.monitor_heart_outlined),
-          trailing: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              AppPill(
-                label,
-                tone: tone,
-                icon: isLoading
-                    ? Icons.hourglass_top_rounded
-                    : hasData
-                        ? Icons.check_circle_outline_rounded
-                        : Icons.search_rounded,
-              ),
-              const SizedBox(width: AppSpacing.md),
-              TextButton.icon(
-                onPressed: hasData ? _copyHardwareInfo : null,
-                icon: const Icon(Icons.content_copy_rounded, size: 16),
-                label: Text(L10n.t('common.copy')),
-              ),
-              PopupMenuButton<String>(
-                tooltip: '导出硬件信息',
-                enabled: hasData,
-                onSelected: (value) {
-                  switch (value) {
-                    case 'image':
-                      _exportHardwareImage();
-                      break;
-                    case 'text':
-                      _exportHardwareText();
-                      break;
-                  }
-                },
-                itemBuilder: (context) => [
-                  PopupMenuItem(
-                    value: 'image',
-                    child: _HeaderMenuRow(
-                      icon: Icons.image_outlined,
-                      label: L10n.t('common.exportPng'),
-                    ),
+              title: L10n.t('hardware.title'),
+              leading: const AppIconBadge(icon: Icons.monitor_heart_outlined),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  AppPill(
+                    label,
+                    tone: tone,
+                    icon: isLoading
+                        ? Icons.hourglass_top_rounded
+                        : hasData
+                            ? Icons.check_circle_outline_rounded
+                            : Icons.search_rounded,
                   ),
-                  PopupMenuItem(
-                    value: 'text',
-                    child: _HeaderMenuRow(
-                      icon: Icons.text_snippet_outlined,
-                      label: L10n.t('common.exportTxt'),
-                    ),
+                  const SizedBox(width: AppSpacing.md),
+                  TextButton.icon(
+                    onPressed: hasData ? _copyHardwareInfo : null,
+                    icon: const Icon(Icons.content_copy_rounded, size: 16),
+                    label: Text(L10n.t('common.copy')),
                   ),
-                ],
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.sm,
-                    vertical: AppSpacing.xs + 2,
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        '导出',
-                        style: TextStyle(
-                          fontSize: 14,
-                          color: hasData
-                              ? Theme.of(context).colorScheme.primary
-                              : Theme.of(context).disabledColor,
+                  PopupMenuButton<String>(
+                    tooltip: '导出硬件信息',
+                    enabled: hasData,
+                    onSelected: (value) {
+                      switch (value) {
+                        case 'image':
+                          _exportHardwareImage();
+                          break;
+                        case 'text':
+                          _exportHardwareText();
+                          break;
+                      }
+                    },
+                    itemBuilder: (context) => [
+                      PopupMenuItem(
+                        value: 'image',
+                        child: _HeaderMenuRow(
+                          icon: Icons.image_outlined,
+                          label: L10n.t('common.exportPng'),
                         ),
                       ),
-                      Icon(
-                        Icons.arrow_drop_down_rounded,
-                        size: 18,
-                        color: hasData
-                            ? Theme.of(context).colorScheme.primary
-                            : Theme.of(context).disabledColor,
+                      PopupMenuItem(
+                        value: 'text',
+                        child: _HeaderMenuRow(
+                          icon: Icons.text_snippet_outlined,
+                          label: L10n.t('common.exportTxt'),
+                        ),
                       ),
                     ],
-                  ),
-                ),
-              ),
-              SizedBox(width: AppSpacing.xs),
-              OutlinedButton.icon(
-                onPressed: _importHardwareMaterials,
-                icon: const Icon(Icons.file_open_outlined, size: 17),
-                label: Text(L10n.t('hardware.import')),
-              ),
-              if (_controller.hasImportedHardware)
-                Padding(
-                  padding: const EdgeInsets.only(left: AppSpacing.sm),
-                  child: Tooltip(
-                    message: _controller.hasImportedAcpiTables
-                        ? '当前使用导入的硬件报告：${_controller.importedHardwarePath}'
-                        : '当前使用导入的硬件报告：${_controller.importedHardwarePath}\n未导入 ACPI 表，定制 SSDT 不可用。',
-                    child: const AppPill(
-                      '外部报告',
-                      tone: AppTone.warning,
-                      icon: Icons.upload_file_rounded,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.sm,
+                        vertical: AppSpacing.xs + 2,
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            '导出',
+                            style: TextStyle(
+                              fontSize: 14,
+                              color: hasData
+                                  ? Theme.of(context).colorScheme.primary
+                                  : Theme.of(context).disabledColor,
+                            ),
+                          ),
+                          Icon(
+                            Icons.arrow_drop_down_rounded,
+                            size: 18,
+                            color: hasData
+                                ? Theme.of(context).colorScheme.primary
+                                : Theme.of(context).disabledColor,
+                          ),
+                        ],
+                      ),
                     ),
                   ),
-                ),
-              if (Platform.isWindows)
-                IconButton(
-                  tooltip: L10n.t('common.refresh'),
-                  onPressed: isLoading
-                      ? null
-                      : () {
-                          _resetHardwareDerivedOptions();
-                          _controller.refreshHardwareInfo(clearCache: true);
-                        },
-                  icon: isLoading
-                      ? const SizedBox(
-                          width: 14,
-                          height: 14,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.refresh_rounded, size: 18),
-                ),
-              if (Platform.isWindows || Platform.isMacOS || Platform.isLinux)
-                PopupMenuButton<String>(
-                  tooltip: L10n.t('common.more'),
-                  icon: const Icon(Icons.more_horiz_rounded, size: 18),
-                  onSelected: (value) {
-                    switch (value) {
-                      case 'refresh':
-                        _resetHardwareDerivedOptions();
-                        _controller.refreshHardwareInfo(clearCache: true);
-                        break;
-                      case 'export':
-                        _controller.exportHardwareInfo();
-                        break;
-                      case 'exportAcpi':
-                        _exportLocalAcpiTables();
-                        break;
-                    }
-                  },
-                  itemBuilder: (context) => [
-                    if (Platform.isWindows)
-                      const PopupMenuItem(
-                        value: 'refresh',
-                        child: _HeaderMenuRow(
-                          icon: Icons.refresh_rounded,
-                          label: '重新扫描硬件信息',
+                  SizedBox(width: AppSpacing.xs),
+                  OutlinedButton.icon(
+                    onPressed: _importHardwareMaterials,
+                    icon: const Icon(Icons.file_open_outlined, size: 17),
+                    label: Text(L10n.t('hardware.import')),
+                  ),
+                  if (_controller.hasImportedHardware)
+                    Padding(
+                      padding: const EdgeInsets.only(left: AppSpacing.sm),
+                      child: Tooltip(
+                        message: _controller.hasImportedAcpiTables
+                            ? '当前使用导入的硬件报告：${_controller.importedHardwarePath}'
+                            : '当前使用导入的硬件报告：${_controller.importedHardwarePath}\n未导入 ACPI 表，定制 SSDT 不可用。',
+                        child: const AppPill(
+                          '外部报告',
+                          tone: AppTone.warning,
+                          icon: Icons.upload_file_rounded,
                         ),
                       ),
-                    if (Platform.isWindows &&
-                        _controller.importedHardwarePath.isEmpty)
-                      const PopupMenuItem(
-                        value: 'export',
-                        child: _HeaderMenuRow(
-                          icon: Icons.file_download_outlined,
-                          label: '导出硬件报告',
-                        ),
-                      ),
-                    if (Platform.isMacOS || Platform.isLinux)
-                      const PopupMenuItem(
-                        value: 'exportAcpi',
-                        child: _HeaderMenuRow(
-                          icon: Icons.table_chart_outlined,
-                          label: '导出 ACPI 表',
-                        ),
-                      ),
-                  ],
-                ),
-            ],
-            ),
+                    ),
+                  if (Platform.isWindows)
+                    IconButton(
+                      tooltip: L10n.t('common.refresh'),
+                      onPressed: isLoading
+                          ? null
+                          : () {
+                              _resetHardwareDerivedOptions();
+                              _controller.refreshHardwareInfo(clearCache: true);
+                            },
+                      icon: isLoading
+                          ? const SizedBox(
+                              width: 14,
+                              height: 14,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.refresh_rounded, size: 18),
+                    ),
+                  if (Platform.isWindows ||
+                      Platform.isMacOS ||
+                      Platform.isLinux)
+                    PopupMenuButton<String>(
+                      tooltip: L10n.t('common.more'),
+                      icon: const Icon(Icons.more_horiz_rounded, size: 18),
+                      onSelected: (value) {
+                        switch (value) {
+                          case 'refresh':
+                            _resetHardwareDerivedOptions();
+                            _controller.refreshHardwareInfo(clearCache: true);
+                            break;
+                          case 'export':
+                            _controller.exportHardwareInfo();
+                            break;
+                          case 'exportAcpi':
+                            _exportLocalAcpiTables();
+                            break;
+                        }
+                      },
+                      itemBuilder: (context) => [
+                        if (Platform.isWindows)
+                          const PopupMenuItem(
+                            value: 'refresh',
+                            child: _HeaderMenuRow(
+                              icon: Icons.refresh_rounded,
+                              label: '重新扫描硬件信息',
+                            ),
+                          ),
+                        if (Platform.isWindows &&
+                            _controller.importedHardwarePath.isEmpty)
+                          const PopupMenuItem(
+                            value: 'export',
+                            child: _HeaderMenuRow(
+                              icon: Icons.file_download_outlined,
+                              label: '导出硬件报告',
+                            ),
+                          ),
+                        if (Platform.isMacOS || Platform.isLinux)
+                          const PopupMenuItem(
+                            value: 'exportAcpi',
+                            child: _HeaderMenuRow(
+                              icon: Icons.table_chart_outlined,
+                              label: '导出 ACPI 表',
+                            ),
+                          ),
+                      ],
+                    ),
+                ],
+              ),
             ),
           ),
         );
@@ -327,7 +328,8 @@ class _HardwarePageState extends State<HardwarePage> {
           ),
           child: const AppInfoBanner(
             title: '定制 SSDT 不可用',
-            message: '当前使用外部硬件报告，但没有导入 ACPI 表目录。将回退到预制 / 原始 SSDT；如需定制，请重新导入并选择 ACPI 表目录。',
+            message:
+                '当前使用外部硬件报告，但没有导入 ACPI 表目录。将回退到预制 / 原始 SSDT；如需定制，请重新导入并选择 ACPI 表目录。',
             tone: AppTone.warning,
             icon: Icons.warning_amber_rounded,
           ),
@@ -572,29 +574,39 @@ class _HardwarePageState extends State<HardwarePage> {
   }
 
   Widget _buildSections(Map<String, dynamic> data) {
-    return SingleChildScrollView(
-      controller: _scrollController,
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.pageGutter,
-        AppSpacing.xs,
-        AppSpacing.pageGutter,
-        AppSpacing.lg,
-      ),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1560),
-          child: RepaintBoundary(
-            key: _captureKey,
-            child: ValueListenableBuilder<HardwareUsage?>(
-              valueListenable: _usageSampler,
-              builder: (context, usage, _) => HardwareDashboard(
-                data: data,
-                usage: _controller.hasImportedHardware ? null : usage,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // 内容不足一屏时让卡片行撑高，避免窗口下方整块留白。
+        final minHeight =
+            (constraints.maxHeight - AppSpacing.xs - AppSpacing.lg)
+                .clamp(0.0, double.infinity)
+                .toDouble();
+        return SingleChildScrollView(
+          controller: _scrollController,
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.pageGutter,
+            AppSpacing.xs,
+            AppSpacing.pageGutter,
+            AppSpacing.lg,
+          ),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 1560),
+              child: RepaintBoundary(
+                key: _captureKey,
+                child: ValueListenableBuilder<HardwareUsage?>(
+                  valueListenable: _usageSampler,
+                  builder: (context, usage, _) => HardwareDashboard(
+                    data: data,
+                    usage: _controller.hasImportedHardware ? null : usage,
+                    minHeight: minHeight,
+                  ),
+                ),
               ),
             ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 
@@ -652,8 +664,8 @@ class _HardwarePageState extends State<HardwarePage> {
   Future<void> _exportHardwareImage() async {
     if (_controller.rawInfo == null) return;
     try {
-      final boundary =
-          _captureKey.currentContext?.findRenderObject() as RenderRepaintBoundary?;
+      final boundary = _captureKey.currentContext?.findRenderObject()
+          as RenderRepaintBoundary?;
       final image = await boundary?.toImage(pixelRatio: 2);
       final bytes = await image?.toByteData(format: ui.ImageByteFormat.png);
       if (bytes == null) {
@@ -661,7 +673,8 @@ class _HardwarePageState extends State<HardwarePage> {
         return;
       }
       final directory = await _hardwareExportDirectory();
-      final path = '$directory${Platform.pathSeparator}${_exportFileName('png')}';
+      final path =
+          '$directory${Platform.pathSeparator}${_exportFileName('png')}';
       await File(path).writeAsBytes(bytes.buffer.asUint8List());
       if (!mounted) return;
       showToast('已导出图片：$path');

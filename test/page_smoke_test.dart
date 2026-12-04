@@ -2,6 +2,8 @@ import 'package:fluent_ui/fluent_ui.dart' as f;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
+import 'package:quickefi/pages/docs/docs_page.dart';
+import 'package:quickefi/pages/history/history_page.dart';
 import 'package:quickefi/pages/manual/manual_page.dart';
 import 'package:quickefi/pages/settings/setting_page.dart';
 import 'package:quickefi/utils/app_design.dart';
@@ -69,5 +71,40 @@ void main() {
         size: size,
       );
     }
+  });
+
+  testWidgets('历史记录工具条铺满内容宽度，不再居中留白', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await SpUtil.getInstance();
+
+    await pumpApp(
+      tester,
+      ChangeNotifierProvider<AppTheme>(
+        create: (_) => AppTheme(),
+        child: const Scaffold(body: HistoryPage(embedded: true)),
+      ),
+      size: const Size(1400, 900),
+    );
+
+    final importRect = tester.getRect(find.text('导入 EFI'));
+    final searchRect = tester.getRect(find.text('搜索名称或文件名'));
+    // 居中时工具条会从内容区右半侧开始（约 400px），左对齐后回到留白处。
+    expect(importRect.left, lessThan(200));
+    expect(importRect.left, lessThan(searchRect.left));
+  });
+
+  testWidgets('使用文档页作为内容区页面渲染，目录与正文同在内容网格内', (tester) async {
+    await pumpApp(
+      tester,
+      const DocsPage(),
+      size: const Size(1200, 900),
+    );
+
+    expect(find.text('指南总览'), findsWidgets);
+    expect(find.text('在线版'), findsOneWidget);
+    // 目录在左列，Markdown 正文在它的右侧，同一内容网格内。
+    final toc = tester.getRect(find.text('指南总览').first);
+    final content = tester.getRect(find.text('指南总览').last);
+    expect(content.left, greaterThan(toc.right));
   });
 }

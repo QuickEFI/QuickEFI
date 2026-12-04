@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_acrylic/flutter_acrylic.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:quickefi/utils/app_design.dart';
 import 'package:quickefi/utils/theme.dart';
@@ -6,6 +7,29 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sp_util/sp_util.dart';
 
 void main() {
+  test('Windows 11 22H2+ 保持窗口材质常开，避免首次开启发灰', () {
+    // DWM 系统背景只在窗口第一次合成时采样壁纸，运行时切回亚克力会变成
+    // 纯灰；这条规则保证透明开关关闭时材质依然存在，再次开启立即有模糊。
+    expect(
+      AppTheme.resolveWindowMaterialEffect(enabled: false, alwaysOn: true),
+      WindowEffect.acrylic,
+    );
+    expect(
+      AppTheme.resolveWindowMaterialEffect(enabled: true, alwaysOn: true),
+      WindowEffect.acrylic,
+    );
+
+    // 旧版 Windows / macOS 仍按开关下发，关闭时不留材质。
+    expect(
+      AppTheme.resolveWindowMaterialEffect(enabled: false, alwaysOn: false),
+      WindowEffect.disabled,
+    );
+    expect(
+      AppTheme.resolveWindowMaterialEffect(enabled: true, alwaysOn: false),
+      WindowEffect.acrylic,
+    );
+  });
+
   test('亚克力主题下表面色半透明，文字与边框保持不透明', () {
     for (final brightness in Brightness.values) {
       final theme = buildAppMaterialTheme(

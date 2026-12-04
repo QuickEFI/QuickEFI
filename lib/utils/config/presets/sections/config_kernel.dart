@@ -1852,7 +1852,7 @@ class ConfigKernel {
     telemetrap,
     SMCProcessor,
     SMCSuperIO,
-    USBInjectAll
+    USBToolBox
   ];
 
   static List<KernelKext> kernelKextsList_desktop_1th = [
@@ -1862,7 +1862,7 @@ class ConfigKernel {
     AppleALC,
     SMCProcessor,
     SMCSuperIO,
-    USBInjectAll
+    USBToolBox
   ];
 
   static List<KernelKext> kernelKextsList_desktop_2th =
@@ -1963,7 +1963,7 @@ class ConfigKernel {
     SMCProcessor,
     SMCSuperIO,
     ACPIBatteryManager,
-    USBInjectAll,
+    USBToolBox,
     ApplePS2SmartTouchPad,
     ApplePS2SmartTouchPadApplePS2Controller,
     ApplePS2SmartTouchPadApplePS2Keyboard,
@@ -1977,7 +1977,7 @@ class ConfigKernel {
     SMCProcessor,
     SMCSuperIO,
     ACPIBatteryManager,
-    USBInjectAll,
+    USBToolBox,
     ApplePS2SmartTouchPad,
     ApplePS2SmartTouchPadApplePS2Controller,
     ApplePS2SmartTouchPadApplePS2Keyboard,
@@ -1993,7 +1993,7 @@ class ConfigKernel {
     SMCProcessor,
     SMCSuperIO,
     SMCBatteryManager,
-    USBInjectAll,
+    USBToolBox,
     VoodooPS2Controller,
     VoodooPS2ControllerVoodooInput,
     VoodooPS2ControllerVoodooPS2Keyboard,
@@ -2015,7 +2015,7 @@ class ConfigKernel {
     SMCProcessor,
     SMCSuperIO,
     SMCBatteryManager,
-    USBInjectAll,
+    USBToolBox,
     VoodooPS2Controller,
     VoodooPS2ControllerVoodooPS2Keyboard,
     VoodooI2C,
@@ -2094,7 +2094,7 @@ class ConfigKernel {
     telemetrap,
     SMCProcessor,
     SMCSuperIO,
-    USBInjectAll
+    USBToolBox
   ];
 
   static List<KernelKext> kernelKextsList_nuc_1th = [
@@ -2104,7 +2104,7 @@ class ConfigKernel {
     AppleALC,
     SMCProcessor,
     SMCSuperIO,
-    USBInjectAll
+    USBToolBox
   ];
 
   static List<KernelKext> kernelKextsList_nuc_2th = kernelKextsList_nuc_1th;
@@ -2173,7 +2173,7 @@ class ConfigKernel {
     AppleALC,
     SMCProcessor,
     SMCSuperIO,
-    USBInjectAll
+    USBToolBox
   ];
 
   static List<KernelKext> kernelKextsList_hedt_2th = kernelKextsList_hedt_1th;
@@ -2228,7 +2228,7 @@ class ConfigKernel {
     VirtualSMC,
     WhateverGreen,
     AppleALC,
-    USBInjectAll
+    USBToolBox
   ];
 
   static List<KernelKext> kernelKextsList_amd_desktop_ryzen = [
@@ -2236,7 +2236,7 @@ class ConfigKernel {
     VirtualSMC,
     WhateverGreen,
     AppleALC,
-    USBInjectAll
+    USBToolBox
   ];
 
   static KernelEmulate kernelEmulate_amd =
@@ -2265,7 +2265,7 @@ class ConfigKernel {
     AppleALC,
     SMCBatteryManager,
     GenericUSBXHCI,
-    USBInjectAll,
+    USBToolBox,
     VoodooPS2Controller,
     VoodooPS2ControllerVoodooInput,
     VoodooPS2ControllerVoodooPS2Keyboard,
@@ -2280,7 +2280,7 @@ class ConfigKernel {
     AppleALC,
     GenericUSBXHCI,
     SMCBatteryManager,
-    USBInjectAll,
+    USBToolBox,
     VoodooPS2Controller,
     VoodooPS2ControllerVoodooPS2Keyboard,
     VoodooI2C,
@@ -2312,7 +2312,7 @@ class ConfigKernel {
     VirtualSMC,
     WhateverGreen,
     AppleALC,
-    USBInjectAll
+    USBToolBox
   ];
 
   static List<KernelKext> kernelKextsList_amd_nuc_ryzen = [
@@ -2320,7 +2320,7 @@ class ConfigKernel {
     VirtualSMC,
     WhateverGreen,
     AppleALC,
-    USBInjectAll
+    USBToolBox
   ];
 
   ///
@@ -2345,7 +2345,7 @@ class ConfigKernel {
     VirtualSMC,
     WhateverGreen,
     AppleALC,
-    USBInjectAll
+    USBToolBox
   ];
 
   static KernelQuirks kernelQuirks_amd_hedt_ryzen = KernelQuirks(

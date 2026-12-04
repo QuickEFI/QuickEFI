@@ -154,6 +154,7 @@ class AppControlRow extends StatelessWidget {
     this.description,
     this.info,
     this.enabled = true,
+    this.onTap,
   });
 
   final String title;
@@ -161,6 +162,9 @@ class AppControlRow extends StatelessWidget {
   final String? description;
   final String? info;
   final bool enabled;
+
+  /// 点击整行时触发，用于打开详细设置。
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -170,6 +174,7 @@ class AppControlRow extends StatelessWidget {
       info: info,
       control: control,
       enabled: enabled,
+      onTap: onTap,
     );
   }
 }

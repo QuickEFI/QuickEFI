@@ -289,6 +289,9 @@ class GuideSession extends ChangeNotifier {
     }
   }
 
+  /// USB 是否已完成定制（UTBMap 已选中且 USBToolBox 就位）。
+  bool get usbCustomized => _configService.isUsbCustomized();
+
   /// 生成 EFI 的统一选项。向导页、生成引导页都走这里，保证只有一条路径。
   EfiBuildOptions buildOptions() {
     final staging = _stagingDirectory.isNotEmpty ? _stagingDirectory : null;
@@ -307,9 +310,7 @@ class GuideSession extends ChangeNotifier {
         'SSDT': '${_selectedCatalogKeys.length} 项勾选'
             '${_selectedAssetNames.isEmpty ? '' : ' + ${_selectedAssetNames.length} 个预置'}'
             ' / ${_ownedFiles.length} 个文件',
-        'USB': _configService.utbMapPath?.trim().isNotEmpty == true
-            ? '已应用 UTBMap'
-            : '未定制',
+        'USB': _configService.isUsbCustomized() ? '已应用 UTBMap' : '未定制',
         '主题': _themeId == OcThemeService.builtInId
             ? 'GoldenGate（内置）'
             : _themeVariant,

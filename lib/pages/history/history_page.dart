@@ -95,7 +95,9 @@ class HistoryPageState extends State<HistoryPage> {
           ) ??
           <HistoryModel>[];
 
-      models.sort((a, b) => b.timestamp.compareTo(a.timestamp));
+      // SpUtil 可能返回不可变列表，排序前先复制一份。
+      models = List<HistoryModel>.of(models)
+        ..sort((a, b) => b.timestamp.compareTo(a.timestamp));
     } catch (error, stackTrace) {
       debugPrint('loadHistoryModels failed: $error');
       debugPrintStack(stackTrace: stackTrace);
@@ -566,60 +568,65 @@ class HistoryPageState extends State<HistoryPage> {
         AppSpacing.pageGutter,
         AppSpacing.md,
       ),
-      child: Wrap(
-        spacing: AppSpacing.sm,
-        runSpacing: AppSpacing.sm,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
-          FilledButton.icon(
-            onPressed: _importingEfi ? null : _importEfi,
-            icon: _importingEfi
-                ? const SizedBox(
-                    width: 14,
-                    height: 14,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Icon(Icons.upload_file_rounded, size: 17),
-            label: Text(_importingEfi ? '导入中…' : '导入 EFI'),
-          ),
-          SizedBox(
-            width: 300,
-            child: TextField(
-              controller: _searchController,
-              onChanged: (value) => setState(() => _query = value),
-              decoration: InputDecoration(
-                hintText: '搜索名称或文件名',
-                prefixIcon: const Icon(Icons.search_rounded, size: 18),
-                suffixIcon: _query.isEmpty
-                    ? null
-                    : IconButton(
-                        tooltip: '清除搜索',
-                        icon: const Icon(Icons.close_rounded, size: 16),
-                        onPressed: () {
-                          _searchController.clear();
-                          setState(() => _query = '');
-                        },
-                      ),
+      // 工具条在 Center/ConstrainedBox 里若按内容宽度收缩会被居中，
+      // 左侧留出一大片空白；定宽铺满后与下方列表左对齐。
+      child: SizedBox(
+        width: double.infinity,
+        child: Wrap(
+          spacing: AppSpacing.sm,
+          runSpacing: AppSpacing.sm,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            FilledButton.icon(
+              onPressed: _importingEfi ? null : _importEfi,
+              icon: _importingEfi
+                  ? const SizedBox(
+                      width: 14,
+                      height: 14,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.upload_file_rounded, size: 17),
+              label: Text(_importingEfi ? '导入中…' : '导入 EFI'),
+            ),
+            SizedBox(
+              width: 300,
+              child: TextField(
+                controller: _searchController,
+                onChanged: (value) => setState(() => _query = value),
+                decoration: InputDecoration(
+                  hintText: '搜索名称或文件名',
+                  prefixIcon: const Icon(Icons.search_rounded, size: 18),
+                  suffixIcon: _query.isEmpty
+                      ? null
+                      : IconButton(
+                          tooltip: '清除搜索',
+                          icon: const Icon(Icons.close_rounded, size: 16),
+                          onPressed: () {
+                            _searchController.clear();
+                            setState(() => _query = '');
+                          },
+                        ),
+                ),
               ),
             ),
-          ),
-          OutlinedButton.icon(
-            onPressed: () => setState(() => _newestFirst = !_newestFirst),
-            icon: const Icon(Icons.swap_vert_rounded, size: 16),
-            label: Text(_newestFirst ? '最新优先' : '最早优先'),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4),
-            child: Text(
-              historyModels.isEmpty
-                  ? ''
-                  : '$visibleCount / ${historyModels.length} 条',
-              style: theme.textTheme.labelSmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
+            OutlinedButton.icon(
+              onPressed: () => setState(() => _newestFirst = !_newestFirst),
+              icon: const Icon(Icons.swap_vert_rounded, size: 16),
+              label: Text(_newestFirst ? '最新优先' : '最早优先'),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: Text(
+                historyModels.isEmpty
+                    ? ''
+                    : '$visibleCount / ${historyModels.length} 条',
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

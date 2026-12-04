@@ -3,8 +3,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:quickefi/pages/hardware/hardware_usage_sampler.dart';
 import 'package:quickefi/pages/hardware/widgets/hardware_dashboard.dart';
 import 'package:quickefi/utils/app_design.dart';
+import 'package:quickefi/utils/i18n.dart';
 
 void main() {
+  // 固定中文，避免测试跟随系统语言导致文案断言失败。
+  setUp(() => L10n.setLanguage(AppLanguage.zh, persist: false));
+
   final data = <String, dynamic>{
     'System': {
       'Caption': 'Windows 11 专业版',
@@ -216,5 +220,33 @@ void main() {
         expect(find.text('另有 1 项未显示'), findsNWidgets(2));
       }
     }
+  });
+
+  testWidgets('给定可视高度时指标卡行会撑满', (tester) async {
+    tester.view.physicalSize = const Size(1400, 1200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildAppMaterialTheme(
+          accent: Colors.blue,
+          brightness: Brightness.light,
+        ),
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: HardwareDashboard(data: data, minHeight: 960),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(
+      tester.getSize(find.byType(HardwareDashboard)).height,
+      greaterThan(900),
+    );
   });
 }

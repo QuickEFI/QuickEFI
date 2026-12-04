@@ -7,6 +7,7 @@ import 'package:quickefi/utils/app_design.dart';
 import 'package:quickefi/utils/config/services/config_service.dart';
 import 'package:quickefi/utils/constant.dart';
 import 'package:quickefi/utils/file_util.dart';
+import 'package:quickefi/utils/i18n.dart';
 import 'package:quickefi/utils/update/kext_update_catalog.dart';
 import 'package:quickefi/utils/update/kext_version_reader.dart';
 import 'package:quickefi/utils/update/oc_kext_update_service.dart';
@@ -140,7 +141,10 @@ class _UpdateCenterPageState extends State<UpdateCenterPage> {
     setState(() {
       _checking = true;
       _error = null;
-      _status = '正在检查 0/${targets.length}';
+      _status = L10n.sp('正在检查 {index}/{total}', {
+        'index': '0',
+        'total': '${targets.length}',
+      });
     });
 
     var index = 0;
@@ -153,7 +157,10 @@ class _UpdateCenterPageState extends State<UpdateCenterPage> {
           if (!mounted) return;
           setState(() {
             _latestKexts[entry.id] = release;
-            _status = '正在检查 $index/${targets.length}';
+            _status = L10n.sp('正在检查 {index}/{total}', {
+              'index': '$index',
+              'total': '${targets.length}',
+            });
           });
         } catch (error) {
           lastError = error;
@@ -193,7 +200,9 @@ class _UpdateCenterPageState extends State<UpdateCenterPage> {
       await _publishOpenCoreVersion(release.version);
       await _loadLocalVersions();
       if (!mounted) return;
-      showToast('OpenCore 已更新到 ${release.version}');
+      showToast(
+        L10n.sp('OpenCore 已更新到 {version}', {'version': release.version}),
+      );
     });
   }
 
@@ -204,7 +213,9 @@ class _UpdateCenterPageState extends State<UpdateCenterPage> {
       await _publishOpenCoreVersion(version);
       await _loadLocalVersions();
       if (!mounted) return;
-      showToast('已恢复内置 OpenCore $version');
+      showToast(
+        L10n.sp('已恢复内置 OpenCore {version}', {'version': version}),
+      );
     });
   }
 
@@ -228,7 +239,12 @@ class _UpdateCenterPageState extends State<UpdateCenterPage> {
       );
       await _loadLocalVersions();
       if (!mounted) return;
-      showToast('${entry.id} 已更新到 ${release.version}');
+      showToast(
+        L10n.sp('{name} 已更新到 {version}', {
+          'name': entry.id,
+          'version': release.version,
+        }),
+      );
     });
     if (mounted) setState(() => _installingEntry = null);
   }
@@ -240,7 +256,7 @@ class _UpdateCenterPageState extends State<UpdateCenterPage> {
       }
       await _loadLocalVersions();
       if (!mounted) return;
-      showToast('${entry.id} 已恢复内置版本');
+      showToast(L10n.sp('{name} 已恢复内置版本', {'name': entry.id}));
     });
   }
 
@@ -251,26 +267,29 @@ class _UpdateCenterPageState extends State<UpdateCenterPage> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('更新全部 Kext'),
+        title: Text(L10n.s('更新全部 Kext')),
         content: Text(
-          '将下载并安装 ${targets.length} 组 Kext 的最新版本。\n'
-          '更新只写入应用数据目录，不影响本次已生成的 EFI。',
+          L10n.sp(
+            '将下载并安装 {count} 组 Kext 的最新版本。\n'
+            '更新只写入应用数据目录，不影响本次已生成的 EFI。',
+            {'count': '${targets.length}'},
+          ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('取消'),
+            child: Text(L10n.s('取消')),
           ),
           FilledButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('开始更新'),
+            child: Text(L10n.s('开始更新')),
           ),
         ],
       ),
     );
     if (confirmed != true || !mounted) return;
 
-    await _runBusy('全部 Kext', () async {
+    await _runBusy(L10n.s('全部 Kext'), () async {
       var success = 0;
       final failed = <String>[];
       for (var i = 0; i < targets.length; i++) {
@@ -280,7 +299,11 @@ class _UpdateCenterPageState extends State<UpdateCenterPage> {
         if (release == null) continue;
         setState(() => _installingEntry = entry.id);
         setState(() {
-          _taskLabel = '更新 ${entry.id} (${i + 1}/${targets.length})';
+          _taskLabel = L10n.sp('更新 {name} ({index}/{total})', {
+            'name': entry.id,
+            'index': '${i + 1}',
+            'total': '${targets.length}',
+          });
           _progress = i / targets.length;
         });
         try {
@@ -300,8 +323,12 @@ class _UpdateCenterPageState extends State<UpdateCenterPage> {
       if (!mounted) return;
       showToast(
         failed.isEmpty
-            ? '已更新 $success 组 Kext'
-            : '更新完成：成功 $success，失败 ${failed.length}（${failed.take(3).join('、')}）',
+            ? L10n.sp('已更新 {count} 组 Kext', {'count': '$success'})
+            : L10n.sp('更新完成：成功 {success}，失败 {failed}（{names}）', {
+                'success': '$success',
+                'failed': '${failed.length}',
+                'names': failed.take(3).join('、'),
+              }),
       );
     });
   }
@@ -373,7 +400,7 @@ class _UpdateCenterPageState extends State<UpdateCenterPage> {
   @override
   Widget build(BuildContext context) {
     return AppPageShell(
-      title: '资源更新',
+      title: L10n.s('资源更新'),
       icon: Icons.cloud_download_outlined,
       toolbar: _buildToolbar(context),
       body: Column(
@@ -391,7 +418,7 @@ class _UpdateCenterPageState extends State<UpdateCenterPage> {
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 1080),
                   child: AppInfoBanner(
-                    title: '更新失败',
+                    title: L10n.s('更新失败'),
                     message: _error!,
                     tone: AppTone.danger,
                     icon: Icons.error_outline_rounded,
@@ -402,7 +429,7 @@ class _UpdateCenterPageState extends State<UpdateCenterPage> {
                               setState(() => _error = null);
                               _refreshOpenCore();
                             },
-                      child: const Text('重试'),
+                      child: Text(L10n.s('重试')),
                     ),
                   ),
                 ),
@@ -463,11 +490,11 @@ class _UpdateCenterPageState extends State<UpdateCenterPage> {
                 child: DropdownButtonFormField<UpdateMirror>(
                   initialValue: _mirror,
                   isExpanded: true,
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                     isDense: true,
-                    labelText: '下载镜像',
+                    labelText: L10n.s('下载镜像'),
                     contentPadding:
-                        EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                   ),
                   style: theme.textTheme.bodySmall,
                   items: [
@@ -481,9 +508,11 @@ class _UpdateCenterPageState extends State<UpdateCenterPage> {
                 ),
               ),
               const SizedBox(width: 4),
-              const InfoDot(
-                message: '自动模式优先走 gh-proxy，失败后回退 GitHub 直连与 kkgithub；'
-                    '下载资源会走 gh-proxy / ghfast 加速。',
+              InfoDot(
+                message: L10n.s(
+                  '自动模式优先走 gh-proxy，失败后回退 GitHub 直连与 kkgithub；'
+                  '下载资源会走 gh-proxy / ghfast 加速。',
+                ),
                 size: 14,
               ),
               const SizedBox(width: AppSpacing.md),
@@ -509,13 +538,17 @@ class _UpdateCenterPageState extends State<UpdateCenterPage> {
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
                     : const Icon(Icons.refresh_rounded, size: 16),
-                label: Text(_checking ? '检查中' : '检查更新'),
+                label: Text(_checking ? L10n.s('检查中') : L10n.s('检查更新')),
               ),
               const SizedBox(width: AppSpacing.sm),
               FilledButton.icon(
                 onPressed: _busy || updatable == 0 ? null : _updateAll,
                 icon: const Icon(Icons.system_update_alt_rounded, size: 16),
-                label: Text(updatable == 0 ? '全部更新' : '全部更新 ($updatable)'),
+                label: Text(
+                  updatable == 0
+                      ? L10n.s('全部更新')
+                      : L10n.sp('全部更新 ({count})', {'count': '$updatable'}),
+                ),
               ),
             ],
           ),
@@ -557,7 +590,7 @@ class _UpdateCenterPageState extends State<UpdateCenterPage> {
                   children: [
                     Expanded(
                       child: Text(
-                        _taskLabel ?? '正在处理…',
+                        _taskLabel ?? L10n.s('正在处理…'),
                         style: theme.textTheme.bodySmall,
                       ),
                     ),
@@ -597,22 +630,23 @@ class _UpdateCenterPageState extends State<UpdateCenterPage> {
         release.version == _bundledOcVersion;
 
     final versionPills = <Widget>[
-      _versionPill('内建', _bundledOcVersion),
+      _versionPill(L10n.s('内建'), _bundledOcVersion),
       const SizedBox(width: 4),
       _versionPill(
-        '已安装',
-        installed ?? '内置',
+        L10n.s('已安装'),
+        installed ?? L10n.s('内置'),
         tone: installed == null ? AppTone.neutral : AppTone.accent,
       ),
       if (latest.isNotEmpty) ...[
         const SizedBox(width: 4),
-        _versionPill('最新', latest, tone: AppTone.success),
+        _versionPill(L10n.s('最新'), latest, tone: AppTone.success),
       ],
       const SizedBox(width: 4),
-      const InfoDot(
-        message:
-            '安装后替换 BOOTx64.efi、OpenCore.efi、Drivers、Tools 与官方 Sample.plist 模板；'
-            '不会改动已生成的 config.plist 与 Resources 主题。',
+      InfoDot(
+        message: L10n.s(
+          '安装后替换 BOOTx64.efi、OpenCore.efi、Drivers、Tools 与官方 Sample.plist 模板；'
+          '不会改动已生成的 config.plist 与 Resources 主题。',
+        ),
         size: 13,
       ),
     ];
@@ -633,21 +667,21 @@ class _UpdateCenterPageState extends State<UpdateCenterPage> {
               runSpacing: AppSpacing.xs,
               children: [
                 Text(
-                  '发布版本',
+                  L10n.s('发布版本'),
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                         fontWeight: FontWeight.w600,
                       ),
                 ),
                 ...versionPills,
                 Text(
-                  _checking ? '正在获取…' : '尚未获取发布列表',
+                  _checking ? L10n.s('正在获取…') : L10n.s('尚未获取发布列表'),
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
                         color: Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
                 ),
                 TextButton(
                   onPressed: _checking ? null : _refreshOpenCore,
-                  child: const Text('获取'),
+                  child: Text(L10n.s('获取')),
                 ),
               ],
             ),
@@ -668,7 +702,7 @@ class _UpdateCenterPageState extends State<UpdateCenterPage> {
           child: Row(
             children: [
               Text(
-                '发布版本',
+                L10n.s('发布版本'),
                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                       fontWeight: FontWeight.w600,
                     ),
@@ -681,7 +715,7 @@ class _UpdateCenterPageState extends State<UpdateCenterPage> {
                 height: 32,
                 child: DropdownButtonFormField<String>(
                   initialValue: release?.version,
-                  hint: const Text('选择版本'),
+                  hint: Text(L10n.s('选择版本')),
                   isDense: true,
                   isExpanded: true,
                   decoration: const InputDecoration(
@@ -711,19 +745,19 @@ class _UpdateCenterPageState extends State<UpdateCenterPage> {
                     : () => _installOpenCore(release),
                 child: Text(
                   release == null
-                      ? '未获取'
+                      ? L10n.s('未获取')
                       : release.version == installed
-                          ? '已安装'
+                          ? L10n.s('已安装')
                           : isBundledLatest
-                              ? '内置已最新'
-                              : '安装',
+                              ? L10n.s('内置已最新')
+                              : L10n.s('安装'),
                 ),
               ),
               if (installed != null) ...[
                 const SizedBox(width: AppSpacing.sm),
                 TextButton(
                   onPressed: _busy ? null : _restoreOpenCore,
-                  child: const Text('恢复内置'),
+                  child: Text(L10n.s('恢复内置')),
                 ),
               ],
             ],
@@ -749,14 +783,18 @@ class _UpdateCenterPageState extends State<UpdateCenterPage> {
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(
-            checkedCount == 0 ? '尚未检查' : '已检查 $checkedCount 项',
+            checkedCount == 0
+                ? L10n.s('尚未检查')
+                : L10n.sp('已检查 {count} 项', {'count': '$checkedCount'}),
             style: theme.textTheme.labelSmall?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
           ),
           const SizedBox(width: 4),
-          const InfoDot(
-            message: '只替换 EFI/OC/Kexts 中实际启用的 Kext；列表中的版本来自各项目最新发布。',
+          InfoDot(
+            message: L10n.s(
+              '只替换 EFI/OC/Kexts 中实际启用的 Kext；列表中的版本来自各项目最新发布。',
+            ),
             size: 13,
           ),
         ],
@@ -779,7 +817,7 @@ class _UpdateCenterPageState extends State<UpdateCenterPage> {
                       Padding(
                         padding: const EdgeInsets.only(right: 6),
                         child: _FilterPill(
-                          label: group,
+                          label: L10n.s(group),
                           selected: _selectedGroup == group,
                           onTap: () => setState(() => _selectedGroup = group),
                         ),
@@ -794,14 +832,14 @@ class _UpdateCenterPageState extends State<UpdateCenterPage> {
               child: TextField(
                 controller: _searchController,
                 style: theme.textTheme.bodySmall,
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   isDense: true,
-                  hintText: '搜索 Kext…',
-                  prefixIcon: Icon(Icons.search_rounded, size: 15),
+                  hintText: L10n.s('搜索 Kext…'),
+                  prefixIcon: const Icon(Icons.search_rounded, size: 15),
                   prefixIconConstraints:
-                      BoxConstraints(minWidth: 30, minHeight: 30),
+                      const BoxConstraints(minWidth: 30, minHeight: 30),
                   contentPadding:
-                      EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
                 ),
                 onChanged: (value) => setState(() => _query = value.trim()),
               ),
@@ -848,7 +886,7 @@ class _UpdateCenterPageState extends State<UpdateCenterPage> {
         child: Row(
           children: [
             Text(
-              group,
+              L10n.s(group),
               style: Theme.of(context).textTheme.labelSmall?.copyWith(
                     color: AppPalette.of(context).accentStrong,
                     fontWeight: FontWeight.w600,
@@ -894,18 +932,24 @@ class _UpdateCenterPageState extends State<UpdateCenterPage> {
             runSpacing: 4,
             alignment: WrapAlignment.end,
             children: [
-              if (bundled.isNotEmpty) _versionPill('内置', bundled),
+              if (bundled.isNotEmpty) _versionPill(L10n.s('内置'), bundled),
               if (installed.isNotEmpty)
-                _versionPill('已装', installed, tone: AppTone.accent),
+                _versionPill(
+                  L10n.s('已装'),
+                  installed == '混合' ? L10n.s('混合') : installed,
+                  tone: AppTone.accent,
+                ),
               if (latest != null)
                 _versionPill(
-                  '发布',
+                  L10n.s('发布'),
                   latest.version,
                   tone: hasUpdate ? AppTone.success : AppTone.neutral,
                 )
               else if (!_checking)
                 Text(
-                  _latestKexts.containsKey(entry.id) ? '无发布' : '未检查',
+                  _latestKexts.containsKey(entry.id)
+                      ? L10n.s('无发布')
+                      : L10n.s('未检查'),
                   style: Theme.of(context).textTheme.labelSmall?.copyWith(
                         color: Theme.of(context)
                             .colorScheme
@@ -965,7 +1009,7 @@ class _UpdateCenterPageState extends State<UpdateCenterPage> {
 
     if (latest == null) {
       return IconButton(
-        tooltip: '检查此项',
+        tooltip: L10n.s('检查此项'),
         onPressed: _checking ? null : () => _checkSingle(entry),
         icon: const Icon(Icons.refresh_rounded, size: 16),
       );
@@ -977,7 +1021,7 @@ class _UpdateCenterPageState extends State<UpdateCenterPage> {
     final isInstalled = installed.isNotEmpty;
     final restoreButton = isInstalled
         ? IconButton(
-            tooltip: '恢复内置版本',
+            tooltip: L10n.s('恢复内置版本'),
             onPressed: _busy ? null : () => _restoreKext(entry),
             icon: const Icon(Icons.restore_rounded, size: 16),
           )
@@ -993,7 +1037,7 @@ class _UpdateCenterPageState extends State<UpdateCenterPage> {
               minimumSize: const Size(0, 30),
               padding: const EdgeInsets.symmetric(horizontal: 12),
             ),
-            child: Text(isInstalled ? '重装' : '安装'),
+            child: Text(isInstalled ? L10n.s('重装') : L10n.s('安装')),
           ),
           if (restoreButton != null) restoreButton,
         ],
@@ -1010,7 +1054,7 @@ class _UpdateCenterPageState extends State<UpdateCenterPage> {
               minimumSize: const Size(0, 30),
               padding: const EdgeInsets.symmetric(horizontal: 12),
             ),
-            child: const Text('已是最新'),
+            child: Text(L10n.s('已是最新')),
           ),
           if (restoreButton != null) restoreButton,
         ],
@@ -1024,7 +1068,7 @@ class _UpdateCenterPageState extends State<UpdateCenterPage> {
           minimumSize: const Size(0, 30),
           padding: const EdgeInsets.symmetric(horizontal: 12),
         ),
-        child: const Text('内置已最新'),
+        child: Text(L10n.s('内置已最新')),
       );
     }
 
@@ -1039,7 +1083,7 @@ class _UpdateCenterPageState extends State<UpdateCenterPage> {
               minimumSize: const Size(0, 30),
               padding: const EdgeInsets.symmetric(horizontal: 12),
             ),
-            child: const Text('重装'),
+            child: Text(L10n.s('重装')),
           )
         else
           FilledButton(
@@ -1048,7 +1092,7 @@ class _UpdateCenterPageState extends State<UpdateCenterPage> {
               minimumSize: const Size(0, 30),
               padding: const EdgeInsets.symmetric(horizontal: 12),
             ),
-            child: Text(isInstalled ? '更新' : '安装'),
+            child: Text(isInstalled ? L10n.s('更新') : L10n.s('安装')),
           ),
         if (restoreButton != null) restoreButton,
       ],

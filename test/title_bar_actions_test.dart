@@ -1,8 +1,11 @@
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:quickefi/application/title_bar_actions.dart';
+import 'package:quickefi/utils/i18n.dart';
 
 void main() {
+  setUp(() => L10n.setLanguage(AppLanguage.zh, persist: false));
+
   Future<void> pumpActions(
     WidgetTester tester, {
     required bool collapsed,

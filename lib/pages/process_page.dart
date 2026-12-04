@@ -1,12 +1,12 @@
 import 'dart:io';
 
-import 'package:desktop_drop/desktop_drop.dart';
 import 'package:flutter/material.dart';
 import 'package:oktoast/oktoast.dart';
 import 'package:path/path.dart' as path;
 import 'package:quickefi/pages/shared/widgets/app_frame.dart';
 import 'package:quickefi/pages/shared/widgets/app_ui.dart';
 import 'package:quickefi/utils/app_design.dart';
+import 'package:quickefi/widgets/app_drop_target.dart';
 import 'package:quickefi/utils/config/models/acpi/acpi.dart';
 import 'package:quickefi/utils/config/models/acpi/acpi_add_item.dart';
 import 'package:quickefi/utils/config/models/acpi/acpi_delete_item.dart';
@@ -332,10 +332,7 @@ class _ProcessPageState extends State<ProcessPage> {
     T Function(Map<String, dynamic>) fromJson,
   ) {
     if (raw is! List) return const [];
-    return raw
-        .whereType<Map>()
-        .map((item) => fromJson(_asMap(item)))
-        .toList();
+    return raw.whereType<Map>().map((item) => fromJson(_asMap(item))).toList();
   }
 
   Map<String, dynamic> _asMap(Object? raw) {

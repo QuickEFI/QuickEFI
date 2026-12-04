@@ -455,6 +455,8 @@ class ManualConfigController extends ChangeNotifier {
     action(_editor);
     _configService.clearAdvancedOverridesForChanges(previousJson);
     _configService.normalizeRuntimeConfigModel();
+    // USB 驱动/UTBMap 变化会影响后续生成步骤与「下一步」状态。
+    _guideSession?.onModelChanged();
     _connectivityRevision++;
     _normalRevision++;
     notifyListeners();
@@ -463,6 +465,7 @@ class ManualConfigController extends ChangeNotifier {
   void notifyConnectivityChanged() {
     activateSession();
     _configService.normalizeRuntimeConfigModel();
+    _guideSession?.onModelChanged();
     _connectivityRevision++;
     _normalRevision++;
     notifyListeners();

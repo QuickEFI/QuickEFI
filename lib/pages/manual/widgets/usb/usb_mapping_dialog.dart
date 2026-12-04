@@ -6,6 +6,7 @@ import 'package:oktoast/oktoast.dart';
 import 'package:quickefi/utils/app_design.dart';
 import 'package:quickefi/utils/usb/usb_mapping_models.dart';
 import 'package:quickefi/utils/usb/usb_mapping_service.dart';
+import 'package:quickefi/utils/usb/usb_mapping_store.dart';
 
 /// USB 端口映射：扫描本机端口、设置类型并生成 UTBMap.kext。
 class UsbMappingDialog extends StatefulWidget {
@@ -63,7 +64,19 @@ class _UsbMappingDialogState extends State<UsbMappingDialog> {
   void initState() {
     super.initState();
     _outputDirectory = widget.initialDirectory.trim();
+    // 先恢复上次的端口勾选，扫描结果再在此基础上合并。
+    final restored = UsbMappingStore.loadControllers();
+    if (restored.isNotEmpty) {
+      _controllers = restored;
+      _fillEmptyPorts();
+    }
     if (widget.autoScan) _scan();
+  }
+
+  @override
+  void dispose() {
+    _persistControllers();
+    super.dispose();
   }
 
   Future<void> _scan() async {
@@ -88,36 +101,51 @@ class _UsbMappingDialogState extends State<UsbMappingDialog> {
           (item.pciId.isNotEmpty ? item.pciId : item.key): item,
       };
       setState(() {
-        _controllers = scanned.map((controller) {
-          final old = existing[
-              controller.pciId.isNotEmpty ? controller.pciId : controller.key];
-          if (old == null) return controller;
-
-          for (final port in controller.ports) {
-            port.connected = true;
-            final previous = old.ports
-                .where((item) => item.number == port.number)
-                .firstOrNull;
-            if (previous != null) {
-              port.type = previous.type;
-              port.enabled = previous.connected ? previous.enabled : true;
-            } else {
-              port.enabled = true;
+        final merged = <UsbControllerMapping>[];
+        for (final controller in scanned) {
+          final key =
+              controller.pciId.isNotEmpty ? controller.pciId : controller.key;
+          final old = existing.remove(key);
+          if (old != null) {
+            for (final port in controller.ports) {
+              port.connected = true;
+              final previous = old.ports
+                  .where((item) => item.number == port.number)
+                  .firstOrNull;
+              if (previous != null) {
+                port.type = previous.type;
+                // 保留上次的勾选，即使该端口当时未连接。
+                port.enabled = previous.enabled;
+              } else {
+                port.enabled = true;
+              }
             }
-          }
-          for (final previous in old.ports) {
-            if (!controller.ports.any((item) => item.number == previous.number)) {
-              previous
-                ..connected = false
-                ..name = '';
-              controller.ports.add(previous);
+            for (final previous in old.ports) {
+              if (!controller.ports
+                  .any((item) => item.number == previous.number)) {
+                previous
+                  ..connected = false
+                  ..name = '';
+                controller.ports.add(previous);
+              }
             }
+            controller.ports.sort((a, b) => a.number.compareTo(b.number));
           }
-          controller.ports.sort((a, b) => a.number.compareTo(b.number));
-          return controller;
-        }).toList();
+          merged.add(controller);
+        }
+        // 本次扫描未出现的控制器也保留，避免临时拔掉设备后丢失定制。
+        for (final old in existing.values) {
+          for (final port in old.ports) {
+            port
+              ..connected = false
+              ..name = '';
+          }
+          merged.add(old);
+        }
+        _controllers = merged;
         _fillEmptyPorts();
       });
+      _persistControllers();
     } catch (error) {
       if (!mounted) return;
       setState(() => _error = '$error'.replaceFirst('Bad state: ', ''));
@@ -129,9 +157,8 @@ class _UsbMappingDialogState extends State<UsbMappingDialog> {
   void _fillEmptyPorts() {
     for (final controller in _controllers) {
       final numbers = controller.ports.map((port) => port.number).toSet();
-      final highest = numbers.isEmpty
-          ? 16
-          : numbers.reduce((a, b) => a > b ? a : b);
+      final highest =
+          numbers.isEmpty ? 16 : numbers.reduce((a, b) => a > b ? a : b);
       final count = highest < 16 ? 16 : highest;
       for (var number = 1; number <= count; number++) {
         if (numbers.contains(number)) continue;
@@ -146,6 +173,12 @@ class _UsbMappingDialogState extends State<UsbMappingDialog> {
       }
       controller.ports.sort((a, b) => a.number.compareTo(b.number));
     }
+  }
+
+  /// 端口勾选/类型变化后立即写入应用数据区，重启后可恢复。
+  void _persistControllers() {
+    if (_controllers.isEmpty) return;
+    UsbMappingStore.saveControllers(_controllers);
   }
 
   String _portKey(UsbControllerMapping controller, UsbPortMapping port) =>
@@ -248,6 +281,7 @@ class _UsbMappingDialogState extends State<UsbMappingDialog> {
       );
       controller.addPort(result.port);
     });
+    _persistControllers();
   }
 
   Future<void> _generate() async {
@@ -285,14 +319,17 @@ class _UsbMappingDialogState extends State<UsbMappingDialog> {
         controllers: _controllers,
         outputDirectory: directory,
       );
+      // 统一复制到应用数据区，避免临时目录或自定义目录被清理后丢失。
+      final storedPath = UsbMappingStore.persistKext(path);
+      UsbMappingStore.saveApplied(storedPath, controllers: _controllers);
       if (!mounted) return;
       if (widget.embedded) {
         setState(() => _generating = false);
-        widget.onApplied?.call(path);
+        widget.onApplied?.call(storedPath);
         showToast('已生成 UTBMap.kext');
         return;
       }
-      Navigator.of(context).pop(path);
+      Navigator.of(context).pop(storedPath);
     } catch (error) {
       if (!mounted) return;
       setState(() => _error = '$error'.replaceFirst('Bad state: ', ''));
@@ -320,205 +357,205 @@ class _UsbMappingDialogState extends State<UsbMappingDialog> {
           ? const BoxConstraints()
           : const BoxConstraints(maxWidth: 920, maxHeight: 720),
       child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.xl,
-                AppSpacing.lg,
-                AppSpacing.md,
-                AppSpacing.md,
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          widget.title,
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            fontSize: 17,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        const SizedBox(height: 3),
-                        Text(
-                          '扫描本机端口、显示空端口；可把设备插入不同端口识别。',
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  if (!widget.embedded)
-                    IconButton(
-                      onPressed: () => Navigator.of(context).pop(),
-                      icon: const Icon(Icons.close_rounded, size: 18),
-                    ),
-                ],
-              ),
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.xl,
+              AppSpacing.lg,
+              AppSpacing.md,
+              AppSpacing.md,
             ),
-            Container(height: 1, color: palette.hairline),
-            Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.xl,
-                vertical: AppSpacing.sm + 2,
-              ),
-              child: Row(
-                children: [
-                  OutlinedButton.icon(
-                    onPressed: _loading ? null : _scan,
-                    icon: _loading
-                        ? const SizedBox(
-                            width: 13,
-                            height: 13,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Icon(Icons.usb_rounded, size: 17),
-                    label: const Text('扫描本机端口'),
-                  ),
-                  const SizedBox(width: AppSpacing.sm),
-                  OutlinedButton.icon(
-                    onPressed: _addPort,
-                    icon: const Icon(Icons.add_rounded, size: 17),
-                    label: const Text('添加端口'),
-                  ),
-                  const SizedBox(width: AppSpacing.sm),
-                  OutlinedButton.icon(
-                    onPressed: _loading ? null : _identifyNewDevice,
-                    icon: _identifying
-                        ? const SizedBox(
-                            width: 13,
-                            height: 13,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Icon(Icons.usb_rounded, size: 17),
-                    label: Text(_identifying ? '监听中…' : '识别新设备'),
-                  ),
-                  const Spacer(),
-                  Text(
-                    '$connectedPorts 已连接 / $totalPorts 端口',
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Expanded(
-              child: Column(
-                children: [
-                  if (_identifyHint != null)
-                    Container(
-                      width: double.infinity,
-                      margin: const EdgeInsets.fromLTRB(
-                        AppSpacing.xl,
-                        0,
-                        AppSpacing.xl,
-                        AppSpacing.sm,
-                      ),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 6,
-                      ),
-                      decoration: BoxDecoration(
-                        color: palette.soft(palette.info),
-                        borderRadius: BorderRadius.circular(AppRadius.sm),
-                      ),
-                      child: Text(
-                        _identifyHint!,
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: palette.info,
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        widget.title,
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
-                    ),
-                  Expanded(
-                    child: _loading && _controllers.isEmpty
-                        ? Center(
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const SizedBox(
-                                  width: 20,
-                                  height: 20,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                  ),
-                                ),
-                                const SizedBox(height: AppSpacing.md),
-                                Text(
-                                  '正在扫描 USB 控制器与端口…',
-                                  style: theme.textTheme.bodySmall,
-                                ),
-                                const SizedBox(height: 3),
-                                Text(
-                                  '首次扫描约需 10–30 秒',
-                                  style: theme.textTheme.labelSmall?.copyWith(
-                                    color: theme.colorScheme.onSurfaceVariant,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          )
-                        : _buildBody(context),
-                  ),
-                ],
-              ),
-            ),
-            Container(height: 1, color: palette.hairline),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.xl,
-                AppSpacing.md,
-                AppSpacing.xl,
-                AppSpacing.md,
-              ),
-              child: Row(
-                children: [
-                  Icon(
-                    Icons.folder_outlined,
-                    size: 15,
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Tooltip(
-                      message: _outputDirectory.isEmpty
-                          ? '尚未选择输出目录'
-                          : _outputDirectory,
-                      child: Text(
-                        _outputDirectory.isEmpty
-                            ? '输出目录：默认（生成时选择）'
-                            : _outputDirectory,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: monoStyle(context, fontSize: 11).copyWith(
+                      const SizedBox(height: 3),
+                      Text(
+                        '扫描本机端口、显示空端口；可把设备插入不同端口识别。',
+                        style: theme.textTheme.bodySmall?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
                         ),
                       ),
+                    ],
+                  ),
+                ),
+                if (!widget.embedded)
+                  IconButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    icon: const Icon(Icons.close_rounded, size: 18),
+                  ),
+              ],
+            ),
+          ),
+          Container(height: 1, color: palette.hairline),
+          Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.xl,
+              vertical: AppSpacing.sm + 2,
+            ),
+            child: Row(
+              children: [
+                OutlinedButton.icon(
+                  onPressed: _loading ? null : _scan,
+                  icon: _loading
+                      ? const SizedBox(
+                          width: 13,
+                          height: 13,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.usb_rounded, size: 17),
+                  label: const Text('扫描本机端口'),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                OutlinedButton.icon(
+                  onPressed: _addPort,
+                  icon: const Icon(Icons.add_rounded, size: 17),
+                  label: const Text('添加端口'),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                OutlinedButton.icon(
+                  onPressed: _loading ? null : _identifyNewDevice,
+                  icon: _identifying
+                      ? const SizedBox(
+                          width: 13,
+                          height: 13,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.usb_rounded, size: 17),
+                  label: Text(_identifying ? '监听中…' : '识别新设备'),
+                ),
+                const Spacer(),
+                Text(
+                  '$connectedPorts 已连接 / $totalPorts 端口',
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: Column(
+              children: [
+                if (_identifyHint != null)
+                  Container(
+                    width: double.infinity,
+                    margin: const EdgeInsets.fromLTRB(
+                      AppSpacing.xl,
+                      0,
+                      AppSpacing.xl,
+                      AppSpacing.sm,
+                    ),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: palette.soft(palette.info),
+                      borderRadius: BorderRadius.circular(AppRadius.sm),
+                    ),
+                    child: Text(
+                      _identifyHint!,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: palette.info,
+                      ),
                     ),
                   ),
-                  TextButton(
-                    onPressed: _pickOutputDirectory,
-                    child: const Text('选择目录'),
-                  ),
-                  const SizedBox(width: AppSpacing.sm),
-                  FilledButton.icon(
-                    onPressed: _generating ? null : _generate,
-                    icon: _generating
-                        ? const SizedBox(
-                            width: 14,
-                            height: 14,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Icon(Icons.build_rounded, size: 18),
-                    label: const Text('生成 UTBMap.kext'),
-                  ),
-                ],
-              ),
+                Expanded(
+                  child: _loading && _controllers.isEmpty
+                      ? Center(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const SizedBox(
+                                width: 20,
+                                height: 20,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              ),
+                              const SizedBox(height: AppSpacing.md),
+                              Text(
+                                '正在扫描 USB 控制器与端口…',
+                                style: theme.textTheme.bodySmall,
+                              ),
+                              const SizedBox(height: 3),
+                              Text(
+                                '首次扫描约需 10–30 秒',
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                          ),
+                        )
+                      : _buildBody(context),
+                ),
+              ],
             ),
+          ),
+          Container(height: 1, color: palette.hairline),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.xl,
+              AppSpacing.md,
+              AppSpacing.xl,
+              AppSpacing.md,
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  Icons.folder_outlined,
+                  size: 15,
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Tooltip(
+                    message: _outputDirectory.isEmpty
+                        ? '尚未选择输出目录'
+                        : _outputDirectory,
+                    child: Text(
+                      _outputDirectory.isEmpty
+                          ? '输出目录：默认（生成时选择）'
+                          : _outputDirectory,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: monoStyle(context, fontSize: 11).copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                ),
+                TextButton(
+                  onPressed: _pickOutputDirectory,
+                  child: const Text('选择目录'),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                FilledButton.icon(
+                  onPressed: _generating ? null : _generate,
+                  icon: _generating
+                      ? const SizedBox(
+                          width: 14,
+                          height: 14,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.build_rounded, size: 18),
+                  label: const Text('生成 UTBMap.kext'),
+                ),
+              ],
+            ),
+          ),
         ],
       ),
     );
@@ -622,9 +659,7 @@ class _UsbMappingDialogState extends State<UsbMappingDialog> {
                   ),
                 ),
                 Text(
-                  controller.pciId.isEmpty
-                      ? '无 PCI 匹配键'
-                      : controller.pciId,
+                  controller.pciId.isEmpty ? '无 PCI 匹配键' : controller.pciId,
                   style: monoStyle(context, fontSize: 10.5).copyWith(
                     color: controller.pciId.isEmpty
                         ? palette.danger
@@ -663,7 +698,10 @@ class _UsbMappingDialogState extends State<UsbMappingDialog> {
         children: [
           Checkbox(
             value: port.enabled,
-            onChanged: (value) => setState(() => port.enabled = value ?? false),
+            onChanged: (value) {
+              setState(() => port.enabled = value ?? false);
+              _persistControllers();
+            },
           ),
           SizedBox(
             width: 62,
@@ -678,9 +716,7 @@ class _UsbMappingDialogState extends State<UsbMappingDialog> {
             width: 7,
             height: 7,
             decoration: BoxDecoration(
-              color: port.connected
-                  ? palette.success
-                  : palette.hairline,
+              color: port.connected ? palette.success : palette.hairline,
               shape: BoxShape.circle,
             ),
           ),
@@ -694,8 +730,7 @@ class _UsbMappingDialogState extends State<UsbMappingDialog> {
                 color: port.connected
                     ? theme.colorScheme.onSurface
                     : theme.colorScheme.onSurfaceVariant,
-                fontStyle:
-                    port.connected ? FontStyle.normal : FontStyle.italic,
+                fontStyle: port.connected ? FontStyle.normal : FontStyle.italic,
               ),
             ),
           ),
@@ -717,12 +752,16 @@ class _UsbMappingDialogState extends State<UsbMappingDialog> {
                 onChanged: (value) {
                   if (value == null) return;
                   setState(() => port.type = value);
+                  _persistControllers();
                 },
               ),
             ),
           ),
           IconButton(
-            onPressed: () => setState(() => controller.ports.remove(port)),
+            onPressed: () {
+              setState(() => controller.ports.remove(port));
+              _persistControllers();
+            },
             tooltip: '删除端口',
             icon: Icon(
               Icons.remove_circle_outline_rounded,
@@ -747,9 +786,8 @@ class _AddPortDialog extends StatefulWidget {
 }
 
 class _AddPortDialogState extends State<_AddPortDialog> {
-  late String _controllerKey = widget.controllers.isEmpty
-      ? ''
-      : widget.controllers.first.key;
+  late String _controllerKey =
+      widget.controllers.isEmpty ? '' : widget.controllers.first.key;
   final TextEditingController _portController = TextEditingController();
   UsbConnectorType _type = UsbConnectorType.typeA;
   String? _error;

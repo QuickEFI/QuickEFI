@@ -48,6 +48,11 @@ void main() {
     expect(find.textContaining('本软件使用'), findsOneWidget);
     expect(find.textContaining('排错与修复'), findsOneWidget);
     expect(find.textContaining('教程与延伸阅读'), findsOneWidget);
+    // 分类标签铺满内容宽度，与搜索框、问答列表左对齐，不再居中留白。
+    final firstChip = tester.getRect(
+      find.textContaining('本软件使用').first,
+    );
+    expect(firstChip.left, lessThan(60));
     expect(tester.takeException(), isNull);
   });
 }

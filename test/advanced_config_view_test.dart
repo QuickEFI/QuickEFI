@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:oktoast/oktoast.dart';
@@ -235,6 +237,39 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('ROM 为字节列表时五码行仍顺序排布，不中断整组布局', (tester) async {
+      // 生成五码后 ROM 是字节列表，走 _listField；标签块曾因无界宽度
+      // 触发 RenderFlex 断言，导致整组行叠在同一位置。
+      await pumpPlatform(
+        tester,
+        size: const Size(1400, 900),
+        generic: PlatformInfoGeneric(
+          systemProductName: 'iMac20,1',
+          systemSerialNumber: 'C02XXXXXXXXX',
+          mlb: 'C02223802GUPHC1JC',
+          systemUUID: '5E0E6A2B-1111-4222-8333-0123456789AB',
+          rom: Uint8List.fromList([0x11, 0x22, 0x33, 0x44, 0x55, 0x66]),
+        ),
+      );
+      await tester.tap(find.text('机型信息').first);
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      final tops = [
+        tester.getTopLeft(find.text('建议特性')).dy,
+        tester.getTopLeft(find.text('主板序列号')).dy,
+        tester.getTopLeft(find.text('最高 BIOS 版本')).dy,
+        tester.getTopLeft(find.text('ROM')).dy,
+      ];
+      for (var i = 1; i < tops.length; i++) {
+        expect(
+          tops[i],
+          greaterThan(tops[i - 1] + 20),
+          reason: '机型信息各行应按顺序向下排布',
+        );
+      }
+    });
+
     testWidgets('Generic 为空时打开平台信息会自动创建', (tester) async {
       final (document, _) = await pumpPlatform(
         tester,
@@ -243,6 +278,20 @@ void main() {
 
       expect(document.valueAt(['platformInfo', 'Generic']), isA<Map>());
       expect(find.text('SMBIOS 机型'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('窄窗口下 ROM 字节列表行不溢出', (tester) async {
+      await pumpPlatform(
+        tester,
+        size: const Size(520, 900),
+        generic: PlatformInfoGeneric(
+          systemProductName: 'iMac20,1',
+          rom: Uint8List.fromList([0x11, 0x22, 0x33, 0x44, 0x55, 0x66]),
+        ),
+      );
+      await tester.tap(find.text('机型信息').first);
+      await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
     });
 

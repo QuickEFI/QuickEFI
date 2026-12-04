@@ -1676,18 +1676,41 @@ class _AdvancedConfigViewState extends State<AdvancedConfigView>
         horizontal: AppSpacing.md,
         vertical: AppSpacing.sm,
       ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _labelBlock(key, path),
-          const SizedBox(width: AppSpacing.md),
-          Expanded(
-            child: Align(
-              alignment: Alignment.centerRight,
-              child: _primitiveListEditor(key, list, path),
-            ),
-          ),
-        ],
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          // 标签块内部用 Expanded 对齐信息图标，必须放在有界宽度里；
+          // 直接作为 Row 的非弹性子项会拿到无界宽度并中断整组行布局。
+          final label = _labelBlock(key, path);
+          final control = _primitiveListEditor(key, list, path);
+          if (constraints.maxWidth < 560) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                label,
+                const SizedBox(height: AppSpacing.sm),
+                Row(
+                  children: [Flexible(child: control)],
+                ),
+              ],
+            );
+          }
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(
+                width: 210,
+                child: label,
+              ),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: control,
+                ),
+              ),
+            ],
+          );
+        },
       ),
     );
   }

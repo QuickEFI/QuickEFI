@@ -56,6 +56,10 @@ class _GeneratePageState extends State<GeneratePage>
   bool _elevated = true;
   bool _unmountAfter = false;
 
+  /// 输出目录输入框：可直接编辑，失焦或回车时写回配置。
+  late final TextEditingController _outputDirectoryController;
+  late final FocusNode _outputFocus;
+
   @override
   void initState() {
     super.initState();
@@ -66,6 +70,15 @@ class _GeneratePageState extends State<GeneratePage>
     });
     // 生成引导使用向导维护的 manual 配置，高级覆盖同样写在这个会话里。
     _configService.setConfigModelMode(ConfigModelMode.manual);
+    _outputDirectoryController = TextEditingController(
+      text: _configService.outputDirectory,
+    );
+    _outputFocus = FocusNode()
+      ..addListener(() {
+        if (!_outputFocus.hasFocus) {
+          _commitOutputDirectory(_outputDirectoryController.text);
+        }
+      });
     if (Device.isWindows) {
       _elevated = false;
       _checkElevated();
@@ -76,7 +89,20 @@ class _GeneratePageState extends State<GeneratePage>
   @override
   void dispose() {
     _tabs.dispose();
+    _outputFocus.dispose();
+    _outputDirectoryController.dispose();
     super.dispose();
+  }
+
+  /// 把输入框里的目录写回配置；空字符串表示未设置。
+  void _commitOutputDirectory(String value) {
+    final path = value.trim();
+    if (_outputDirectoryController.text != path) {
+      _outputDirectoryController.text = path;
+    }
+    if (path == _configService.outputDirectory) return;
+    ConfigModelEditor(_configService).setOutputDirectory(path);
+    if (mounted) setState(() {});
   }
 
   Future<void> _checkElevated() async {
@@ -102,12 +128,27 @@ class _GeneratePageState extends State<GeneratePage>
   }
 
   Future<void> _pickOutputDirectory() async {
+    final current = _configService.outputDirectory.trim();
     final selected = await FilePicker.platform.getDirectoryPath(
       dialogTitle: '选择 EFI 输出目录',
+      initialDirectory:
+          current.isEmpty || !Directory(current).existsSync() ? null : current,
     );
     if (selected == null || selected.isEmpty || !mounted) return;
     ConfigModelEditor(_configService).setOutputDirectory(selected);
+    _outputDirectoryController.text = selected;
     setState(() {});
+  }
+
+  /// 打开输出目录；路径不存在时给出提示，避免资源管理器弹到错误位置。
+  void _revealOutputDirectory() {
+    final path = _configService.outputDirectory.trim();
+    if (path.isEmpty) return;
+    if (!Directory(path).existsSync()) {
+      showToast('目录不存在：$path');
+      return;
+    }
+    FileUtils.revealInFileExplorer(path);
   }
 
   Future<void> _mountSelected() async {
@@ -126,6 +167,12 @@ class _GeneratePageState extends State<GeneratePage>
   Future<void> _generate() async {
     if (_busy) return;
     _configService.setConfigModelMode(ConfigModelMode.manual);
+    if (!_session.usbCustomized) {
+      showToast('尚未定制 USB：请先在「定制XHCI」中生成并勾选 UTBMap.kext');
+      return;
+    }
+    // 输入框里刚输入但还没失焦的目录也要生效。
+    _commitOutputDirectory(_outputDirectoryController.text);
     if (_target == _TargetKind.directory &&
         _configService.outputDirectory.trim().isEmpty) {
       await _pickOutputDirectory();
@@ -238,6 +285,8 @@ class _GeneratePageState extends State<GeneratePage>
   Widget build(BuildContext context) {
     // SSDT / USB / 主题变化后刷新汇总卡。
     context.watch<GuideSession>();
+    final theme = Theme.of(context);
+    final palette = AppPalette.of(context);
     final model = _configService.configModelFor(ConfigModelMode.manual);
     final edidCount = DevicePropertiesAccessor.getEdidOverrides(model)
         .values
@@ -260,12 +309,102 @@ class _GeneratePageState extends State<GeneratePage>
         : (_session.themeVariant.trim().isEmpty
             ? '内置 GoldenGate'
             : _session.themeVariant);
+    final usbReady = _session.usbCustomized;
+    final platformLabel = _configService.platformInfoFor(model);
+    final driverCount = model.uefi.uefiDriversItems.length;
+    final summaryTiles = <Widget>[
+      _summaryTile(
+        context,
+        icon: Icons.developer_board_rounded,
+        label: '平台',
+        value: platformLabel.isEmpty ? '未选择' : platformLabel,
+        hint: '平台代码：${model.platformCode}',
+        tone: AppTone.accent,
+      ),
+      _summaryTile(
+        context,
+        icon: Icons.laptop_mac_rounded,
+        label: 'macOS 版本',
+        value: model.macOSVersion.isEmpty ? '未选择' : model.macOSVersion,
+        tone: model.macOSVersion.isEmpty ? AppTone.warning : AppTone.neutral,
+      ),
+      _summaryTile(
+        context,
+        icon: Icons.settings_suggest_rounded,
+        label: 'OpenCore',
+        value: _configService.ocVersion.isEmpty
+            ? '未检测'
+            : _configService.ocVersion,
+      ),
+      _summaryTile(
+        context,
+        icon: Icons.memory_rounded,
+        label: 'SMBIOS 机型',
+        value: productName.isEmpty ? '未设置' : productName,
+        hint: productName.isEmpty ? '在设置向导中生成机型' : productName,
+      ),
+      _summaryTile(
+        context,
+        icon: Icons.key_rounded,
+        label: '五码状态',
+        value: productName.isEmpty
+            ? '未设置机型'
+            : (hasCodes ? '已生成' : '未生成'),
+        tone: hasCodes ? AppTone.success : AppTone.warning,
+      ),
+      _summaryTile(
+        context,
+        icon: Icons.code_rounded,
+        label: 'SSDT 定制',
+        value: ssdtCount == 0 ? '未加入自定义文件' : '$ssdtCount 个文件已加入',
+        tone: ssdtCount == 0 ? AppTone.neutral : AppTone.success,
+      ),
+      _summaryTile(
+        context,
+        icon: Icons.usb_rounded,
+        label: 'USB 定制',
+        value: usbReady ? '已应用 UTBMap' : '未定制',
+        tone: usbReady ? AppTone.success : AppTone.warning,
+      ),
+      _summaryTile(
+        context,
+        icon: Icons.photo_size_select_actual_rounded,
+        label: 'EDID 注入',
+        value: edidCount == 0 ? '未注入' : '$edidCount 个接口已注入',
+        tone: edidCount == 0 ? AppTone.neutral : AppTone.success,
+      ),
+      _summaryTile(
+        context,
+        icon: Icons.extension_rounded,
+        label: '内置 KEXT',
+        value: '$kextCount 个启用',
+      ),
+      _summaryTile(
+        context,
+        icon: Icons.settings_input_component_rounded,
+        label: 'UEFI 驱动',
+        value: '$driverCount 个加载',
+      ),
+      _summaryTile(
+        context,
+        icon: Icons.palette_rounded,
+        label: '主题',
+        value: themeLabel,
+      ),
+      _summaryTile(
+        context,
+        icon: Icons.tune_rounded,
+        label: '高级配置',
+        value: advancedCount == 0 ? '未做手工修改' : '$advancedCount 处覆盖',
+        tone: advancedCount == 0 ? AppTone.neutral : AppTone.accent,
+      ),
+    ];
 
     return AppPageShell(
       title: '生成引导',
       icon: Icons.install_desktop_rounded,
       trailing: AppPill(
-        _configService.platformInfoFor(model),
+        platformLabel,
         tone: AppTone.neutral,
       ),
       tabs: AppTabs(
@@ -284,6 +423,7 @@ class _GeneratePageState extends State<GeneratePage>
         onPrimary: _busy ? null : _generate,
         primaryLabel: _target == _TargetKind.directory ? '确认生成' : '确认写入 ESP',
         primaryBusy: _busy,
+        primaryEnabled: usbReady,
         extraSummary: [
           AppPill(
             _target == _TargetKind.directory ? '输出到目录' : '写入 ESP',
@@ -292,8 +432,24 @@ class _GeneratePageState extends State<GeneratePage>
                 ? Icons.folder_outlined
                 : Icons.storage_rounded,
           ),
+          if (!usbReady)
+            TextButton.icon(
+              onPressed: () => context.go('/guide/usb'),
+              icon: const Icon(Icons.usb_rounded, size: 15),
+              label: const Text('前往定制'),
+              style: TextButton.styleFrom(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.sm,
+                ),
+                minimumSize: const Size(0, 28),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                visualDensity: VisualDensity.compact,
+              ),
+            ),
         ],
-        hint: '生成时会应用平台配置、SSDT、UTBMap、EDID 与主题',
+        hint: usbReady
+            ? '生成时会应用平台配置、SSDT、UTBMap、EDID 与主题'
+            : '尚未定制 USB：需先生成并勾选 UTBMap.kext',
       )
           : null,
       body: TabBarView(
@@ -314,27 +470,22 @@ class _GeneratePageState extends State<GeneratePage>
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  if (!usbReady) ...[
+                    AppInfoBanner(
+                      title: '尚未定制 USB',
+                      message: '当前没有可用的 UTBMap.kext，生成 EFI 前请先完成 USB 端口定制。',
+                      tone: AppTone.warning,
+                      icon: Icons.usb_rounded,
+                      action: OutlinedButton.icon(
+                        onPressed: () => context.go('/guide/usb'),
+                        icon: const Icon(Icons.arrow_forward_rounded, size: 16),
+                        label: const Text('前往定制'),
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                  ],
                   AppSectionLabel('本次选择'),
-                  _summaryCard(context, {
-                    '平台': _configService.platformInfoFor(model),
-                    'macOS':
-                        model.macOSVersion.isEmpty ? '未选择' : model.macOSVersion,
-                    'OpenCore': _configService.ocVersion,
-                    'SSDT': ssdtCount == 0 ? '未加入自定义文件' : '$ssdtCount 个文件已加入',
-                    'USB': (_configService.utbMapPath ?? '').trim().isEmpty
-                        ? '未定制'
-                        : '已应用 UTBMap',
-                    'EDID': edidCount == 0 ? '未注入' : '$edidCount 个接口已注入',
-                    '机型': productName.isEmpty ? '未设置' : productName,
-                    'SMBIOS': productName.isEmpty
-                        ? '未设置机型'
-                        : '$productName · ${hasCodes ? '五码已生成' : '五码未生成'}',
-                    'KEXT': '$kextCount 个启用',
-                    '主题': themeLabel,
-                    '高级配置': advancedCount == 0
-                        ? '未做手工修改'
-                        : '$advancedCount 处覆盖将写入',
-                  }),
+                  _buildSummaryCard(context, tiles: summaryTiles),
                   AppSectionLabel('输出目标'),
                   _card(
                     context,
@@ -347,39 +498,93 @@ class _GeneratePageState extends State<GeneratePage>
                         subtitle: '生成完整 EFI 文件夹，稍后自行复制到 ESP',
                       ),
                       if (_target == _TargetKind.directory)
-                        ListTile(
-                          dense: true,
-                          leading: const Icon(
-                            Icons.folder_outlined,
-                            size: 18,
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(
+                            AppLayout.rowHorizontalPadding,
+                            0,
+                            AppLayout.rowHorizontalPadding,
+                            AppSpacing.sm + 2,
                           ),
-                          title: Text(
-                            _configService.outputDirectory.isEmpty
-                                ? '尚未选择输出目录'
-                                : _configService.outputDirectory,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: monoStyle(context),
-                          ),
-                          trailing: Wrap(
-                            spacing: AppSpacing.xs,
+                          child: Row(
                             children: [
-                              TextButton(
-                                onPressed: _pickOutputDirectory,
-                                child: const Text('选择目录'),
+                              Icon(
+                                Icons.folder_outlined,
+                                size: 17,
+                                color: theme.colorScheme.onSurfaceVariant,
                               ),
-                              if (_configService.outputDirectory.isNotEmpty)
-                                IconButton(
-                                  tooltip: '打开目录',
-                                  onPressed: () =>
-                                      FileUtils.revealInFileExplorer(
-                                    _configService.outputDirectory,
+                              const SizedBox(width: AppSpacing.sm),
+                              Expanded(
+                                child: TextField(
+                                  controller: _outputDirectoryController,
+                                  focusNode: _outputFocus,
+                                  style: monoStyle(context),
+                                  decoration: InputDecoration(
+                                    hintText: '输入输出目录，或点击右侧按钮选择',
+                                    isDense: true,
+                                    contentPadding:
+                                        const EdgeInsets.symmetric(
+                                      horizontal: AppSpacing.sm + 2,
+                                      vertical: 9,
+                                    ),
+                                    border: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(
+                                        AppRadius.sm,
+                                      ),
+                                    ),
+                                    enabledBorder: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(
+                                        AppRadius.sm,
+                                      ),
+                                      borderSide: BorderSide(
+                                        color: palette.hairline,
+                                      ),
+                                    ),
+                                    focusedBorder: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(
+                                        AppRadius.sm,
+                                      ),
+                                      borderSide: BorderSide(
+                                        color: palette.accent,
+                                      ),
+                                    ),
                                   ),
-                                  icon: const Icon(
-                                    Icons.open_in_new_rounded,
-                                    size: 17,
+                                  onSubmitted: _commitOutputDirectory,
+                                  onTapOutside: (_) => _commitOutputDirectory(
+                                    _outputDirectoryController.text,
                                   ),
                                 ),
+                              ),
+                              const SizedBox(width: AppSpacing.sm),
+                              OutlinedButton.icon(
+                                onPressed: _pickOutputDirectory,
+                                icon: const Icon(
+                                  Icons.folder_open_rounded,
+                                  size: 16,
+                                ),
+                                label: const Text('选择目录'),
+                                style: OutlinedButton.styleFrom(
+                                  minimumSize: const Size(0, 36),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: AppSpacing.sm + 2,
+                                  ),
+                                  tapTargetSize:
+                                      MaterialTapTargetSize.shrinkWrap,
+                                ),
+                              ),
+                              if (_configService.outputDirectory
+                                  .trim()
+                                  .isNotEmpty) ...[
+                                const SizedBox(width: 2),
+                                IconButton(
+                                  tooltip: '打开目录',
+                                  visualDensity: VisualDensity.compact,
+                                  onPressed: _revealOutputDirectory,
+                                  icon: const Icon(
+                                    Icons.open_in_new_rounded,
+                                    size: 16,
+                                  ),
+                                ),
+                              ],
                             ],
                           ),
                         ),
@@ -531,24 +736,162 @@ class _GeneratePageState extends State<GeneratePage>
     );
   }
 
-  Widget _summaryCard(BuildContext context, Map<String, String> rows) {
+  /// 生成摘要：头部说明 + 自适应列数的信息网格。
+  ///
+  /// 之前是 11 行左右对齐的纯文本，宽屏下每行只用到两侧，留白过多；
+  /// 改成带图标的小卡片网格，一屏能看到全部关键状态。
+  Widget _buildSummaryCard(
+    BuildContext context, {
+    required List<Widget> tiles,
+  }) {
+    final theme = Theme.of(context);
+    final palette = AppPalette.of(context);
+
     return AppCard(
       padding: EdgeInsets.zero,
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          for (final entry in rows.entries)
-            AppControlRow(
-              title: entry.key,
-              control: SizedBox(
-                width: 420,
-                child: Text(
-                  entry.value,
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.md,
+              AppSpacing.md,
+              AppSpacing.md,
+              AppSpacing.sm + 2,
+            ),
+            child: Row(
+              children: [
+                const AppIconBadge(
+                  icon: Icons.fact_check_rounded,
+                  size: 34,
+                ),
+                const SizedBox(width: AppSpacing.sm + 2),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '生成摘要',
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 1),
+                      Text(
+                        '以下内容会写入 EFI/OC/config.plist',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Divider(
+            height: 1,
+            thickness: 1,
+            color: palette.hairline.withValues(
+              alpha: palette.isDark ? 0.5 : 0.62,
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(AppSpacing.md),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final width = constraints.maxWidth;
+                final columns = width >= 1000
+                    ? 4
+                    : width >= 720
+                        ? 3
+                        : width >= 470
+                            ? 2
+                            : 1;
+                const gap = AppSpacing.sm;
+                final tileWidth =
+                    (width - gap * (columns - 1)) / columns;
+                return Wrap(
+                  spacing: gap,
+                  runSpacing: gap,
+                  children: [
+                    for (final tile in tiles)
+                      SizedBox(width: tileWidth, child: tile),
+                  ],
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 摘要网格里的单项：图标 + 标签 + 值。
+  Widget _summaryTile(
+    BuildContext context, {
+    required IconData icon,
+    required String label,
+    required String value,
+    String? hint,
+    AppTone tone = AppTone.neutral,
+  }) {
+    final theme = Theme.of(context);
+    final palette = AppPalette.of(context);
+    final color = appToneColor(context, tone);
+
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.sm + 2,
+        vertical: AppSpacing.sm + 1,
+      ),
+      decoration: BoxDecoration(
+        color: palette.surfaceMuted.withValues(alpha: 0.4),
+        borderRadius: BorderRadius.circular(AppRadius.sm),
+        border: Border.all(color: palette.hairline),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 30,
+            height: 30,
+            decoration: BoxDecoration(
+              color: palette.soft(color),
+              borderRadius: BorderRadius.circular(AppRadius.sm),
+            ),
+            child: Icon(icon, size: 16, color: color),
+          ),
+          const SizedBox(width: AppSpacing.sm + 2),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.right,
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
                 ),
-              ),
+                const SizedBox(height: 1),
+                Tooltip(
+                  message: hint ?? value,
+                  child: Text(
+                    value,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
             ),
+          ),
         ],
       ),
     );

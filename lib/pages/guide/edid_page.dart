@@ -20,12 +20,10 @@ import 'package:quickefi/utils/config/models/enums/platform_type_enum.dart';
 import 'package:quickefi/utils/config/services/config_service.dart';
 import 'package:quickefi/utils/config/support/edid_utils.dart';
 import 'package:quickefi/utils/config/support/intel_connector_patch.dart';
-import 'package:quickefi/utils/constant.dart';
 import 'package:quickefi/utils/device_util.dart';
 import 'package:quickefi/utils/hardware/hardware_info.dart';
 import 'package:quickefi/utils/hardware/model/monitor.dart';
 import 'package:quickefi/utils/theme.dart';
-import 'package:sp_util/sp_util.dart';
 
 /// 显示接口：接口 Tab 管理三个 Intel 核显接口，显示器 Tab 管理显示器模式与 EDID。
 ///
@@ -122,12 +120,7 @@ class _EdidPageState extends State<EdidPage>
 
   bool get _hasIgpu => _configService.showIGPU;
 
-  bool get _forceMode =>
-      SpUtil.getBool(
-        Constant.allowUnsupportedDisplayInterfaces,
-        defValue: false,
-      ) ??
-      false;
+  bool get _forceMode => unsupportedFeaturesVisible();
 
   bool get _canEdit => _hasIgpu || _forceMode;
 
@@ -407,12 +400,10 @@ class _EdidPageState extends State<EdidPage>
 
   List<EdidModeOption> _modeOptions(_MonitorEntry monitor) {
     final source = monitor.details?.timings ?? const <EdidTiming>[];
-    final sourceSignatures =
-        source.map((timing) => timing.signature).toSet();
+    final sourceSignatures = source.map((timing) => timing.signature).toSet();
     final options = <String, EdidModeOption>{};
     for (final timing in source) {
-      options[timing.signature] =
-          EdidModeOption(timing: timing, custom: false);
+      options[timing.signature] = EdidModeOption(timing: timing, custom: false);
     }
 
     final bound = _boundInterfaces(monitor);
@@ -668,9 +659,8 @@ class _EdidPageState extends State<EdidPage>
     context.watch<GuideSession>();
     final overrides = _overrides;
     final template = _template;
-    final injected = overrides.values
-        .where((value) => value.trim().isNotEmpty)
-        .length;
+    final injected =
+        overrides.values.where((value) => value.trim().isNotEmpty).length;
 
     return AppPageShell(
       title: '显示接口',
@@ -921,7 +911,8 @@ class _EdidPageState extends State<EdidPage>
     final theme = Theme.of(context);
     final palette = AppPalette.of(context);
     final bound = _boundInterfaces(monitor);
-    final displayedEdid = bound.isEmpty ? monitor.edid : _currentEdidFor(monitor);
+    final displayedEdid =
+        bound.isEmpty ? monitor.edid : _currentEdidFor(monitor);
     final details = displayedEdid.isEmpty
         ? monitor.details
         : (EdidUtils.parseDetails(displayedEdid) ?? monitor.details);
@@ -1010,9 +1001,7 @@ class _EdidPageState extends State<EdidPage>
           if (details == null) ...[
             const SizedBox(height: AppSpacing.sm),
             Text(
-              monitor.hasEdid
-                  ? 'EDID 结构不完整，无法解析模式。'
-                  : '无 EDID，无法编辑分辨率/刷新率。',
+              monitor.hasEdid ? 'EDID 结构不完整，无法解析模式。' : '无 EDID，无法编辑分辨率/刷新率。',
               style: theme.textTheme.labelSmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
@@ -1106,14 +1095,13 @@ class _EdidPageState extends State<EdidPage>
     final expanded = _expandedInterfaces.contains(connectorIndex);
     final editing = _editingInterfaces.contains(connectorIndex);
     final rawPatch = DevicePropertiesAccessor.getIntelConnectorAllData(
-      _configService.configModel,
-    )[connectorIndex] ??
+          _configService.configModel,
+        )[connectorIndex] ??
         '';
     final patch =
         rawPatch.isEmpty ? null : template.parse(connectorIndex, rawPatch);
     final hasPatch = rawPatch.isNotEmpty;
-    final statusLabel =
-        edid.isNotEmpty ? '已注入' : (hasPatch ? '已定制' : '未注入');
+    final statusLabel = edid.isNotEmpty ? '已注入' : (hasPatch ? '已定制' : '未注入');
     final statusTone = edid.isNotEmpty
         ? AppTone.success
         : (hasPatch ? AppTone.accent : AppTone.neutral);
@@ -1174,9 +1162,7 @@ class _EdidPageState extends State<EdidPage>
                 TextButton.icon(
                   onPressed: () => _toggleInterfaceEditor(connectorIndex),
                   icon: Icon(
-                    editing
-                        ? Icons.expand_less_rounded
-                        : Icons.edit_outlined,
+                    editing ? Icons.expand_less_rounded : Icons.edit_outlined,
                     size: 16,
                   ),
                   label: Text(editing ? '收起' : '编辑'),
@@ -1475,9 +1461,8 @@ class _EdidPageState extends State<EdidPage>
       if (patch != null) patch.busIdHex,
     }.toList()
       ..sort();
-    final recommendation = patch == null
-        ? template.defaultValue(connectorIndex)
-        : null;
+    final recommendation =
+        patch == null ? template.defaultValue(connectorIndex) : null;
 
     return AppSubPanel(
       child: Column(
@@ -1779,9 +1764,8 @@ class _EdidPageState extends State<EdidPage>
     final bound = _boundMonitor(current);
 
     final options = _monitors.where((monitor) => monitor.hasEdid).toList();
-    final value = current.isEmpty
-        ? ''
-        : (bound != null ? bound.key : '__manual__');
+    final value =
+        current.isEmpty ? '' : (bound != null ? bound.key : '__manual__');
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10),

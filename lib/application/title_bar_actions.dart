@@ -1,4 +1,5 @@
 import 'package:fluent_ui/fluent_ui.dart';
+import 'package:quickefi/utils/i18n.dart';
 
 /// 标题栏右侧动作：侧边栏折叠 / 展开、深色切换、窗口按钮。
 ///
@@ -32,7 +33,7 @@ class AppTitleBarActions extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         Tooltip(
-          message: paneCollapsed ? '展开侧边栏' : '折叠侧边栏',
+          message: paneCollapsed ? L10n.s('展开侧边栏') : L10n.s('折叠侧边栏'),
           child: IconButton(
             onPressed: onTogglePane,
             icon: Icon(
@@ -47,7 +48,7 @@ class AppTitleBarActions extends StatelessWidget {
         Padding(
           padding: const EdgeInsetsDirectional.only(end: 6.0),
           child: ToggleSwitch(
-            content: const Text('深色', style: TextStyle(fontSize: 12)),
+            content: Text(L10n.s('深色'), style: const TextStyle(fontSize: 12)),
             checked: darkMode,
             onChanged: onDarkModeChanged,
           ),

@@ -1,5 +1,6 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
+import 'package:quickefi/utils/i18n.dart';
 
 class ThemeWidget extends StatefulWidget {
   const ThemeWidget({
@@ -113,7 +114,7 @@ class _ThemeWidgetState extends State<ThemeWidget> {
                   height: 40,
                 ),
                 Text(
-                  "默认",
+                  L10n.s("默认"),
                   style: Theme.of(context).textTheme.labelSmall?.copyWith(color: color),
                 ),
                 isDefalut
@@ -185,7 +186,7 @@ class _ThemeWidgetState extends State<ThemeWidget> {
       return colorWidets;
     }
     return ExpansionTile(
-      title: const Text('色彩主题'),
+      title: Text(L10n.s('色彩主题')),
       children: <Widget>[
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),

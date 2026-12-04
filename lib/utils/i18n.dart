@@ -1,4 +1,8 @@
 import 'package:flutter/widgets.dart';
+import 'package:quickefi/l10n/parts/about_strings.dart';
+import 'package:quickefi/l10n/parts/help_strings.dart';
+import 'package:quickefi/l10n/parts/settings_strings.dart';
+import 'package:quickefi/l10n/shell_strings.dart';
 import 'package:quickefi/utils/constant.dart';
 import 'package:sp_util/sp_util.dart';
 
@@ -30,6 +34,37 @@ enum AppLanguage {
     }
     return AppLanguage.zh;
   }
+
+  /// 首次启动跟随系统语言；没有匹配项时使用英文。
+  static AppLanguage fromSystem() {
+    try {
+      final dispatcher = WidgetsBinding.instance.platformDispatcher;
+      final locales = <Locale>[dispatcher.locale, ...dispatcher.locales];
+      for (final locale in locales) {
+        final matched = _fromLocale(locale);
+        if (matched != null) return matched;
+      }
+    } catch (_) {
+      // Flutter binding 尚未初始化时无法读取系统语言。
+    }
+    return AppLanguage.en;
+  }
+
+  static AppLanguage? _fromLocale(Locale locale) {
+    final language = locale.languageCode.toLowerCase();
+    if (language == 'zh') {
+      final country = (locale.countryCode ?? '').toUpperCase();
+      final script = (locale.scriptCode ?? '').toLowerCase();
+      if (script == 'hant' || const {'TW', 'HK', 'MO'}.contains(country)) {
+        return AppLanguage.zhHant;
+      }
+      return AppLanguage.zh;
+    }
+    for (final item in AppLanguage.values) {
+      if (item.locale.languageCode == language) return item;
+    }
+    return null;
+  }
 }
 
 /// 轻量本地化：`L10n.t('hardware.title')`，按 [AppLanguage] 查表，缺省回落中文。
@@ -41,12 +76,14 @@ class L10n {
 
   static AppLanguage _load() {
     try {
-      return AppLanguage.fromCode(
-        SpUtil.getString(Constant.appLocale, defValue: AppLanguage.zh.code),
-      );
+      final saved = SpUtil.getString(Constant.appLocale);
+      if (saved != null && saved.isNotEmpty) {
+        return AppLanguage.fromCode(saved);
+      }
     } catch (_) {
-      return AppLanguage.zh;
+      // 单元测试环境或首次启动没有偏好存储，继续按系统语言判断。
     }
+    return AppLanguage.fromSystem();
   }
 
   static void setLanguage(AppLanguage language, {bool persist = true}) {
@@ -59,10 +96,55 @@ class L10n {
     }
   }
 
-  static String t(String key) {
+  static String t(String key, [Map<String, String>? vars]) {
     final table = _translations[_current] ?? _translations[AppLanguage.zh]!;
-    return table[key] ?? _translations[AppLanguage.zh]![key] ?? key;
+    final text = table[key] ?? _translations[AppLanguage.zh]![key] ?? key;
+    return _interpolate(text, vars);
   }
+
+  /// 以中文原文为 key 取词，用于逐步接入的历史界面文案。
+  ///
+  /// 找不到对应语言时返回原文，因此不会出现空白或 key。
+  static String s(String text) {
+    if (text.isEmpty) return text;
+    final table = _renderText[_current.code];
+    return table?[text] ?? _renderText['zh']?[text] ?? text;
+  }
+
+  /// 带占位符的原文取词，例如 `L10n.s('已选择 {count} 项', {'count': '3'})`。
+  static String sp(String text, Map<String, String> vars) =>
+      _interpolate(s(text), vars);
+
+  static String _interpolate(String text, Map<String, String>? vars) {
+    if (vars == null || vars.isEmpty) return text;
+    var result = text;
+    for (final entry in vars.entries) {
+      result = result.replaceAll('{${entry.key}}', entry.value);
+    }
+    return result;
+  }
+}
+
+/// 按语言合并各模块的原文词表；新增模块时在 `_parts` 里追加即可。
+final Map<String, Map<String, String>> _renderText = _mergeParts([
+  shellStrings,
+  settingsStrings,
+  aboutStrings,
+  helpStrings,
+]);
+
+Map<String, Map<String, String>> _mergeParts(
+  List<Map<String, Map<String, String>>> parts,
+) {
+  final merged = <String, Map<String, String>>{};
+  for (final part in parts) {
+    part.forEach((language, table) {
+      final target = merged.putIfAbsent(language, () => {});
+      // 先注册的模块优先：外壳词表里的短标签不会被业务页的同名文案覆盖。
+      table.forEach((key, value) => target.putIfAbsent(key, () => value));
+    });
+  }
+  return merged;
 }
 
 const Map<AppLanguage, Map<String, String>> _translations = {

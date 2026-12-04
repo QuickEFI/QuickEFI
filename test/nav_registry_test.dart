@@ -1,7 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:quickefi/application/nav_registry.dart';
+import 'package:quickefi/utils/i18n.dart';
 
 void main() {
+  // 标题断言固定用中文，避免测试机系统语言影响结果。
+  setUp(() => L10n.setLanguage(AppLanguage.zh, persist: false));
+
   test('侧栏标题宽度不超过 8（中文 2、其它 1）', () {
     for (final title in allNavTitles) {
       expect(

@@ -44,7 +44,7 @@ class _WizardPageState extends State<WizardPage> {
       _manualConfig = model;
       _manualRevision++;
     });
-    showToast('已应用推荐配置，可继续手动调整');
+    showToast('配置已更新，可继续手动调整');
   }
 
   @override

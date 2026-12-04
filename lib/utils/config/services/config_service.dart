@@ -31,7 +31,24 @@ import 'package:quickefi/utils/file_util.dart';
 
 class ConfigService {
   ConfigService._() {
+    _restoreUtbMapPath();
     _init();
+  }
+
+  /// 恢复上次应用过的 UTBMap.kext；文件已不存在时清除记录。
+  void _restoreUtbMapPath() {
+    try {
+      final saved =
+          SpUtil.getString(Constant.utbMapPath, defValue: '')?.trim() ?? '';
+      if (saved.isEmpty) return;
+      if (Directory(saved).existsSync()) {
+        _utbMapPath = saved;
+      } else {
+        SpUtil.putString(Constant.utbMapPath, '');
+      }
+    } catch (_) {
+      // 偏好存储不可用时忽略。
+    }
   }
 
   Future<void> _init() async {
@@ -188,10 +205,10 @@ class ConfigService {
       _advancedOverrides.putIfAbsent(mode, AdvancedOverrideStore.new);
 
   /// 指定模式的当前配置（不存在时创建空配置），避免受页面切换影响。
-  ConfigModel configModelFor(ConfigModelMode mode) =>
-      _sessionFor(mode).current;
+  ConfigModel configModelFor(ConfigModelMode mode) => _sessionFor(mode).current;
 
-  ConfigSession _sessionFor(ConfigModelMode mode) => _configSessions.putIfAbsent(
+  ConfigSession _sessionFor(ConfigModelMode mode) =>
+      _configSessions.putIfAbsent(
         mode,
         () => ConfigSession.from(ConfigModel()),
       );
@@ -367,7 +384,21 @@ class ConfigService {
 
   /// SSDT 页面生成的 .aml 目录；手动生成 EFI 时作为 ACPI 源目录。
   String ssdtSourceDirectory = '';
-  String? utbMapPath;
+
+  String? _utbMapPath;
+
+  /// 已应用的 UTBMap.kext 路径；写入时同步持久化，重启后恢复。
+  String? get utbMapPath => _utbMapPath;
+
+  set utbMapPath(String? value) {
+    final normalized = (value ?? '').trim();
+    _utbMapPath = normalized.isEmpty ? null : normalized;
+    try {
+      SpUtil.putString(Constant.utbMapPath, _utbMapPath ?? '');
+    } catch (_) {
+      // 持久化失败不影响本次会话。
+    }
+  }
 
   ConfigModel get configModel => _configModel;
 
@@ -482,6 +513,22 @@ class ConfigService {
 
   bool hasKext(KernelKext kext) {
     return KextAccessor.containsKext(configModel, kext);
+  }
+
+  /// 是否已选择 UTBMap 文件（未生成也可以手动导入）。
+  bool get hasUtbMapPath => (utbMapPath ?? '').trim().isNotEmpty;
+
+  /// 是否完成 USB 定制：已选中 UTBMap，且 USBToolBox / UTBMap 均已加入内核。
+  ///
+  /// 生成 EFI 与「下一步」都以这里为准，避免各页面各自判断导致状态不一致。
+  bool isUsbCustomized([ConfigModel? model]) {
+    if (!hasUtbMapPath) return false;
+    final source = model ?? configModel;
+    return KextAccessor.hasBundlePath(
+          source,
+          ConfigKernel.USBToolBox.bundlePath,
+        ) &&
+        KextAccessor.hasBundlePath(source, ConfigKernel.UTBMap.bundlePath);
   }
 
   void addKexts(Iterable<KernelKext> kexts) {
