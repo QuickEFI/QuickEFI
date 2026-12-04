@@ -165,6 +165,11 @@ class UpdateHttp {
       final client = HttpClient()
         ..connectionTimeout = const Duration(seconds: 12)
         ..autoUncompress = false;
+      void closeOnCancel() {
+        client.close(force: true);
+      }
+
+      cancelToken?.addCancelListener(closeOnCancel);
       final part = File('${destination.path}.part');
       IOSink? sink;
       try {
@@ -213,6 +218,9 @@ class UpdateHttp {
       } on DownloadCancelledException {
         rethrow;
       } catch (error) {
+        if (cancelToken?.isCancelled ?? false) {
+          throw const DownloadCancelledException();
+        }
         errors.add('$url -> $error');
         // 证书校验失败时 Dart 自带的 BoringSSL 读不到系统根证书，
         // 换成系统 curl（Windows 走 Schannel）通常能通过企业代理/杀毒软件的根证书。
@@ -227,6 +235,7 @@ class UpdateHttp {
           return;
         }
       } finally {
+        cancelToken?.removeCancelListener(closeOnCancel);
         try {
           await sink?.close();
         } catch (_) {}
