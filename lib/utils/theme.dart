@@ -8,6 +8,7 @@ import 'package:quickefi/extension/color_extension.dart';
 import 'package:quickefi/utils/config/services/config_service.dart';
 import 'package:quickefi/utils/device_util.dart';
 import 'package:quickefi/utils/i18n.dart';
+import 'package:quickefi/utils/resource_defaults.dart';
 import 'package:sp_util/sp_util.dart';
 
 import 'constant.dart';
@@ -195,32 +196,43 @@ class AppTheme extends ChangeNotifier {
 
   bool get showOclpPage => oclpPageAvailable();
 
-  String get themeIndexUrl =>
-      SpUtil.getString(Constant.themeIndexUrl, defValue: '') ?? '';
+  String get themeIndexUrl {
+    final value = SpUtil.getString(Constant.themeIndexUrl, defValue: '') ?? '';
+    return value.trim().isEmpty ? ResourceDefaults.themeIndexUrl : value.trim();
+  }
 
   set themeIndexUrl(String value) {
     SpUtil.putString(Constant.themeIndexUrl, value.trim());
     notifyListeners();
   }
 
-  String get imageIndexUrl =>
-      SpUtil.getString(Constant.imageIndexUrl, defValue: '') ?? '';
+  String get imageIndexUrl {
+    final value = SpUtil.getString(Constant.imageIndexUrl, defValue: '') ?? '';
+    return value.trim().isEmpty ? ResourceDefaults.imageIndexUrl : value.trim();
+  }
 
   set imageIndexUrl(String value) {
     SpUtil.putString(Constant.imageIndexUrl, value.trim());
     notifyListeners();
   }
 
-  String get oclpIndexUrl =>
-      SpUtil.getString(Constant.oclpIndexUrl, defValue: '') ?? '';
+  String get oclpIndexUrl {
+    final value = SpUtil.getString(Constant.oclpIndexUrl, defValue: '') ?? '';
+    return value.trim().isEmpty ? ResourceDefaults.oclpIndexUrl : value.trim();
+  }
 
   set oclpIndexUrl(String value) {
     SpUtil.putString(Constant.oclpIndexUrl, value.trim());
     notifyListeners();
   }
 
-  String get githubProxyPrefix =>
-      SpUtil.getString(Constant.githubProxyPrefix, defValue: '') ?? '';
+  String get githubProxyPrefix {
+    final value =
+        SpUtil.getString(Constant.githubProxyPrefix, defValue: '') ?? '';
+    return value.trim().isEmpty
+        ? ResourceDefaults.githubProxyPrefix
+        : value.trim();
+  }
 
   set githubProxyPrefix(String value) {
     SpUtil.putString(Constant.githubProxyPrefix, value.trim());

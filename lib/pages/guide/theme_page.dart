@@ -103,10 +103,10 @@ class _ThemePageState extends State<ThemePage>
   Future<void> _loadMarket() async {
     if (_loadingMarket) return;
     final custom = context.read<AppTheme>().themeIndexUrl.trim();
-    final candidates = <String>[
+    final candidates = <String>{
       if (custom.isNotEmpty) custom,
-      if (custom.isEmpty) ...MacOsIndexService.themeMirrors,
-    ];
+      ...MacOsIndexService.themeMirrors,
+    }.toList();
     setState(() {
       _loadingMarket = true;
       _marketError = null;

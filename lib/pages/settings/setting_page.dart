@@ -19,6 +19,7 @@ import 'package:quickefi/utils/i18n.dart';
 import 'package:quickefi/utils/image/mac_os_index.dart';
 import 'package:quickefi/utils/mcp/mcp_server_service.dart';
 import 'package:quickefi/utils/remote/remote_index_service.dart';
+import 'package:quickefi/utils/resource_defaults.dart';
 import 'package:quickefi/utils/theme.dart';
 import 'package:sp_util/sp_util.dart';
 
@@ -218,7 +219,7 @@ class _SettingPageState extends State<SettingPage> {
     return [
       _UrlSourceCard(
         title: L10n.s('主题列表 URL'),
-        hint: 'https://example.com/themes.json',
+        hint: ResourceDefaults.themeIndexUrl,
         value: appTheme.themeIndexUrl,
         snippet: L10n.s('主题市场从这里读取列表；schema=1，themes[] 结构。'),
         onSave: (url) => appTheme.themeIndexUrl = url,
@@ -250,9 +251,9 @@ class _SettingPageState extends State<SettingPage> {
       ),
       _UrlSourceCard(
         title: L10n.s('OCLP 自定义索引 URL'),
-        hint: 'https://example.com/oclp.json',
+        hint: ResourceDefaults.oclpIndexUrl,
         value: appTheme.oclpIndexUrl,
-        snippet: L10n.s('可选。与 GitHub 发布列表合并显示，适合自建镜像或离线包。'),
+        snippet: L10n.s('默认读取资源站的 OCLP 索引；可替换为自建镜像或离线包地址。'),
         onSave: (url) => appTheme.oclpIndexUrl = url,
         onTest: (url) async {
           final body = await RemoteIndexService.fetchText(url);
@@ -264,9 +265,9 @@ class _SettingPageState extends State<SettingPage> {
       ),
       _UrlSourceCard(
         title: L10n.s('GitHub 加速前缀'),
-        hint: 'https://ghproxy.net/',
+        hint: ResourceDefaults.githubProxyPrefix,
         value: appTheme.githubProxyPrefix,
-        snippet: L10n.s('可选。填写后 OCLP / KDK 下载会优先拼接此前缀。'),
+        snippet: L10n.s('默认使用 ghproxy.net；可替换为其他加速前缀。'),
         onSave: (url) => appTheme.githubProxyPrefix = url,
         onTest: (url) async =>
             url.trim().isEmpty ? L10n.s('留空表示直连') : L10n.s('已记录前缀'),

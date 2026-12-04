@@ -261,9 +261,8 @@ class MacOsIndex {
         ..accent = raw['accent']?.toString() ?? ''
         ..legacyRecovery = raw['legacyRecovery'] == true
         ..online = MacOnlineSource.fromJson(raw);
-      for (final versionRaw
-          in (raw['versions'] as List<dynamic>? ?? const [])
-              .whereType<Map<String, dynamic>>()) {
+      for (final versionRaw in (raw['versions'] as List<dynamic>? ?? const [])
+          .whereType<Map<String, dynamic>>()) {
         final versionId = versionRaw['id']?.toString() ?? '';
         if (versionId.isEmpty) continue;
         final version = ensure(id).version(versionId);
@@ -527,6 +526,20 @@ class MacOsIndexService {
   static Future<MacOsIndex> load({String? url}) async {
     final custom = url?.trim() ?? '';
     if (custom.isNotEmpty) {
+      String? splitBase;
+      if (custom.endsWith('/data/releases.json')) {
+        splitBase = custom.substring(
+          0,
+          custom.length - '/data/releases.json'.length,
+        );
+      } else if (!custom.endsWith('.json')) {
+        splitBase = custom;
+      }
+      if (splitBase != null && splitBase.isNotEmpty) {
+        try {
+          return await fetchSplit(splitBase);
+        } catch (_) {}
+      }
       try {
         return await fetchRemote(custom);
       } catch (_) {}
