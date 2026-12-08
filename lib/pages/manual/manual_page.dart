@@ -241,13 +241,18 @@ class _ManualPageState extends State<ManualPage> {
           ],
         ),
         bottomNavigationBar: widget.headerBuilder != null
-            ? GuideStepBar(
-                summary: _buildStepSummary(context),
-                hint: '下一步到定制 SSDT',
-                onBack: widget.onPreviousStep,
-                backLabel: '上一步',
-                onNext: widget.onNextStep,
-                nextLabel: widget.nextStepLabel,
+            // 摘要读取的是控制器里的当前配置，必须随控制器通知一起重建，
+            // 否则在向导里改了平台/系统版本后底部仍显示旧值。
+            ? ListenableBuilder(
+                listenable: _controller,
+                builder: (context, _) => GuideStepBar(
+                  summary: _buildStepSummary(context),
+                  hint: '下一步到定制 SSDT',
+                  onBack: widget.onPreviousStep,
+                  backLabel: '上一步',
+                  onNext: widget.onNextStep,
+                  nextLabel: widget.nextStepLabel,
+                ),
               )
             : _ManualActionBar(
                 exporting: _exporting,
