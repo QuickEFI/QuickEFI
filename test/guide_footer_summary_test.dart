@@ -44,6 +44,11 @@ void main() {
       find.descendant(of: footer, matching: find.text('Sequoia 15')),
       findsOneWidget,
     );
+    // 首次进入向导就应有一个默认 SMBIOS，而不是等用户手动选择或切换页面。
+    expect(
+      find.descendant(of: footer, matching: find.textContaining('SMBIOS ')),
+      findsOneWidget,
+    );
 
     // 打开「安装 macOS 版本」下拉，选择 Tahoe 26。
     final versionDropdown = find.byWidgetPredicate(
