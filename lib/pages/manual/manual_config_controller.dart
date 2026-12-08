@@ -154,6 +154,7 @@ class ManualConfigController extends ChangeNotifier {
         _configService.ensureEfiDriverCatalog(),
         AppleALCResolver.initialize(),
       ]);
+      _ensureDefaultSmbios();
       _bumpAllVisible(notify: false);
       _guideSession?.onModelChanged();
     } finally {
@@ -172,6 +173,7 @@ class ManualConfigController extends ChangeNotifier {
       _editor.setConfigModel(model);
       _configService.normalizeRuntimeConfigModel();
       _configService.reapplyAdvancedOverrides();
+      _ensureDefaultSmbios();
       _bumpAllVisible(notify: false);
       _guideSession?.onModelChanged();
       return true;
@@ -336,6 +338,34 @@ class ManualConfigController extends ChangeNotifier {
         processorType: current.platformInfo.generic?.processorType ?? 0,
       );
     }
+    KextAccessor.applyCpuFriendRecommendation(current);
+  }
+
+  /// 首次进入/重置后，模型里的 SMBIOS 可能为空。
+  ///
+  /// 平台页会把首个候选项显示为已选，但不会写回模型；若不补上，
+  /// 底部摘要没有 SMBIOS，直接生成 EFI 也会缺少机型信息。
+  void _ensureDefaultSmbios() {
+    final current = _configService.configModel;
+    final existing = current.platformInfo.generic;
+    if (existing != null && existing.systemProductName.trim().isNotEmpty) {
+      return;
+    }
+
+    final platformEntry = Configs()
+        .configsRepository
+        .getPlatformModel(current.cpuType, current.platformType)
+        ?.platforms[current.platformCode];
+    final recommended = SMBIOSCompatibility.recommendForDarwinMajor(
+      platformEntry?.smbiosOptions ?? const [],
+      current.darwinMajorVersion,
+      current: existing,
+    );
+    if (recommended == null) return;
+
+    current.platformInfo.generic = recommended.copyWith(
+      processorType: existing?.processorType ?? 0,
+    );
     KextAccessor.applyCpuFriendRecommendation(current);
   }
 
