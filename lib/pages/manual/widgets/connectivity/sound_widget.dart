@@ -307,9 +307,15 @@ class _SoundWidgetState extends State<SoundWidget> {
 
   @override
   Widget build(BuildContext context) {
-    final soundChoices = [ConfigKernel.AppleALC, ConfigKernel.VoodooHDA];
+    final soundChoices = [
+      ConfigKernel.AppleALC,
+      ConfigKernel.VoodooHDA,
+      ConfigKernel.OpenHDA,
+    ];
     final isAppleALC =
         soundDriverType?.bundlePath == ConfigKernel.AppleALC.bundlePath;
+    final isOpenHDA =
+        soundDriverType?.bundlePath == ConfigKernel.OpenHDA.bundlePath;
     final supplements = <Widget>[
       if (isAppleALC && widget.isTahoeOrNewer)
         AppSwitchRow(
@@ -318,7 +324,7 @@ class _SoundWidgetState extends State<SoundWidget> {
           value: widget.simpleHdaEnabled,
           onChanged: widget.onSimpleHdaChanged,
         ),
-      if (widget.showTglDmic)
+      if (widget.showTglDmic && !isOpenHDA)
         AppSwitchRow(
           title: '内建麦克风（TGLDmic）',
           description: 'Intel 10/11 代笔记本内置数字麦克风；自动添加 -tgldmiclilu，需 Lilu 与 AppleALC',
@@ -333,17 +339,24 @@ class _SoundWidgetState extends State<SoundWidget> {
       children: [
         AppDropdownRow<KernelKext>(
           title: '声卡驱动',
-          description: 'AppleALC 仿冒内置声卡；VoodooHDA 万能声卡仅引导加载',
+          description: 'AppleALC 仿冒内置声卡；VoodooHDA 万能声卡仅引导加载；OpenHDA 为 Tahoe 原生替代方案',
           info: 'AppleALC：仿冒内置声卡，优先选择，需要匹配的 ALC 布局 ID。\n'
               'VoodooHDA：万能声卡，仅引导加载；Big Sur 11.2.3 以下可直接使用，'
-              '更高版本需注入系统内核扩展。',
+              '更高版本需注入系统内核扩展。\n'
+              'OpenHDA：纯 IOAudioFamily 通用 HD Audio 驱动，仅适用于 macOS 26 (Tahoe) x86_64，'
+              '无需 Lilu/AppleALC，与 AppleALC/VoodooHDA/SimpleHDA/TGLDmic 互斥。',
           hint: '不添加',
           value: soundDriverType,
           items: soundChoices,
-          labelBuilder: (kext) =>
-              kext.bundlePath == ConfigKernel.AppleALC.bundlePath
-                  ? 'AppleALC（仿冒内置声卡）'
-                  : 'VoodooHDA（万能声卡）',
+          labelBuilder: (kext) {
+            if (kext.bundlePath == ConfigKernel.AppleALC.bundlePath) {
+              return 'AppleALC（仿冒内置声卡）';
+            }
+            if (kext.bundlePath == ConfigKernel.OpenHDA.bundlePath) {
+              return 'OpenHDA（通用 HD Audio，Tahoe）';
+            }
+            return 'VoodooHDA（万能声卡）';
+          },
           onChanged: (kext) {
             setState(() => soundDriverType = kext);
             _emitChanged();

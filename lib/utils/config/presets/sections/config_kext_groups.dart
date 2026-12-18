@@ -210,6 +210,92 @@ class ConfigKextGroups {
     wtlWireless,
   ];
 
+  static final airlinkIntel = KextGroup(
+    id: 'airlink_intel',
+    title: 'AirLink (Intel Wi-Fi + 隔空投送)',
+    description:
+        '面向 macOS 15/26 的原生 Wi-Fi + AWDL/AirDrop 驱动组合,包含 AirLinkCore 核心协议栈与 IntelAirLink 硬件驱动.支持 AX200/AX201/AX210/AX211/BE200/BE201 等,需禁用 itlwm/AirportItlwm 等其他 Wi-Fi 驱动',
+    kexts: [
+      ConfigKernel.AirLinkCore,
+      ConfigKernel.IntelAirLink,
+    ],
+  );
+
+  static final airlinkMtk = KextGroup(
+    id: 'airlink_mtk',
+    title: 'AirLink (MediaTek Wi-Fi + 隔空投送)',
+    description:
+        '面向 macOS 15/26 的原生 Wi-Fi + AWDL/AirDrop 驱动组合,包含 AirLinkCore 核心协议栈与 MT76AirLink 硬件驱动.支持 MT7922/RZ616、MT7902、MT7921、MT7925、MT7927 等,需禁用 itlwm/AirportItlwm/WTLWireless 等其他 Wi-Fi 驱动',
+    kexts: [
+      ConfigKernel.AirLinkCore,
+      ConfigKernel.MT76AirLink,
+    ],
+  );
+
+  static final airlinkRtl = KextGroup(
+    id: 'airlink_rtl',
+    title: 'AirLink (Realtek Wi-Fi + 隔空投送)',
+    description:
+        '面向 macOS 15/26 的原生 Wi-Fi + AWDL/AirDrop 驱动组合,包含 AirLinkCore 核心协议栈与 RTLAirLink 硬件驱动.支持 RTL8821CE/8822BE/CE、RTL8851BE、RTL8852AE/BE/CE、RTL8922AE 等,需禁用 itlwm/AirportItlwm 等其他 Wi-Fi 驱动',
+    kexts: [
+      ConfigKernel.AirLinkCore,
+      ConfigKernel.RTLAirLink,
+    ],
+  );
+
+  static final airlinkGroups = [
+    airlinkIntel,
+    airlinkMtk,
+    airlinkRtl,
+  ];
+
+  static final elanI2c = KextGroup(
+    id: 'elan_i2c',
+    title: 'ElanI2C (原生 ELAN I2C 触控板)',
+    description:
+        '单 Kext 原生 ELAN I2C 触控板驱动,零 SSDT 探测并内置 Intel 6-14 代 PCH I2C/GPIO 支持,无需 VoodooI2C/VoodooInput/VoodooGPIO;与 VoodooI2C 系列互斥',
+    kexts: [
+      ConfigKernel.ElanI2C,
+    ],
+  );
+
+  static final bluetoothConflictKexts = [
+    ConfigKernel.BlueToolFixup,
+    ConfigKernel.ARallBluetooth,
+    ConfigKernel.MTKallBluetooth,
+    ConfigKernel.IntelBluetoothInjector,
+    ConfigKernel.IntelBluetoothFirmware,
+    ConfigKernel.IntelBTPatcher,
+    ConfigKernel.BrcmBluetoothInjector,
+    ConfigKernel.BrcmBluetoothInjectorLegacy,
+    ConfigKernel.BrcmFirmwareData,
+    ConfigKernel.BrcmPatchRAM,
+    ConfigKernel.BrcmPatchRAM2,
+    ConfigKernel.BrcmPatchRAM3,
+    ConfigKernel.Ath3kBT,
+    ConfigKernel.Ath3kBTInjector,
+  ];
+
+  static final audioDriverKexts = [
+    ConfigKernel.AppleALC,
+    ConfigKernel.VoodooHDA,
+    ConfigKernel.OpenHDA,
+    ConfigKernel.SimpleHDA,
+    ConfigKernel.TGLDmic,
+  ];
+
+  static final ahciDriverKexts = [
+    ConfigKernel.HTPGSATADriver,
+    ConfigKernel.SATAUnsupported,
+    ConfigKernel.CtlnaAHCIPort,
+  ];
+
+  static final airlinkHardwareKexts = [
+    ConfigKernel.IntelAirLink,
+    ConfigKernel.MT76AirLink,
+    ConfigKernel.RTLAirLink,
+  ];
+
   static final brcm94360 = KextGroup(
     id: 'brcm94360',
     title: '博通BCM94360免驱系列',
@@ -306,6 +392,7 @@ class ConfigKextGroups {
     voodooPs2ControllerWithRmi,
     voodooPs2ControllerWithRmiI2c,
     bigSurface,
+    elanI2c,
   ];
 
   static final brcmWifiGroups = [
@@ -328,6 +415,7 @@ class ConfigKextGroups {
     ...touchPadGroups,
     ...brcmWifiGroups,
     ...mediatekWifiGroups,
+    ...airlinkGroups,
     atherosWifiLegacySupport,
     atherosWifiModernSupport,
   ];

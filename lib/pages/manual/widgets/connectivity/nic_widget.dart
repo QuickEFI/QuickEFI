@@ -24,6 +24,7 @@ class NicWidget extends StatefulWidget {
     ConfigKernel.IntelMausi,
     ConfigKernel.LucyRTL8125Ethernet,
     ConfigKernel.RTL812xLucy,
+    ConfigKernel.RTLWireDriver,
     ConfigKernel.SmallTreeIntel82576,
     ConfigKernel.IntelLucy,
   ];

@@ -64,9 +64,11 @@ class _AMDGPUState extends State<AMDGPU> {
         );
       }
 
-      return ListView(
+      return SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(4, 0, 4, 16),
-        children: [
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
           for (var i = 0; i < _bootArgOptions.length; i++) ...[
             if (i > 0)
               Divider(height: 1, color: AppPalette.of(context).hairline),
@@ -136,7 +138,8 @@ class _AMDGPUState extends State<AMDGPU> {
               ],
             ),
           ),
-        ],
+          ],
+        ),
       );
     });
   }

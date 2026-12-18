@@ -23,7 +23,13 @@ class AppInfo {
     return _completer!.future;
   }
 
-  static Future<String> get version async => (await _getPackageInfo()).version;
+  static Future<String> get version async {
+    final raw = (await _getPackageInfo()).version.trim();
+    // pubspec 的 version 必须是三段式（如 6.0.0），展示时去掉末尾的 .0。
+    final match = RegExp(r'^(\d+)\.(\d+)\.0$').firstMatch(raw);
+    if (match == null) return raw;
+    return '${match.group(1)}.${match.group(2)}';
+  }
   static Future<String> get buildNumber async =>
       (await _getPackageInfo()).buildNumber;
   static Future<String> get appName async => (await _getPackageInfo()).appName;

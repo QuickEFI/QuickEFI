@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:quickefi/pages/manual/manual_config_controller.dart';
+import 'package:quickefi/pages/manual/widgets/connectivity/bluetooth_widget.dart';
 import 'package:quickefi/pages/manual/widgets/connectivity/nic_widget.dart';
 import 'package:quickefi/pages/manual/widgets/connectivity/sound_widget.dart';
 import 'package:quickefi/pages/manual/widgets/connectivity/usb_widget.dart';
 import 'package:quickefi/pages/manual/widgets/connectivity/wifi_card.dart';
 import 'package:quickefi/utils/config/config_model.dart';
 import 'package:quickefi/utils/config/models/kernel/kernel_kext.dart';
+import 'package:quickefi/utils/config/presets/sections/config_kext_groups.dart';
 import 'package:quickefi/utils/config/presets/sections/config_kernel.dart';
 
 /// 声卡：驱动、ALC 布局 ID 与 IRQ 修复。
@@ -25,6 +27,7 @@ class SoundSectionView extends StatelessWidget {
         final audioKext = [
           ConfigKernel.AppleALC,
           ConfigKernel.VoodooHDA,
+          ConfigKernel.OpenHDA,
         ].firstWhere(
           selectedKexts.contains,
           orElse: () => KernelKext(),
@@ -129,6 +132,18 @@ class WifiSectionView extends StatelessWidget {
               editor.updateBluetoothNvramOption(value);
             });
           },
+          onBluetoothKextsChanged: (kexts) {
+            controller.updateConnectivity((editor) {
+              if (kexts.isEmpty) {
+                editor.removeKexts(BluetoothWidget.kextChoices);
+              } else {
+                editor.replaceKexts(
+                  ConfigKextGroups.bluetoothConflictKexts,
+                  kexts,
+                );
+              }
+            });
+          },
         );
       },
     );
@@ -160,6 +175,12 @@ class UsbSectionView extends StatelessWidget {
           usbDriverType: usbDriverType,
           uefiQuirks: model.uefi.uefiQuirks,
           utbMapPath: controller.configService.utbMapPath,
+          openUsb4Selected: selectedKexts.contains(ConfigKernel.OpenUSB4),
+          onOpenUsb4Changed: (enabled) {
+            controller.updateConnectivity((editor) {
+              editor.setOpenUsb4Enabled(enabled);
+            });
+          },
           onUTBMapPathChanged: (utbMapPath) {
             controller.updateConnectivity((editor) {
               editor.setUtbMapPath(utbMapPath);

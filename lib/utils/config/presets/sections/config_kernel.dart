@@ -1598,6 +1598,219 @@ class ConfigKernel {
     maxKernel: '',
   );
 
+  static KernelKext OpenUSB4 = KernelKext(
+    bundlePath: 'OpenUSB4.kext',
+    executablePath: 'Contents/MacOS/OpenUSB4',
+    plistPath: 'Contents/Info.plist',
+    minKernel: '24.5.0',
+    maxKernel: '',
+    name: 'OpenUSB4',
+    url: 'https://github.com/yuanshuai2017/OpenUSB4',
+    function:
+        'Intel 11 代至酷睿 Ultra 2/3 代集成雷电 4 / USB4 控制器的原生 macOS 软件连接管理器驱动(原 LNLUSB4),支持 40Gbps 双通道、外置 USB4 NVMe 与 S0ix 睡眠唤醒',
+    note: [
+      '仅适用于 macOS 15.5 (Sequoia) 及以上系统,支持 Alder Lake / Raptor Lake / Meteor Lake / Lunar Lake / Arrow Lake / Panther Lake 等平台',
+      '主动排除 10 代 Ice Lake(8086:8a17/8a0d),避免与苹果原生 IOThunderboltFamily 冲突',
+      '无需修改 DSDT/SSDT,直接由 OpenCore 注入;紧急排障可在 boot-args 添加 -openusb4_off',
+      '从旧版 LNLUSB4.kext 升级时请删除旧驱动并改用 OpenUSB4.kext 条目'
+    ],
+  );
+
+  static KernelKext AirLinkCore = KernelKext(
+    bundlePath: 'AirLinkCore.kext',
+    executablePath: 'Contents/MacOS/AirLinkCore',
+    plistPath: 'Contents/Info.plist',
+    minKernel: '24.0.0',
+    maxKernel: '',
+    name: 'AirLinkCore',
+    url: 'https://github.com/angus666888/MacosWifi-AirLink',
+    function:
+        'AirLink 原生 Wi-Fi + 隔空投送(AWDL/AirDrop)核心协议栈,所有 AirLink 网卡必装',
+    note: [
+      '必须搭配 IntelAirLink / MT76AirLink / RTLAirLink 三者之一使用,请不要混用不同品牌的硬件驱动',
+      '仅支持 macOS 15 (Sequoia) 与 macOS 26 (Tahoe),内嵌 AirLinkStack15/AirLinkStack26 自动按系统版本切换',
+      '请先禁用或移除 itlwm、AirportItlwm、SimpleBCM、WTLWireless 等其他同类 Wi-Fi 驱动,避免驱动抢占',
+      '替换或升级 kext 时不要直接覆盖,请先删除旧版并清空废纸篓后再复制新版'
+    ],
+  );
+
+  static KernelKext IntelAirLink = KernelKext(
+    bundlePath: 'IntelAirLink.kext',
+    executablePath: 'Contents/MacOS/IntelAirLink',
+    plistPath: 'Contents/Info.plist',
+    minKernel: '24.0.0',
+    maxKernel: '',
+    name: 'IntelAirLink',
+    url: 'https://github.com/angus666888/MacosWifi-AirLink',
+    function:
+        'AirLink 的 Intel 无线网卡硬件驱动,支持 AX200 / AX201 / AX210 / AX211 / BE200 / BE201 等型号',
+    note: [
+      '必须与 AirLinkCore.kext 一起使用,加载顺序为 AirLinkCore → IntelAirLink',
+      '支持 macOS 15 (Sequoia) 与 macOS 26 (Tahoe),原生 Wi-Fi 菜单与隔空投送',
+      '不要与 itlwm / AirportItlwm / WTLWireless 等其他 Wi-Fi 驱动同时启用'
+    ],
+  );
+
+  static KernelKext MT76AirLink = KernelKext(
+    bundlePath: 'MT76AirLink.kext',
+    executablePath: 'Contents/MacOS/MT76AirLink',
+    plistPath: 'Contents/Info.plist',
+    minKernel: '24.0.0',
+    maxKernel: '',
+    name: 'MT76AirLink',
+    url: 'https://github.com/angus666888/MacosWifi-AirLink',
+    function:
+        'AirLink 的 MediaTek 无线网卡硬件驱动,支持 MT7922 / RZ616 / MT7902 / MT7921 / MT7925 / MT7927 等型号',
+    note: [
+      '必须与 AirLinkCore.kext 一起使用,加载顺序为 AirLinkCore → MT76AirLink',
+      'MT7922 与 MT7902 已实机验证 Wi-Fi 与双向隔空投送;MT7922 (14c3:7922) 可能被系统 Sunrise 驱动抢占',
+      '不要与 itlwm / AirportItlwm / WTLWireless 等其他 Wi-Fi 驱动同时启用'
+    ],
+  );
+
+  static KernelKext RTLAirLink = KernelKext(
+    bundlePath: 'RTLAirLink.kext',
+    executablePath: 'Contents/MacOS/RTLAirLink',
+    plistPath: 'Contents/Info.plist',
+    minKernel: '24.0.0',
+    maxKernel: '',
+    name: 'RTLAirLink',
+    url: 'https://github.com/angus666888/MacosWifi-AirLink',
+    function:
+        'AirLink 的 Realtek 无线网卡硬件驱动,支持 RTL8821CE / RTL8822BE / CE / RTL8851BE / RTL8852AE / BE / CE / RTL8922AE 等型号',
+    note: [
+      '必须与 AirLinkCore.kext 一起使用,加载顺序为 AirLinkCore → RTLAirLink',
+      '支持 macOS 15 (Sequoia) 与 macOS 26 (Tahoe),原生 Wi-Fi 菜单与隔空投送',
+      '不要与 itlwm / AirportItlwm / WTLWireless 等其他 Wi-Fi 驱动同时启用'
+    ],
+  );
+
+  static KernelKext RTLWireDriver = KernelKext(
+    bundlePath: 'RTLWireDriver.kext',
+    executablePath: 'Contents/MacOS/RTLWireDriver',
+    plistPath: 'Contents/Info.plist',
+    minKernel: '',
+    maxKernel: '',
+    name: 'RTLWireDriver',
+    url: 'https://github.com/angus666888/RTLWireDriver',
+    function:
+        '零第三方依赖的 Realtek PCIe 有线网卡驱动(参考 Linux r8169 重构),支持 100M/1G/2.5G/5G,重点优化 PCIe ASPM 省电与休眠唤醒',
+    note: [
+      '支持 RTL8101E~8107E、RTL8111/8168、RTL8125A/B、RTL8126A 及对应 Killer E2600/E3000/E5000',
+      '面向 macOS 26 (Tahoe),兼容 macOS 12/13+ x86_64;原生 AppleVTD 安全 DMA',
+      '请务必禁用其他 Realtek 网卡驱动(RealtekRTL8111、LucyRTL8125Ethernet、RTL812xLucy、RealtekRTL8100 等),避免 PCI 设备抢占',
+      '支持 boot-args 调优: rtlwire_aspm=0|1、rtlwire_msi=0|1、rtlwire_debug=0|1 等'
+    ],
+  );
+
+  static KernelKext ARallBluetooth = KernelKext(
+    bundlePath: 'ARallBluetooth.kext',
+    executablePath: 'Contents/MacOS/ARallBluetooth',
+    plistPath: 'Contents/Info.plist',
+    minKernel: '22.0.0',
+    maxKernel: '',
+    name: 'ARallBluetooth',
+    url: 'https://github.com/angus666888/ARallBluetooth',
+    function:
+        'AR 系列(Intel 全系)蓝牙驱动,基于 MT7922BLT 扩展并仿冒 Broadcom 方案',
+    note: [
+      '仅支持 macOS 13 (Ventura) 及以上系统;当前尚未全面测试,可提交日志反馈',
+      '与 IntelBluetoothFirmware / BlueToolFixup / Brcm 蓝牙等传统方案互斥,请只保留一种蓝牙驱动',
+      '蓝牙走 USB 通道,若驱动正常但不工作请确保 USB 定制正确',
+      '不要与 MTKallBluetooth 同时启用'
+    ],
+  );
+
+  static KernelKext MTKallBluetooth = KernelKext(
+    bundlePath: 'MTKallBluetooth.kext',
+    executablePath: 'Contents/MacOS/MTKallBluetooth',
+    plistPath: 'Contents/Info.plist',
+    minKernel: '22.0.0',
+    maxKernel: '',
+    name: 'MTKallBluetooth',
+    url: 'https://github.com/angus666888/MTKallBluetooth',
+    function:
+        'MediaTek MTK 全系列蓝牙驱动,基于 MT7922Bluetooth 扩展,适配范围更广',
+    note: [
+      '仅支持 macOS 13 (Ventura) 及以上系统;目前仅在 MT7922 上实测',
+      '与 IntelBluetoothFirmware / BlueToolFixup / Brcm 蓝牙等传统方案互斥,请只保留一种蓝牙驱动',
+      '与 WTLWireless 的蓝牙方案二选一;若仅使用 Wi-Fi 请勿同时启用本驱动',
+      '不要与 ARallBluetooth 同时启用'
+    ],
+  );
+
+  static KernelKext OpenHDA = KernelKext(
+    bundlePath: 'OpenHDA.kext',
+    executablePath: 'Contents/MacOS/OpenHDA',
+    plistPath: 'Contents/Info.plist',
+    minKernel: '25.0.0',
+    maxKernel: '',
+    name: 'OpenHDA',
+    url: 'https://github.com/angus666888/OpenHDA-Universal',
+    function:
+        '纯 IOAudioFamily 单 kext 通用 HD Audio 驱动,无需 Lilu/AppleALC,零配置自动路由并支持双输出/热插拔',
+    note: [
+      '仅适用于 macOS 26 (Tahoe) x86_64(Info.plist 最低系统要求 26.5),完整保留 SIP 且不影响 AppleUSBAudio',
+      '与 AppleALC / VoodooHDA / SimpleHDA / TGLDmic 互斥,请只保留一种声卡驱动',
+      '默认按 Intel HDA 1.0 规范免配置自动扫描;支持通过 alcid= 指定布局或 openhda_generic=1 绕过内置配置',
+      '可与 OpenDolby.kext 配合使用,无需 Root Patch 或修改系统分区'
+    ],
+  );
+
+  static KernelKext HTPGSATADriver = KernelKext(
+    bundlePath: 'HTPGSATADriver.kext',
+    executablePath: 'Contents/MacOS/HTPGSATADriver',
+    plistPath: 'Contents/Info.plist',
+    minKernel: '20.5.0',
+    maxKernel: '',
+    name: 'HTPGSATADriver',
+    url: 'https://github.com/angus666888/HTPGSATADriver',
+    function:
+        '纯 AHCI 1.3.1 热插拔 SATA/eSATA 驱动与能源管理方案,不依赖 IOAHCIFamily,解决原生驱动热插拔卡死与功耗问题',
+    note: [
+      '支持 macOS 11.5 (Big Sur) 至 macOS 26 (Tahoe);支持 Intel PCH 与第三方 PCIe SATA/eSATA 控制器',
+      '与 CtlnaAHCIPort / SATA-unsupported 等 AHCI 注入驱动互斥,请先禁用',
+      '支持原生 PCIe ASPM、HIPM/DIPM、DevSlp 与 D3hot 断电;可通过 htpgsata on/off 命令行按需开关',
+      '紧急回退参数: boot-args 添加 -htpgsataoff'
+    ],
+  );
+
+  static KernelKext ElanI2C = KernelKext(
+    bundlePath: 'ElanI2C.kext',
+    executablePath: 'Contents/MacOS/ElanI2C',
+    plistPath: 'Contents/Info.plist',
+    minKernel: '19.0.0',
+    maxKernel: '',
+    name: 'ElanI2C',
+    url: 'https://github.com/angus666888/ElanI2C',
+    function:
+        '单 Kext 原生 ELAN I2C 触控板驱动,零 SSDT 探测并内置 Intel 6-14 代 PCH I2C 时序与 GPIO 硬件中断,直接对接原生多指手势',
+    note: [
+      '支持 macOS 10.15 (Catalina) 至 macOS 26 (Tahoe) x86_64,支持 ELAN PTP 与旧款 Native I2C 协议',
+      '无需 Lilu、VoodooInput、VoodooGPIO;与 VoodooI2C / VoodooRMI 等触控板驱动互斥,请只保留一种',
+      '内置多代 Intel PCH I2C/GPIO 支持,多数机型无需 SSDT-I2C0/DTPD 即可工作;异常时可尝试启动参数 -elanlegacyhid',
+      '仅适用于 ELAN 触控板,其他品牌触控板请改用 VoodooI2C 系列'
+    ],
+  );
+
+  static KernelKext PCIeASPMWakeFix = KernelKext(
+    bundlePath: 'PCIeASPMWakeFix.kext',
+    executablePath: 'Contents/MacOS/PCIeASPMWakeFix',
+    plistPath: 'Contents/Info.plist',
+    minKernel: '20.0.0',
+    maxKernel: '',
+    name: 'PCIeASPMWakeFix',
+    url: 'https://github.com/angus666888/PCIeASPMWakeFix',
+    function:
+        'Lilu 内核插件,修复开启 BIOS Native ASPM 或使用第三方 NVMe 时 S3 睡眠唤醒 PCIe 链路掉线导致的 IONVMeController 崩溃黑屏',
+    note: [
+      '需要 Lilu,加载顺序为 Lilu → PCIeASPMWakeFix;可与 NVMeFix.kext 共存(分别处理链路层与协议层)',
+      '仅接管内置 NVMe(PCI 类码 0x010802)及其上游根端口;这些设备请移除 pci-aspm-default,由本插件统一恢复纯 L1',
+      '支持 macOS 11 (Big Sur) 至 macOS 26+;排障可用 -pcieaspmoff 禁用,pcieaspm_mode=0|1|2|3 覆盖恢复模式',
+      '建议配合 pmset: hibernatemode 0、powernap 0、proximitywake 0 以获得稳定 S3 睡眠'
+    ],
+  );
+
   static List<KernelKext> lanKernelKexts = [
     RealtekRTL8100,
     AppleIntelE1000e,
@@ -1612,6 +1825,7 @@ class ConfigKernel {
     LucyRTL8125Ethernet,
     RTL812xLucy,
     SmallTreeIntel82576,
+    RTLWireDriver,
     IntelLucy
   ];
 
@@ -1640,6 +1854,7 @@ class ConfigKernel {
     NootRX,
     AppleALC,
     SimpleHDA,
+    OpenHDA,
     TGLDmic,
     VoodooHDA,
     AppleMCEReporterDisabler,
@@ -1653,11 +1868,13 @@ class ConfigKernel {
     AppleIntelPIIXATA,
     SATAUnsupported,
     CtlnaAHCIPort,
+    HTPGSATADriver,
     IntelMKLFixup,
     telemetrap,
     CryptexFixup,
     NoAVXFSCompressionTypeZlibAVXpel,
     NVMeFix,
+    PCIeASPMWakeFix,
     AMFIPass,
     Innie,
     FeatureUnlock,
@@ -1686,11 +1903,13 @@ class ConfigKernel {
     LucyRTL8125Ethernet,
     RTL812xLucy,
     SmallTreeIntel82576,
+    RTLWireDriver,
     IntelLucy,
     NoTouchID,
     NullCPUPowerManagement,
     GenericUSBXHCI,
     XLNCUSBFix,
+    OpenUSB4,
     USBInjectAll,
     USBToolBox,
     UTBMap,
@@ -1727,11 +1946,17 @@ class ConfigKernel {
     AirportItlwm_Catalina,
     AirportItlwm_Mojave,
     AirportItlwm_HighSierra,
+    AirLinkCore,
+    IntelAirLink,
+    MT76AirLink,
+    RTLAirLink,
     WTLWireless,
     WTLWirelessNative,
     WTLWirelessBt,
     LegionBtFix,
     BlueToolFixup,
+    ARallBluetooth,
+    MTKallBluetooth,
     IntelBluetoothInjector,
     IntelBluetoothFirmware,
     IntelBTPatcher,
@@ -1762,6 +1987,7 @@ class ConfigKernel {
     VoodooI2CVoodooGPIO,
     VoodooRMI,
     VoodooRMIVoodooInput,
+    ElanI2C,
     VoodooI2C,
     VoodooRMIRMII2C,
     VoodooSMBus,

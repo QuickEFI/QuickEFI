@@ -1,5 +1,6 @@
 import 'package:provider/provider.dart';
 import 'package:quickefi/utils/config/models/kernel/kext_group.dart';
+import 'package:quickefi/utils/config/models/kernel/kernel_kext.dart';
 import 'package:quickefi/utils/config/presets/sections/config_kext_groups.dart';
 import 'package:quickefi/utils/config/presets/sections/config_kernel.dart';
 import 'package:quickefi/utils/config/services/config_option_provider.dart';
@@ -49,10 +50,17 @@ class _OptionalKextWidgetState extends State<OptionalKextWidget>
         ],
       ),
       _KextCategory(
+        name: '声卡',
+        options: [
+          KextGroup.single(ConfigKernel.OpenHDA),
+        ],
+      ),
+      _KextCategory(
         name: '睡眠',
         options: [
           KextGroup.single(ConfigKernel.HibernationFixup),
           KextGroup.single(ConfigKernel.RTCMemoryFixup),
+          KextGroup.single(ConfigKernel.PCIeASPMWakeFix),
         ],
       ),
       _KextCategory(
@@ -62,6 +70,7 @@ class _OptionalKextWidgetState extends State<OptionalKextWidget>
           KextGroup.single(ConfigKernel.Innie),
           KextGroup.single(ConfigKernel.SATAUnsupported),
           KextGroup.single(ConfigKernel.CtlnaAHCIPort),
+          KextGroup.single(ConfigKernel.HTPGSATADriver),
         ],
       ),
       _KextCategory(
@@ -86,12 +95,27 @@ class _OptionalKextWidgetState extends State<OptionalKextWidget>
       _KextCategory(
         name: 'USB相关',
         options: [
+          KextGroup.single(ConfigKernel.OpenUSB4),
           KextGroup.single(ConfigKernel.XHCIUnsupported),
           KextGroup.single(ConfigKernel.GenericUSBXHCI),
           KextGroup.single(ConfigKernel.XLNCUSBFix),
           KextGroup.single(ConfigKernel.DummyUSBEHCIPCI),
           KextGroup.single(ConfigKernel.DummyUSBXHCIPCI),
           KextGroup.single(ConfigKernel.HoRNDIS),
+        ],
+      ),
+      _KextCategory(
+        name: '蓝牙',
+        singleSelect: true,
+        options: [
+          KextGroup.single(ConfigKernel.ARallBluetooth),
+          KextGroup.single(ConfigKernel.MTKallBluetooth),
+        ],
+      ),
+      _KextCategory(
+        name: '触控板',
+        options: [
+          ConfigKextGroups.elanI2c,
         ],
       ),
       _KextCategory(
@@ -136,10 +160,43 @@ class _OptionalKextWidgetState extends State<OptionalKextWidget>
           KextGroup.selectedByAny(category.options, provider.selectedKexts),
       labelBuilder: _groupShortLabel,
       onChanged: (List<KextGroup> value) {
-        provider.updateKexts(
-          KextGroup.expand(category.options),
-          KextGroup.expand(value),
-        );
+        var normalized = value;
+        if (category.singleSelect && value.length > 1) {
+          final previousGroups = KextGroup.selectedByAny(
+            category.options,
+            provider.selectedKexts,
+          ).toSet();
+          final newlySelected = value
+              .where((group) => !previousGroups.contains(group))
+              .toList();
+          normalized = [
+            newlySelected.isEmpty ? value.last : newlySelected.last,
+          ];
+        }
+        final selectedKexts = KextGroup.expand(normalized);
+        final beforePaths =
+            provider.selectedKexts.map((kext) => kext.bundlePath).toSet();
+        final addedPaths = selectedKexts
+            .map((kext) => kext.bundlePath)
+            .where((path) => !beforePaths.contains(path))
+            .toSet();
+        final removable = <KernelKext>[
+          ...KextGroup.expand(category.options),
+        ];
+        if (addedPaths.contains(ConfigKernel.OpenHDA.bundlePath)) {
+          removable.addAll(ConfigKextGroups.audioDriverKexts);
+        }
+        if (addedPaths.contains(ConfigKernel.ARallBluetooth.bundlePath) ||
+            addedPaths.contains(ConfigKernel.MTKallBluetooth.bundlePath)) {
+          removable.addAll(ConfigKextGroups.bluetoothConflictKexts);
+        }
+        if (addedPaths.contains(ConfigKernel.HTPGSATADriver.bundlePath)) {
+          removable.addAll(ConfigKextGroups.ahciDriverKexts);
+        }
+        if (addedPaths.contains(ConfigKernel.ElanI2C.bundlePath)) {
+          removable.addAll(KextGroup.expand(ConfigKextGroups.touchPadGroups));
+        }
+        provider.updateKexts(removable, selectedKexts);
       },
     );
   }
@@ -166,10 +223,12 @@ class _KextCategory {
   const _KextCategory({
     required this.name,
     required this.options,
+    this.singleSelect = false,
   });
 
   final String name;
   final List<KextGroup> options;
+  final bool singleSelect;
 }
 
 String _groupShortLabel(KextGroup group) {

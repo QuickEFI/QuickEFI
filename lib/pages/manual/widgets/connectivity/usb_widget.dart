@@ -19,6 +19,8 @@ class USBWidget extends StatefulWidget {
   final KernelKext? usbDriverType;
   final UefiQuirks? uefiQuirks;
   final String? utbMapPath;
+  final bool openUsb4Selected;
+  final ValueChanged<bool>? onOpenUsb4Changed;
   static final choices = [ConfigKernel.USBInjectAll, ConfigKernel.USBToolBox];
 
   const USBWidget({
@@ -29,6 +31,8 @@ class USBWidget extends StatefulWidget {
     this.usbDriverType,
     this.uefiQuirks,
     this.utbMapPath,
+    this.openUsb4Selected = false,
+    this.onOpenUsb4Changed,
   });
 
   @override
@@ -39,6 +43,15 @@ class _USBWidgetState extends State<USBWidget> {
   late KernelKext? usbDriverType = widget.usbDriverType;
   late UefiQuirks uefiQuirks = widget.uefiQuirks ?? UefiQuirks();
   late String? utbMapPath = widget.utbMapPath;
+  late bool openUsb4Selected = widget.openUsb4Selected;
+
+  @override
+  void didUpdateWidget(covariant USBWidget oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.openUsb4Selected != widget.openUsb4Selected) {
+      openUsb4Selected = widget.openUsb4Selected;
+    }
+  }
 
   Future<void> _pickUtbMap() async {
     final initialDirectory = _defaultUtbOutput();
@@ -115,8 +128,26 @@ class _USBWidgetState extends State<USBWidget> {
           const SizedBox(height: AppSpacing.md),
           _buildUsbMappingPanel(context),
         ],
+        _buildOpenUsb4Row(context),
         _buildReleaseOwnershipRow(context),
       ],
+    );
+  }
+
+  Widget _buildOpenUsb4Row(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpacing.sm),
+      child: AppSwitchRow(
+        title: 'OpenUSB4（雷电 4 / USB4）',
+        description: 'Intel 11 代至酷睿 Ultra 2/3 代集成雷电 4 / USB4 控制器的原生 SW CM 驱动；'
+            '仅 macOS 15.5 及以上，可与系统原生 IOThunderboltFamily 共存。',
+        info: ConfigKernel.OpenUSB4.note.join('\n'),
+        value: openUsb4Selected,
+        onChanged: (value) {
+          setState(() => openUsb4Selected = value);
+          widget.onOpenUsb4Changed?.call(value);
+        },
+      ),
     );
   }
 

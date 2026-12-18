@@ -9,6 +9,7 @@ import 'package:quickefi/utils/app_design.dart';
 import 'package:quickefi/utils/config/advanced/advanced_config_document.dart';
 import 'package:quickefi/utils/config/advanced/advanced_config_labels.dart';
 import 'package:quickefi/utils/config/models/kernel/kernel_emulate.dart';
+import 'package:quickefi/utils/config/models/kernel/kernel_kext.dart';
 import 'package:quickefi/utils/config/models/nvram/nvram_add_item.dart';
 import 'package:quickefi/utils/config/models/platform_info/pi_generic.dart';
 import 'package:quickefi/utils/config/presets/patches/acpi_patch.dart';
@@ -516,6 +517,41 @@ class _AdvancedConfigViewState extends State<AdvancedConfigView>
     final value = await _pickQuick('快速添加', entries);
     if (value == null) return;
     _doc.addItemValue(path, value);
+  }
+
+  /// 内置 KEXT 选择器：从当前软件自带的 Kext 中挑选并加入 Kernel -> Add。
+  Future<void> _pickBuiltinKexts(List<Object> path) async {
+    final existing = <String>{};
+    final current = _doc.valueAt(path);
+    if (current is List) {
+      for (final item in current) {
+        if (item is Map) {
+          final bundlePath = item['BundlePath']?.toString().trim() ?? '';
+          if (bundlePath.isNotEmpty) existing.add(bundlePath);
+        }
+      }
+    }
+
+    final kexts = <KernelKext>[];
+    final seen = <String>{};
+    for (final kext in ConfigKernel.sortKernelKexts) {
+      if (kext.bundlePath.isEmpty) continue;
+      if (seen.add(kext.bundlePath)) kexts.add(kext);
+    }
+
+    final selected = await showDialog<List<KernelKext>>(
+      context: context,
+      builder: (dialogContext) => _BuiltinKextPickerDialog(
+        kexts: kexts,
+        existingBundlePaths: existing,
+      ),
+    );
+    if (!mounted || selected == null || selected.isEmpty) return;
+    for (final kext in selected) {
+      _doc.addItemValue(path, kext.toJson());
+    }
+    showToast('已添加 ${selected.length} 个内置 KEXT');
+    setState(() {});
   }
 
   List<(String, String, KernelEmulate)> _cpuSpoofPresets() => [
@@ -1326,6 +1362,12 @@ class _AdvancedConfigViewState extends State<AdvancedConfigView>
               trailing: '${list.length} 项',
               info: advancedKeyLabel(key),
               actions: [
+                if (key == 'kernelKexts')
+                  _HeaderAction(
+                    icon: Icons.widgets_outlined,
+                    label: '添加内置KEXT',
+                    onTap: () => _pickBuiltinKexts(path),
+                  ),
                 if (_quickEntriesFor(key, parentKey, path).isNotEmpty)
                   _HeaderAction(
                     icon: Icons.auto_awesome_rounded,
@@ -1416,6 +1458,12 @@ class _AdvancedConfigViewState extends State<AdvancedConfigView>
                 spacing: AppSpacing.sm,
                 runSpacing: 2,
                 children: [
+                  if (key == 'kernelKexts')
+                    TextButton.icon(
+                      onPressed: () => _pickBuiltinKexts(path),
+                      icon: const Icon(Icons.widgets_outlined, size: 15),
+                      label: const Text('添加内置KEXT'),
+                    ),
                   if (_quickEntriesFor(key, parentKey, path).isNotEmpty)
                     TextButton.icon(
                       onPressed: () => _quickAdd(
@@ -1451,6 +1499,12 @@ class _AdvancedConfigViewState extends State<AdvancedConfigView>
                 key: key,
                 trailing: '0 项',
                 actions: [
+                  if (key == 'kernelKexts')
+                    _HeaderAction(
+                      icon: Icons.widgets_outlined,
+                      label: '添加内置KEXT',
+                      onTap: () => _pickBuiltinKexts(path),
+                    ),
                   if (_quickEntriesFor(key, parentKey, path).isNotEmpty)
                     _HeaderAction(
                       icon: Icons.auto_awesome_rounded,
@@ -1477,6 +1531,12 @@ class _AdvancedConfigViewState extends State<AdvancedConfigView>
                 spacing: AppSpacing.sm,
                 runSpacing: 2,
                 children: [
+                  if (key == 'kernelKexts')
+                    TextButton.icon(
+                      onPressed: () => _pickBuiltinKexts(path),
+                      icon: const Icon(Icons.widgets_outlined, size: 15),
+                      label: const Text('添加内置KEXT'),
+                    ),
                   if (_quickEntriesFor(key, parentKey, path).isNotEmpty)
                     TextButton.icon(
                       onPressed: () => _quickAdd(
@@ -2200,6 +2260,186 @@ class _SearchHit {
   final Object? value;
   final String label;
   final String breadcrumb;
+}
+
+/// 内置 KEXT 选择对话框：搜索、多选当前软件自带的 Kext。
+class _BuiltinKextPickerDialog extends StatefulWidget {
+  const _BuiltinKextPickerDialog({
+    required this.kexts,
+    required this.existingBundlePaths,
+  });
+
+  final List<KernelKext> kexts;
+  final Set<String> existingBundlePaths;
+
+  @override
+  State<_BuiltinKextPickerDialog> createState() =>
+      _BuiltinKextPickerDialogState();
+}
+
+class _BuiltinKextPickerDialogState extends State<_BuiltinKextPickerDialog> {
+  final TextEditingController _searchController = TextEditingController();
+  final Set<String> _selected = <String>{};
+  String _query = '';
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  List<KernelKext> get _filtered {
+    final query = _query.trim().toLowerCase();
+    if (query.isEmpty) return widget.kexts;
+    return widget.kexts.where((kext) {
+      final haystack = <String>[
+        kext.name,
+        kext.bundlePath,
+        kext.function,
+        kext.comment,
+        ...kext.note,
+      ].join('\n').toLowerCase();
+      return haystack.contains(query);
+    }).toList();
+  }
+
+  List<KernelKext> get _selectedKexts {
+    final result = <KernelKext>[];
+    for (final kext in widget.kexts) {
+      if (_selected.contains(kext.bundlePath) &&
+          !widget.existingBundlePaths.contains(kext.bundlePath)) {
+        result.add(kext);
+      }
+    }
+    return result;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final palette = AppPalette.of(context);
+    final filtered = _filtered;
+    final selectedCount = _selectedKexts.length;
+
+    return AlertDialog(
+      title: Row(
+        children: [
+          const Expanded(child: Text('添加内置 KEXT')),
+          if (selectedCount > 0)
+            Padding(
+              padding: const EdgeInsets.only(left: AppSpacing.sm),
+              child: Text(
+                '已选 $selectedCount 个',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: palette.accentStrong,
+                ),
+              ),
+            ),
+        ],
+      ),
+      content: SizedBox(
+        width: 620,
+        height: 500,
+        child: Column(
+          children: [
+            TextField(
+              controller: _searchController,
+              decoration: InputDecoration(
+                isDense: true,
+                prefixIcon: const Icon(Icons.search_rounded, size: 18),
+                hintText: '搜索名称、BundlePath 或功能说明',
+                border: const OutlineInputBorder(),
+                suffixIcon: _query.isEmpty
+                    ? null
+                    : IconButton(
+                        tooltip: '清除搜索',
+                        icon: const Icon(Icons.close_rounded, size: 18),
+                        onPressed: () {
+                          _searchController.clear();
+                          setState(() => _query = '');
+                        },
+                      ),
+              ),
+              onChanged: (value) => setState(() => _query = value),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            Expanded(
+              child: filtered.isEmpty
+                  ? Center(
+                      child: Text(
+                        '没有匹配的内置 KEXT',
+                        style: theme.textTheme.bodySmall,
+                      ),
+                    )
+                  : ListView.separated(
+                      itemCount: filtered.length,
+                      separatorBuilder: (_, __) => const Divider(height: 1),
+                      itemBuilder: (context, index) {
+                        final kext = filtered[index];
+                        final existing = widget.existingBundlePaths
+                            .contains(kext.bundlePath);
+                        final checked = _selected.contains(kext.bundlePath);
+                        final description = kext.function.isNotEmpty
+                            ? kext.function
+                            : kext.comment;
+                        return CheckboxListTile(
+                          dense: true,
+                          controlAffinity: ListTileControlAffinity.leading,
+                          value: existing ? true : checked,
+                          onChanged: existing
+                              ? null
+                              : (value) {
+                                  setState(() {
+                                    if (value == true) {
+                                      _selected.add(kext.bundlePath);
+                                    } else {
+                                      _selected.remove(kext.bundlePath);
+                                    }
+                                  });
+                                },
+                          title: Text(
+                            kext.name.isNotEmpty ? kext.name : kext.bundlePath,
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              fontWeight: FontWeight.w500,
+                              color: existing
+                                  ? theme.colorScheme.onSurfaceVariant
+                                  : null,
+                            ),
+                          ),
+                          subtitle: Text(
+                            existing
+                                ? '${kext.bundlePath} · 已存在于当前配置'
+                                : [
+                                    kext.bundlePath,
+                                    if (description.isNotEmpty) description,
+                                  ].join('\n'),
+                            maxLines: 3,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('取消'),
+        ),
+        FilledButton(
+          onPressed: selectedCount == 0
+              ? null
+              : () => Navigator.of(context).pop(_selectedKexts),
+          child: Text(selectedCount == 0 ? '添加' : '添加 ($selectedCount)'),
+        ),
+      ],
+    );
+  }
 }
 
 class _GroupPill extends StatelessWidget {

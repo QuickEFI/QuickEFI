@@ -11,6 +11,7 @@ import 'package:quickefi/utils/config/models/acpi/acpi_add_item.dart';
 import 'package:quickefi/utils/config/models/device_properties/igpu_model.dart';
 import 'package:quickefi/utils/config/models/enums/brand_enum.dart';
 import 'package:quickefi/utils/config/models/enums/config_enums.dart';
+import 'package:quickefi/utils/config/models/kernel/kext_group.dart';
 import 'package:quickefi/utils/config/models/kernel/kernel_kext.dart';
 import 'package:quickefi/utils/config/models/uefi/uefi_drivers_item.dart';
 import 'package:quickefi/utils/config/presets/patches/kernel_patch.dart';
@@ -178,6 +179,7 @@ class ConfigRuleEngine {
       final audioKext = [
         ConfigKernel.AppleALC,
         ConfigKernel.VoodooHDA,
+        ConfigKernel.OpenHDA,
       ].firstWhere(
         (kext) => configService.hasKext(kext),
         orElse: () => KernelKext(),
@@ -192,12 +194,44 @@ class ConfigRuleEngine {
     if (configService.hasKext(ConfigKernel.SimpleHDA) ||
         (configService.checkMacOSVersion() >= 26 &&
             model.useSimpleHda &&
-            configService.hasKext(ConfigKernel.AppleALC))) {
+            configService.hasKext(ConfigKernel.AppleALC) &&
+            !configService.hasKext(ConfigKernel.OpenHDA))) {
       model.kernel.kernelQuirks.disableLinkeditJettison = true;
     }
 
     if (configService.hasKext(ConfigKernel.TGLDmic)) {
       BootArgsAccessor.add(model, ConfigNvram.tgldmiclilu.arg);
+    }
+
+    if (configService.hasKext(ConfigKernel.ARallBluetooth) ||
+        configService.hasKext(ConfigKernel.MTKallBluetooth)) {
+      // 第三方仿冒蓝牙驱动与原生/传统蓝牙驱动互斥。
+      final conflictPaths = ConfigKextGroups.bluetoothConflictKexts
+          .map((kext) => kext.bundlePath)
+          .toSet();
+      model.kernel.kernelKexts.removeWhere(
+        (e) =>
+            conflictPaths.contains(e.bundlePath) &&
+            e.bundlePath != ConfigKernel.ARallBluetooth.bundlePath &&
+            e.bundlePath != ConfigKernel.MTKallBluetooth.bundlePath,
+      );
+    }
+
+    if (configService.hasKext(ConfigKernel.HTPGSATADriver)) {
+      model.kernel.kernelKexts.removeWhere((e) =>
+          e.bundlePath == ConfigKernel.CtlnaAHCIPort.bundlePath ||
+          e.bundlePath == ConfigKernel.SATAUnsupported.bundlePath);
+    }
+
+    if (configService.hasKext(ConfigKernel.ElanI2C)) {
+      final touchPadPaths = KextGroup.expand(ConfigKextGroups.touchPadGroups)
+          .map((kext) => kext.bundlePath)
+          .toSet();
+      model.kernel.kernelKexts.removeWhere(
+        (e) =>
+            touchPadPaths.contains(e.bundlePath) &&
+            e.bundlePath != ConfigKernel.ElanI2C.bundlePath,
+      );
     }
 
     if (configService.useNootRXKext) {
@@ -373,10 +407,13 @@ class ConfigRuleEngine {
     final selectedKexts = configService.selectedKexts();
     bool hasSelected(KernelKext kext) =>
         selectedKexts.any((e) => e.bundlePath == kext.bundlePath);
+    final hasCustomBluetooth = hasSelected(ConfigKernel.ARallBluetooth) ||
+        hasSelected(ConfigKernel.MTKallBluetooth);
 
     if (macOSVersion >= 26 &&
         model.useSimpleHda &&
-        hasSelected(ConfigKernel.AppleALC)) {
+        hasSelected(ConfigKernel.AppleALC) &&
+        !hasSelected(ConfigKernel.OpenHDA)) {
       otherKexts.add(ConfigKernel.SimpleHDA);
     }
 
@@ -387,7 +424,7 @@ class ConfigRuleEngine {
       ]);
     }
 
-    if (hasSelected(ConfigKernel.WTLWireless)) {
+    if (hasSelected(ConfigKernel.WTLWireless) && !hasCustomBluetooth) {
       if (macOSVersion >= 12) {
         otherKexts.add(ConfigKernel.BlueToolFixup);
       }
@@ -416,15 +453,17 @@ class ConfigRuleEngine {
           ConfigKernel.IO80211FamilyLegacy.copyWith(minKernel: '24.0.0'),
         ]);
       }
-      otherKexts.add(ConfigKernel.IntelBluetoothFirmware);
-      if (macOSVersion >= 12) {
-        otherKexts.addAll([
-          ConfigKernel.BlueToolFixup,
-          ConfigKernel.IntelBTPatcher,
-        ]);
-      }
-      if (macOSVersion <= 11) {
-        otherKexts.add(ConfigKernel.IntelBluetoothInjector);
+      if (!hasCustomBluetooth) {
+        otherKexts.add(ConfigKernel.IntelBluetoothFirmware);
+        if (macOSVersion >= 12) {
+          otherKexts.addAll([
+            ConfigKernel.BlueToolFixup,
+            ConfigKernel.IntelBTPatcher,
+          ]);
+        }
+        if (macOSVersion <= 11) {
+          otherKexts.add(ConfigKernel.IntelBluetoothInjector);
+        }
       }
     }
 
@@ -436,18 +475,20 @@ class ConfigRuleEngine {
     final hasBcm43224 = !hasSimpleBcm &&
         hasSelected(ConfigKernel.IO80211ElCap_AppleAirPortBrcm43224);
     if (hasBcm943xx || hasBcm4331 || hasBcm43224) {
-      if (macOSVersion >= 12) {
-        otherKexts.add(ConfigKernel.BlueToolFixup);
-      }
-      if (macOSVersion <= 11) {
-        otherKexts.add(ConfigKernel.BrcmBluetoothInjector);
-      }
-      otherKexts.add(ConfigKernel.BrcmFirmwareData);
-      if (macOSVersion <= 10) {
-        otherKexts.add(ConfigKernel.BrcmPatchRAM2);
-      }
-      if (macOSVersion >= 10) {
-        otherKexts.add(ConfigKernel.BrcmPatchRAM3);
+      if (!hasCustomBluetooth) {
+        if (macOSVersion >= 12) {
+          otherKexts.add(ConfigKernel.BlueToolFixup);
+        }
+        if (macOSVersion <= 11) {
+          otherKexts.add(ConfigKernel.BrcmBluetoothInjector);
+        }
+        otherKexts.add(ConfigKernel.BrcmFirmwareData);
+        if (macOSVersion <= 10) {
+          otherKexts.add(ConfigKernel.BrcmPatchRAM2);
+        }
+        if (macOSVersion >= 10) {
+          otherKexts.add(ConfigKernel.BrcmPatchRAM3);
+        }
       }
       if (hasBcm943xx) {
         if (macOSVersion > 13) {
@@ -474,10 +515,12 @@ class ConfigRuleEngine {
 
     final atherosWifiKexts = ConfigKextGroups.atherosWifiModels.kexts;
     if (atherosWifiKexts.any(hasSelected)) {
-      otherKexts.addAll([
-        ConfigKernel.Ath3kBT,
-        ConfigKernel.Ath3kBTInjector,
-      ]);
+      if (!hasCustomBluetooth) {
+        otherKexts.addAll([
+          ConfigKernel.Ath3kBT,
+          ConfigKernel.Ath3kBTInjector,
+        ]);
+      }
       if (macOSVersion <= 11) {
         otherKexts.addAll(ConfigKextGroups.atherosWifiLegacySupport.kexts);
       } else {
@@ -485,38 +528,40 @@ class ConfigRuleEngine {
       }
     }
 
-    if (hasSelected(ConfigKernel.IntelBluetoothFirmware)) {
-      if (macOSVersion >= 12) {
+    if (!hasCustomBluetooth) {
+      if (hasSelected(ConfigKernel.IntelBluetoothFirmware)) {
+        if (macOSVersion >= 12) {
+          otherKexts.addAll([
+            ConfigKernel.BlueToolFixup,
+            ConfigKernel.IntelBTPatcher,
+          ]);
+        }
+        if (macOSVersion <= 11) {
+          otherKexts.add(ConfigKernel.IntelBluetoothInjector);
+        }
+      } else if (hasSelected(ConfigKernel.BrcmFirmwareData)) {
+        if (macOSVersion >= 12) {
+          otherKexts.add(ConfigKernel.BlueToolFixup);
+        }
+        if (macOSVersion <= 11) {
+          otherKexts.add(ConfigKernel.BrcmBluetoothInjector);
+        }
+        if (macOSVersion <= 10) {
+          otherKexts.add(ConfigKernel.BrcmPatchRAM2);
+        }
+        if (macOSVersion >= 10 && macOSVersion <= 11) {
+          otherKexts.add(
+            ConfigKernel.BrcmPatchRAM3.copyWith(maxKernel: '20.99.99'),
+          );
+        }
+      } else if (hasSelected(ConfigKernel.Ath3kBT)) {
         otherKexts.addAll([
-          ConfigKernel.BlueToolFixup,
-          ConfigKernel.IntelBTPatcher,
+          ConfigKernel.Ath3kBT,
+          ConfigKernel.Ath3kBTInjector,
         ]);
-      }
-      if (macOSVersion <= 11) {
-        otherKexts.add(ConfigKernel.IntelBluetoothInjector);
-      }
-    } else if (hasSelected(ConfigKernel.BrcmFirmwareData)) {
-      if (macOSVersion >= 12) {
+      } else if (hasSelected(ConfigKernel.BlueToolFixup)) {
         otherKexts.add(ConfigKernel.BlueToolFixup);
       }
-      if (macOSVersion <= 11) {
-        otherKexts.add(ConfigKernel.BrcmBluetoothInjector);
-      }
-      if (macOSVersion <= 10) {
-        otherKexts.add(ConfigKernel.BrcmPatchRAM2);
-      }
-      if (macOSVersion >= 10 && macOSVersion <= 11) {
-        otherKexts.add(
-          ConfigKernel.BrcmPatchRAM3.copyWith(maxKernel: '20.99.99'),
-        );
-      }
-    } else if (hasSelected(ConfigKernel.Ath3kBT)) {
-      otherKexts.addAll([
-        ConfigKernel.Ath3kBT,
-        ConfigKernel.Ath3kBTInjector,
-      ]);
-    } else if (hasSelected(ConfigKernel.BlueToolFixup)) {
-      otherKexts.add(ConfigKernel.BlueToolFixup);
     }
 
     return otherKexts;

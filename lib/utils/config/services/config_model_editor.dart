@@ -469,16 +469,23 @@ class ConfigModelEditor {
         1;
     final useAppleALC =
         soundDriverType?.bundlePath == ConfigKernel.AppleALC.bundlePath;
+    final useOpenHDA =
+        soundDriverType?.bundlePath == ConfigKernel.OpenHDA.bundlePath;
     replaceKexts(
       [
         ConfigKernel.AppleALC,
         ConfigKernel.VoodooHDA,
+        ConfigKernel.OpenHDA,
         ConfigKernel.SimpleHDA,
       ],
       soundDriverType == null || soundDriverType.bundlePath.isEmpty
           ? []
           : [soundDriverType],
     );
+    if (useOpenHDA) {
+      KextAccessor.removeKexts(configModel, [ConfigKernel.TGLDmic]);
+      BootArgsAccessor.remove(configModel, ConfigNvram.tgldmiclilu.arg);
+    }
     BootArgsAccessor.removeWhere(
       configModel,
       (arg) => arg.startsWith('alcid='),
@@ -523,6 +530,14 @@ class ConfigModelEditor {
     } else {
       KextAccessor.removeKexts(configModel, [ConfigKernel.TGLDmic]);
       BootArgsAccessor.remove(configModel, ConfigNvram.tgldmiclilu.arg);
+    }
+  }
+
+  void setOpenUsb4Enabled(bool enabled) {
+    if (enabled) {
+      KextAccessor.addKext(configModel, ConfigKernel.OpenUSB4);
+    } else {
+      KextAccessor.removeKexts(configModel, [ConfigKernel.OpenUSB4]);
     }
   }
 
@@ -633,6 +648,7 @@ class ConfigModelEditor {
         ConfigKernel.itlwm,
         ConfigKernel.SimpleBCM,
         ConfigKernel.WTLWireless,
+        ...ConfigKextGroups.airlinkGroups.expand((group) => group.kexts),
         ...ConfigKextGroups.brcm943xx.kexts,
         ...ConfigKextGroups.brcm4331.kexts,
         ...ConfigKextGroups.brcm43224.kexts,
