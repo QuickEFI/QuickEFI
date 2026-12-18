@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
+import 'package:archive/archive.dart';
 import 'package:path/path.dart' as p;
 import 'package:quickefi/utils/app_paths.dart';
 import 'package:quickefi/utils/asset_util.dart';
@@ -322,6 +324,7 @@ class OcThemeService {
       await manifest.writeAsString(
         const JsonEncoder.withIndent('  ').convert(info.toJson()),
       );
+      clearPreviewCache();
       return info;
     } finally {
       if (await temp.exists()) {
@@ -352,6 +355,7 @@ class OcThemeService {
     if (await target.exists()) {
       await target.delete(recursive: true);
     }
+    clearPreviewCache();
   }
 
   /// 用内置 Resources.zip 作为模板新建主题（用于“制作主题”）。
@@ -416,6 +420,248 @@ class OcThemeService {
     return bytes;
   }
 
+  // --- 预览图 ---------------------------------------------------------------
+
+  static final Map<String, Future<Uint8List?>> _previewFutures = {};
+  static final Map<String, Future<List<Uint8List>>> _iconFutures = {};
+
+  /// 清空预览缓存（替换主题图像后重新读取）。
+  static void clearPreviewCache() {
+    _previewFutures.clear();
+    _iconFutures.clear();
+  }
+
+  /// 读取主题预览图字节（PNG/JPEG）。
+  ///
+  /// 优先使用 preview/background 位图；OpenCore 主题通常只带
+  /// `Background.icns` 等 ICNS，则从中提取内嵌 PNG。
+  static Future<Uint8List?> previewBytes(OcThemeInfo theme) {
+    final key = theme.builtIn ? builtInId : theme.directory;
+    return _previewFutures.putIfAbsent(key, () => _loadPreviewBytes(theme));
+  }
+
+  static Future<Uint8List?> _loadPreviewBytes(OcThemeInfo theme) async {
+    try {
+      if (theme.builtIn) {
+        final zipBytes = await _loadBuiltInResourcesZip();
+        final archive = ZipDecoder().decodeBytes(zipBytes);
+        final entry = _findArchiveEntry(archive, 'Background.icns');
+        if (entry == null) return null;
+        final data = entry.readBytes();
+        return data == null ? null : _extractIcnsImage(data);
+      }
+
+      final raster = theme.previewPath;
+      if (raster != null) {
+        final file = File(raster);
+        if (await file.exists()) {
+          final bytes = await file.readAsBytes();
+          if (bytes.isNotEmpty) return bytes;
+        }
+      }
+
+      final icns = _preferredIcnsFile(theme);
+      if (icns != null) {
+        return _extractIcnsImage(await icns.readAsBytes());
+      }
+    } catch (error) {
+      Log('读取主题预览失败: $error');
+    }
+    return null;
+  }
+
+  static const List<List<String>> _previewIconNames = [
+    [
+      'Apple26.icns',
+      'Apple15.icns',
+      'Apple14.icns',
+      'Apple13.icns',
+      'Apple12.icns',
+      'Apple11.icns',
+      'Apple.icns',
+    ],
+    ['Windows11.icns', 'Windows.icns', 'Windows10.icns'],
+    ['Linux.icns', 'Ubuntu.icns', 'Deepin.icns', 'Arch.icns'],
+    ['Tool.icns', 'Shell.icns'],
+  ];
+
+  /// 主题代表性图标（Apple / Windows / Linux / 工具），用于叠加在背景上预览。
+  static Future<List<Uint8List>> previewIcons(OcThemeInfo theme) {
+    final key = theme.builtIn ? builtInId : theme.directory;
+    return _iconFutures.putIfAbsent(key, () => _loadPreviewIcons(theme));
+  }
+
+  static Future<List<Uint8List>> _loadPreviewIcons(OcThemeInfo theme) async {
+    final icons = <Uint8List>[];
+    try {
+      if (theme.builtIn) {
+        final zipBytes = await _loadBuiltInResourcesZip();
+        final archive = ZipDecoder().decodeBytes(zipBytes);
+        for (final names in _previewIconNames) {
+          for (final name in names) {
+            final entry = _findArchiveEntry(archive, name);
+            if (entry == null) continue;
+            final data = entry.readBytes();
+            final image = data == null
+                ? null
+                : _extractIcnsImage(data, maxArea: 512 * 512);
+            if (image != null) {
+              icons.add(image);
+              break;
+            }
+          }
+        }
+        return icons;
+      }
+
+      final imageRoot = Directory(p.join(theme.directory, 'Resources', 'Image'));
+      if (!imageRoot.existsSync()) return icons;
+      final byName = <String, File>{};
+      for (final file in imageRoot.listSync(recursive: true).whereType<File>()) {
+        final lower = file.path.toLowerCase();
+        if (!lower.endsWith('.icns')) continue;
+        final base = p.basename(lower);
+        byName.putIfAbsent(base, () => file);
+      }
+      for (final names in _previewIconNames) {
+        for (final name in names) {
+          final file = byName[name.toLowerCase()];
+          if (file == null) continue;
+          final image = _extractIcnsImage(
+            await file.readAsBytes(),
+            maxArea: 512 * 512,
+          );
+          if (image != null) {
+            icons.add(image);
+            break;
+          }
+        }
+      }
+    } catch (error) {
+      Log('读取主题图标失败: $error');
+    }
+    return icons;
+  }
+
+  static ArchiveFile? _findArchiveEntry(Archive archive, String basename) {
+    final lower = basename.toLowerCase();
+    for (final entry in archive) {
+      if (!entry.isFile) continue;
+      final name = p.basename(entry.name.replaceAll('\\', '/')).toLowerCase();
+      if (name == lower) return entry;
+    }
+    return null;
+  }
+
+  static File? _preferredIcnsFile(OcThemeInfo theme) {
+    final imageRoot = Directory(p.join(theme.directory, 'Resources', 'Image'));
+    if (!imageRoot.existsSync()) return null;
+
+    final files = imageRoot
+        .listSync(recursive: true)
+        .whereType<File>()
+        .where((file) => file.path.toLowerCase().endsWith('.icns'))
+        .toList();
+    if (files.isEmpty) return null;
+
+    final variantParts = theme.variant
+        .trim()
+        .replaceAll('\\', '/')
+        .split('/')
+        .where((part) => part.trim().isNotEmpty)
+        .toList();
+    final variantDir = variantParts.isEmpty
+        ? ''
+        : p.joinAll(
+            [theme.directory, 'Resources', 'Image', ...variantParts],
+          ).toLowerCase();
+
+    int priority(File file) {
+      final base = p.basename(file.path).toLowerCase();
+      final inVariantDir = file.parent.path.toLowerCase() == variantDir;
+      if (base == 'background.icns') return inVariantDir ? 0 : 2;
+      if (base == 'banner.icns') return inVariantDir ? 1 : 3;
+      if (base == 'preview.icns') return inVariantDir ? 1 : 3;
+      return 10;
+    }
+
+    files.sort((a, b) {
+      final byPriority = priority(a).compareTo(priority(b));
+      if (byPriority != 0) return byPriority;
+      return p.basename(a.path).toLowerCase().compareTo(
+            p.basename(b.path).toLowerCase(),
+          );
+    });
+
+    if (priority(files.first) >= 10) return null;
+    return files.first;
+  }
+
+  /// 从 ICNS 容器中挑出适合卡片展示的 PNG 载荷。
+  ///
+  /// ICNS 由若干 `(类型, 长度)` 块组成，现代主题的 icp4~ic14 块内嵌 PNG。
+  static Uint8List? _extractIcnsImage(
+    Uint8List bytes, {
+    int maxArea = 1920 * 1080,
+  }) {
+    if (bytes.length < 24) return null;
+    if (bytes[0] != 0x69 ||
+        bytes[1] != 0x63 ||
+        bytes[2] != 0x6e ||
+        bytes[3] != 0x73) {
+      return null;
+    }
+
+    final data = ByteData.sublistView(bytes);
+    Uint8List? best;
+    int bestArea = 0;
+    bool bestFitsCard = false;
+
+    int offset = 8;
+    while (offset + 8 <= bytes.length) {
+      final length = data.getUint32(offset + 4, Endian.big);
+      if (length < 8 || offset + length > bytes.length) break;
+      final payloadStart = offset + 8;
+      final payloadEnd = offset + length;
+      offset += length;
+
+      final payloadLength = payloadEnd - payloadStart;
+      if (payloadLength < 24) continue;
+
+      final isPng = bytes[payloadStart] == 0x89 &&
+          bytes[payloadStart + 1] == 0x50 &&
+          bytes[payloadStart + 2] == 0x4e &&
+          bytes[payloadStart + 3] == 0x47;
+      if (!isPng) continue;
+
+      final width = data.getUint32(payloadStart + 16, Endian.big);
+      final height = data.getUint32(payloadStart + 20, Endian.big);
+      if (width == 0 || height == 0) continue;
+      final area = width * height;
+      // 优先取阈值以内、清晰度足够的一张，避免解码 4K 预览占用内存。
+      final fitsCard = area <= maxArea;
+      if (best == null) {
+        bestFitsCard = fitsCard;
+        bestArea = area;
+        best = Uint8List.fromList(
+          bytes.sublist(payloadStart, payloadEnd),
+        );
+        continue;
+      }
+      final better = fitsCard
+          ? (!bestFitsCard || area > bestArea)
+          : (!bestFitsCard && area < bestArea);
+      if (better) {
+        bestFitsCard = fitsCard;
+        bestArea = area;
+        best = Uint8List.fromList(
+          bytes.sublist(payloadStart, payloadEnd),
+        );
+      }
+    }
+    return best;
+  }
+
   /// 列出主题内的图标槽位（相对 Resources 的路径，如 `image/Xxx/Apple.icns`）。
   static List<String> listImageSlots(OcThemeInfo theme) {
     final resources = Directory(theme.resourcesDirectory);
@@ -441,6 +687,7 @@ class OcThemeService {
     final target = File(p.join(theme.resourcesDirectory, relativePath));
     await target.parent.create(recursive: true);
     await source.copy(target.path);
+    clearPreviewCache();
   }
 
   static String _safeId(String value) {

@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -354,12 +355,9 @@ class _ThemePageState extends State<ThemePage>
 
   Widget _buildInstalledTab(BuildContext context) {
     final themes = [OcThemeService.builtInTheme, ..._installed];
-    final appliedVariant =
-        _session.configService.configModel.misc.miscBoot.pickerVariant;
-    bool isThemeApplied(OcThemeInfo theme) =>
-        _session.themeId == theme.id ||
-        (theme.variant.trim().isNotEmpty &&
-            theme.variant.trim() == appliedVariant.trim());
+    // 主题只能单选：以当前会话实际选中的主题为准，避免配置里的旧
+    // PickerVariant 与主题选择不一致时同时高亮多个主题。
+    bool isThemeApplied(OcThemeInfo theme) => _session.themeId == theme.id;
     return ListView(
       padding: const EdgeInsets.fromLTRB(
         AppSpacing.pageGutter,
@@ -490,6 +488,16 @@ class _ThemePageState extends State<ThemePage>
                         ),
                       ),
                     ),
+                    AppSegmentedControl<_ThemeViewMode>(
+                      options: const [
+                        AppSegmentOption(_ThemeViewMode.card, '卡片'),
+                        AppSegmentOption(_ThemeViewMode.list, '列表'),
+                      ],
+                      selected: _themeViewMode,
+                      onChanged: (mode) =>
+                          setState(() => _themeViewMode = mode),
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
                     TextButton.icon(
                       onPressed: _loadingMarket ? null : _loadMarket,
                       icon: _loadingMarket
@@ -528,6 +536,33 @@ class _ThemePageState extends State<ThemePage>
                         label: const Text('读取列表'),
                       ),
                     ],
+                  )
+                else if (_themeViewMode == _ThemeViewMode.card)
+                  GridView.builder(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    gridDelegate:
+                        const SliverGridDelegateWithMaxCrossAxisExtent(
+                      maxCrossAxisExtent: 360,
+                      mainAxisExtent: 252,
+                      crossAxisSpacing: AppSpacing.md,
+                      mainAxisSpacing: AppSpacing.md,
+                    ),
+                    itemCount: _market.length,
+                    itemBuilder: (context, index) {
+                      final entry = _market[index];
+                      return _MarketCard(
+                        entry: entry,
+                        installed: _installed.any(
+                          (item) => item.id == entry.id,
+                        ),
+                        downloading: _downloadingId == entry.id,
+                        progress: _downloadingId == entry.id
+                            ? _downloadProgress
+                            : null,
+                        onDownload: () => _download(entry),
+                      );
+                    },
                   )
                 else
                   for (final entry in _market)
@@ -688,7 +723,6 @@ class _ThemeCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final themeData = Theme.of(context);
     final palette = AppPalette.of(context);
-    final background = theme.backgroundPath;
     return Container(
       decoration: BoxDecoration(
         color: themeData.colorScheme.surface,
@@ -707,14 +741,7 @@ class _ThemeCard extends StatelessWidget {
             child: Stack(
               fit: StackFit.expand,
               children: [
-                if (background != null)
-                  Image.file(
-                    File(background),
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) => _placeholder(context),
-                  )
-                else
-                  _placeholder(context),
+                _ThemePreview(theme: theme),
                 Positioned(
                   left: 0,
                   right: 0,
@@ -831,25 +858,154 @@ class _ThemeCard extends StatelessWidget {
       ),
     );
   }
+}
+
+class _ThemePreview extends StatelessWidget {
+  const _ThemePreview({
+    this.theme,
+    this.previewUrl = '',
+    this.showIcons = true,
+    this.iconSize = 34,
+    this.containPadding = 12,
+  });
+
+  final OcThemeInfo? theme;
+
+  /// 市场条目的远程预览图（未安装时没有本地 ICNS 可提取）。
+  final String previewUrl;
+  final bool showIcons;
+  final double iconSize;
+  final double containPadding;
+
+  @override
+  Widget build(BuildContext context) {
+    final current = theme;
+    if (current == null) {
+      if (previewUrl.isEmpty) return _placeholder(context);
+      return Image.network(
+        previewUrl,
+        fit: BoxFit.cover,
+        gaplessPlayback: true,
+        errorBuilder: (_, __, ___) => _placeholder(context),
+        loadingBuilder: (context, child, progress) =>
+            progress == null ? child : _placeholder(context),
+      );
+    }
+    return FutureBuilder<Uint8List?>(
+      future: OcThemeService.previewBytes(current),
+      builder: (context, snapshot) {
+        final bytes = snapshot.data;
+        // 带独立截图（preview.png/jpg）的主题不再叠加图标，避免重复。
+        final overlayIcons = showIcons && current.previewPath == null;
+        if (bytes == null || bytes.isEmpty) {
+          if (!overlayIcons) return _placeholder(context);
+          return Stack(
+            fit: StackFit.expand,
+            children: [
+              Container(decoration: _gradient(context)),
+              _iconsOverlay(current),
+            ],
+          );
+        }
+        if (_isLandscape(bytes)) {
+          final background = Image.memory(
+            bytes,
+            fit: BoxFit.cover,
+            gaplessPlayback: true,
+            errorBuilder: (_, __, ___) => _placeholder(context),
+          );
+          if (!overlayIcons) return background;
+          return Stack(
+            fit: StackFit.expand,
+            children: [background, _iconsOverlay(current)],
+          );
+        }
+        // 图标型预览（如内置 GoldenGate 的 Apple 图标）保持比例居中显示。
+        return Container(
+          decoration: _gradient(context),
+          padding: EdgeInsets.all(containPadding),
+          alignment: Alignment.center,
+          child: Image.memory(
+            bytes,
+            fit: BoxFit.contain,
+            gaplessPlayback: true,
+            errorBuilder: (_, __, ___) => _placeholder(context),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _iconsOverlay(OcThemeInfo current) {
+    return FutureBuilder<List<Uint8List>>(
+      future: OcThemeService.previewIcons(current),
+      builder: (context, snapshot) {
+        final icons = snapshot.data;
+        if (icons == null || icons.isEmpty) return const SizedBox.shrink();
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 18),
+          child: Align(
+            alignment: Alignment.center,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                for (final icon in icons)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: Image.memory(
+                      icon,
+                      height: 34,
+                      fit: BoxFit.contain,
+                      gaplessPlayback: true,
+                      errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  bool _isLandscape(Uint8List bytes) {
+    if (bytes.length > 24 &&
+        bytes[0] == 0x89 &&
+        bytes[1] == 0x50 &&
+        bytes[2] == 0x4e &&
+        bytes[3] == 0x47) {
+      final data = ByteData.sublistView(bytes);
+      final width = data.getUint32(16, Endian.big);
+      final height = data.getUint32(20, Endian.big);
+      return width > height;
+    }
+    return true;
+  }
+
+  BoxDecoration _gradient(BuildContext context) {
+    final palette = AppPalette.of(context);
+    return BoxDecoration(
+      gradient: LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [
+          palette.soft(palette.accent),
+          Theme.of(context).colorScheme.surfaceContainerHighest,
+        ],
+      ),
+    );
+  }
 
   Widget _placeholder(BuildContext context) {
     final palette = AppPalette.of(context);
     return Container(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            palette.soft(palette.accent),
-            Theme.of(context).colorScheme.surfaceContainerHighest,
-          ],
-        ),
-      ),
+      decoration: _gradient(context),
       alignment: Alignment.center,
       child: Icon(
         Icons.palette_rounded,
         color: palette.accent,
-        size: 34,
+        size: iconSize,
       ),
     );
   }
@@ -874,7 +1030,6 @@ class _ThemeRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final themeData = Theme.of(context);
     final palette = AppPalette.of(context);
-    final preview = theme.previewPath;
     return Container(
       margin: const EdgeInsets.only(bottom: AppSpacing.sm),
       padding: const EdgeInsets.all(AppSpacing.md),
@@ -896,13 +1051,12 @@ class _ThemeRow extends StatelessWidget {
               borderRadius: BorderRadius.circular(AppRadius.sm),
             ),
             clipBehavior: Clip.antiAlias,
-            child: preview != null
-                ? Image.file(File(preview), fit: BoxFit.cover)
-                : Icon(
-                    Icons.palette_rounded,
-                    color: palette.accent,
-                    size: 24,
-                  ),
+            child: _ThemePreview(
+              theme: theme,
+              iconSize: 24,
+              containPadding: 6,
+              showIcons: false,
+            ),
           ),
           const SizedBox(width: AppSpacing.md),
           Expanded(
@@ -975,6 +1129,178 @@ class _ThemeRow extends StatelessWidget {
   }
 }
 
+class _MarketCard extends StatelessWidget {
+  const _MarketCard({
+    required this.entry,
+    required this.installed,
+    required this.downloading,
+    required this.progress,
+    required this.onDownload,
+  });
+
+  final ThemeMarketEntry entry;
+  final bool installed;
+  final bool downloading;
+  final double? progress;
+  final VoidCallback onDownload;
+
+  @override
+  Widget build(BuildContext context) {
+    final themeData = Theme.of(context);
+    final palette = AppPalette.of(context);
+    final meta = [
+      if (entry.author.trim().isNotEmpty) entry.author,
+      if (entry.version.trim().isNotEmpty) 'v${entry.version}',
+      if (entry.variant.trim().isNotEmpty) entry.variant,
+    ].join(' · ');
+    return Container(
+      decoration: BoxDecoration(
+        color: themeData.colorScheme.surface,
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        border: Border.all(color: palette.hairline),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(
+            height: 128,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                _ThemePreview(previewUrl: entry.previewUrl),
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  child: Container(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.md,
+                      AppSpacing.lg,
+                      AppSpacing.md,
+                      AppSpacing.sm,
+                    ),
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [
+                          Colors.transparent,
+                          Colors.black.withValues(alpha: 0.72),
+                        ],
+                      ),
+                    ),
+                    child: Text(
+                      entry.name.isEmpty ? entry.id : entry.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: themeData.textTheme.titleSmall?.copyWith(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ),
+                if (installed)
+                  const Positioned(
+                    top: AppSpacing.sm,
+                    right: AppSpacing.sm,
+                    child: AppPill('已安装', tone: AppTone.success),
+                  ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.md,
+                AppSpacing.sm,
+                AppSpacing.sm,
+                AppSpacing.sm,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (meta.isNotEmpty)
+                    Text(
+                      meta,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: themeData.textTheme.labelSmall?.copyWith(
+                        color: themeData.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  if (entry.description.trim().isNotEmpty) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      entry.description,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: themeData.textTheme.labelSmall?.copyWith(
+                        color: themeData.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                  const Spacer(),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          [
+                            if (entry.sizeText.isNotEmpty) entry.sizeText,
+                            ...entry.tags,
+                          ].join(' · '),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: themeData.textTheme.labelSmall?.copyWith(
+                            color: themeData.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                      FilledButton.icon(
+                        onPressed: downloading ? null : onDownload,
+                        style: FilledButton.styleFrom(
+                          minimumSize: const Size(0, 34),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.md,
+                          ),
+                        ),
+                        icon: downloading
+                            ? SizedBox(
+                                width: 13,
+                                height: 13,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  value: progress,
+                                ),
+                              )
+                            : Icon(
+                                installed
+                                    ? Icons.refresh_rounded
+                                    : Icons.download_rounded,
+                                size: 17,
+                              ),
+                        label: Text(
+                          downloading
+                              ? '下载中…'
+                              : installed
+                                  ? '重新安装'
+                                  : '下载',
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _MarketRow extends StatelessWidget {
   const _MarketRow({
     required this.entry,
@@ -1007,15 +1333,42 @@ class _MarketRow extends StatelessWidget {
         children: [
           Row(
             children: [
+              Container(
+                width: 56,
+                height: 56,
+                decoration: BoxDecoration(
+                  color: palette.soft(palette.accent),
+                  borderRadius: BorderRadius.circular(AppRadius.sm),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: _ThemePreview(
+                  previewUrl: entry.previewUrl,
+                  iconSize: 24,
+                  containPadding: 6,
+                ),
+              ),
+              const SizedBox(width: AppSpacing.md),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      entry.name.isEmpty ? entry.id : entry.name,
-                      style: theme.textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w600,
-                      ),
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            entry.name.isEmpty ? entry.id : entry.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                        if (installed) ...[
+                          const SizedBox(width: 6),
+                          const AppPill('已安装', tone: AppTone.success),
+                        ],
+                      ],
                     ),
                     const SizedBox(height: 2),
                     Text(
