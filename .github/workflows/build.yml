@@ -141,12 +141,14 @@ jobs:
           #   flutter_manual: true
 
           # ── macOS ──────────────────────────────────
+          # macos-15（arm64）近期排队严重，改用 Intel 标准 runner；
+          # Flutter 的 macOS Release 构建仍默认输出 arm64 + x86_64 通用二进制。
           - label:          macOS-universal
-            runner:         macos-15
+            runner:         macos-15-intel
             os:             macos
             build_dir:      build/macos/Build/Products/Release
             pkg_ext:        zip
-            flutter_sdk_arch: arm64
+            flutter_sdk_arch: x64
             flutter_manual: false
 
     runs-on: ${{ matrix.runner }}
